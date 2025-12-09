@@ -2,11 +2,14 @@
  * @file    main_ctrl_server.hpp
  * @brief   主控程序应用层入口文件
  * @author  JiePenfei
- * @copyright 
+ * @copyright ZMVision Technology
  */
 
 #ifndef MAIN_CTRL_SERVER_HPP_
 #define MAIN_CTRL_SERVER_HPP_
+
+#include "compute_device_ai.hpp"
+
 
 class MainCtrlServer
 {
@@ -42,8 +45,11 @@ public:
      */
     bool GetIsQuite() { return isQuite_; };
 
+    void SetIsQuite(bool isQuite) { isQuite = isQuite_; };
+
 private:
     bool isQuite_;                  /**< 服务退出标志 */
+    ComputeDeviceAI *computeDeviceAI;
 };
 
 

@@ -12,7 +12,8 @@
  */
 MainCtrlServer::MainCtrlServer() : isQuite_(true)
 {
-
+    //TODO: 后面使用工厂加单例实现创建
+    computeDeviceAI = new ComputeDeviceAI();
 }
 
 /**
@@ -20,7 +21,10 @@ MainCtrlServer::MainCtrlServer() : isQuite_(true)
  */
 MainCtrlServer::~MainCtrlServer()
 {
-
+    if (computeDeviceAI) {
+        delete computeDeviceAI;
+        computeDeviceAI = nullptr;
+    }
 }
 
 
@@ -32,6 +36,9 @@ MainCtrlServer::~MainCtrlServer()
 int MainCtrlServer::MainCtrlServerStart()
 {
     // TODO: 调用各个设备连接接口，启动数据的接收
+
+    computeDeviceAI->Open();
+    // computeDeviceSave ....
 }
 
 
@@ -43,4 +50,5 @@ int MainCtrlServer::MainCtrlServerStart()
 int MainCtrlServer::MainCtrlServerStop()
 {
     // TODO: 调用各个设备断开接口，启动数据的接收
+    computeDeviceAI->Close();
 }

@@ -2,7 +2,7 @@
  * @file    fw_log.hpp
  * @brief   固件日志
  * @author  JiePenfei
- * @copyright 
+ * @copyright ZMVision Technology
  */
 
 #ifndef FW_LOG_HPP_

@@ -1,0 +1,359 @@
+#include "net_main.h"
+#include <functional>
+#include <iostream>
+#include <fstream>
+#include "net_tcp_n.h"
+
+extern "C"{
+}
+namespace network {
+
+#if DEBUG_ENTIRE
+
+NetServer::AnswerMapEntry NetServer::map_entry_[] = 
+{
+        //电台控制命令 
+        /* 1.系统操作 */
+        { (short)0x0102, &NetServer::UpdataTime },
+        { (short)0x0103, &NetServer::SystemReboot },
+        { (short)0x0104, &NetServer::Get_Device_Work_State },
+
+		/* 2.NVME相关命令 */
+        { (short)0x0200, &NetServer::Write_Nvme_Control  },
+        { (short)0x0201, &NetServer::Read_Nvme_Control },
+        { (short)0x0202, &NetServer::Preview_Channel_Select },
+        { (short)0x0203, &NetServer::Preview_Contol },
+        { (short)0x0204, &NetServer::Preview_File },
+        { (short)0x0205, &NetServer::Net_Download_File_Path  },
+        { (short)0x0206, &NetServer::Net_Download_File  },
+    	{ (short)0x0207, &NetServer::Read_To_FPGA_Nvme_Control },
+    
+        /* 3.文件操作相关命令 */
+        { (short)0x0300, &NetServer::CreateFileOrDir },
+        { (short)0x0301, &NetServer::DeleteFileOrDir },
+        { (short)0x0302, &NetServer::RenameFileOrDir },
+        { (short)0x0303, &NetServer::UploadFileList  },
+        { (short)0x0304, &NetServer::Format_NVME  },
+        { (short)0x0305, &NetServer::Set_File_Name_Ruler  },
+
+        /* 4.寄存器相关命令 */
+        { (short)0x0400, &NetServer::WriteFpgaRegister },
+    	{ (short)0x0401, &NetServer::ReadFpgaRegister  },
+
+	    { (short)0, NULL },
+    };
+#else
+
+HeadProtocol NetServer::head_proc_[PTOTOCOL_NUM] = 
+{
+    {PROC_508_HEAD_SIZE,    &Request_508_head_proc,  &Request_508_vaild_proc},
+    {MESSAGE_HEAD_SIZE,     &Request_head_proc,      &Request_vaild_proc},
+    {GNSS_HEAD_LEN,         &POS_head_proc,          &POS_vaild_proc}
+};
+
+std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM] = {
+    {
+        { (short)0x0200, {"Cmd_ai_t",  nullptr, &NetServer::Printf_request_test_ai}},
+        { (short)0xffff, {nullptr, nullptr, nullptr}}
+    },
+
+    {
+        { (short)0x0200, {"Cmd_ctl_t", nullptr,  &NetServer::Printf_request_test_ai}},
+        { (short)0xffff, {nullptr, nullptr, nullptr}}
+    },
+
+    {
+        { (short)0x0000, {"Cmd_508_ctrl_camer_power_t", nullptr, &NetServer::Printf_request_508_ctrl_camer_power} },
+        { (short)0x0001, {nullptr, nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0xffff, {nullptr, nullptr, nullptr}}
+    }
+};
+
+
+// NetServer::NAnswerMapEntry NetServer::ctl_map_entry_b[] = 
+// {//AI板控制命令 
+//     { (unsigned short)0x0000,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//0表示全部相机断电，FF表示全部相机加电
+//     { (unsigned short)0x0001,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//00焦面接口板1下电，FF焦面接口板1上电
+//     { (unsigned short)0x0002,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//00焦面接口板2下电，FF焦面接口板2上电
+//     { (unsigned short)0x0003,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//00焦面接口板3下电，FF焦面接口板3上电
+//     { (unsigned short)0x0004,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//00存储板下电，FF存储板上电
+//     { (unsigned short)0x0005,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//00 AI板下电，FF AI板上电
+//     { (unsigned short)0x0100,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},//1表示开启压缩下传
+
+//     { (unsigned short)0x0200,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机1, 通过串口转发
+//     { (unsigned short)0x0201,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机2, 通过串口转发
+//     { (unsigned short)0x0202,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机3, 通过串口转发
+//     { (unsigned short)0x0203,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机4, 通过串口转发
+//     { (unsigned short)0x0204,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机5, 通过串口转发
+//     { (unsigned short)0x0205,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机6, 通过串口转发
+//     { (unsigned short)0x0206,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机7, 通过串口转发
+//     { (unsigned short)0x0207,   &NetServer::ctl_t, &NetServer::Camera_Ctrl}, //相机8, 通过串口转发
+
+//     { (unsigned short)0x0004,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},
+//     { (unsigned short)0x0004,   &NetServer::ctl_t, &NetServer::Printf_request_test_ctl},
+
+//     { (unsigned short)0, nullptr, nullptr},
+
+// };
+
+void NetServer::Initialize_Instances() {
+    map_entry_[0][(short)0x0200].protocol_instance = &ai_t_;
+    map_entry_[1][(short)0x0200].protocol_instance = &ctl_t_;
+    map_entry_[2][(short)0x0000].protocol_instance = &Cmd_508_ctrl_camer_power_t_;
+}
+
+#endif
+
+NetServer::NetServer() {  
+    down_channel_ = -1;
+}
+void handle_pipe(int sig) {
+    //不做任何处理即可
+}
+
+int NetServer::Init(int map_entry_id) {  
+    struct sigaction action;
+    action.sa_handler = &handle_pipe;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = 0;
+    sigaction(SIGPIPE, &action, NULL);
+     /* init server */
+    map_entry_id_ = map_entry_id;
+    Initialize_Instances();
+
+#if DEBUG_TCP_MODE
+    // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, GNSS_HEAD_LEN, POS_head_proc, POS_vaild_proc) != 0) {
+    if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, head_proc_) != 0) {
+    // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, MESSAGE_HEAD_SIZE, Request_head_proc, Request_vaild_proc) != 0) {
+        tcp_log("TCP管理器初始化失败");////#####
+        return 1;
+    }
+    printf("已加载 %d 个端口配置:\n", tcp_socket_manager_.config_count);
+
+
+#else
+    if(server_) return 0;
+    server_ = new TcpSocket;
+    int ret = server_->CreateServer(CMD_PORT);
+    if ( ret ) {
+        log("1.create cmd server socket fail %d", ret);
+        return -1;
+    }
+    log("1.create server ok......");
+    Exception::GetInstance()->Init(EVENT_PORT,nullptr);
+    return thread_.Run(&NetServer::ServiceLoop,this,Thread::PRIORITY_HIGH);
+#endif
+    return 0;
+}
+
+
+// void NetServer::DeInit() { 
+//     if(server_){server_->Close();delete server_;server_=nullptr;}
+// }
+
+int NetServer::SendResponse(Response *response, int fd) {  
+    if (fd != -1) {
+
+        int size = sizeof(Response) + ntohl(response->length);
+        int ret =  tcp_send(fd, (void *)response, size);
+        if(ret <= 0) {
+            log("1.socket disconnecting...when send response.!!!!!!");
+            // tcp_log("客户端断开连接 (端口 %s:%d, fd=%d)", cfg->bind_ip, cfg->port, current_fd);    
+        }
+        return 0;
+    } else {
+        log("1.No client connected !!!!!!");
+        return FAIL;
+    }
+}
+// int NetServer::SendResponse(ClassResponse *response, int fd) {  
+//     Response *res = response->GetResponse();
+//     SendResponse(res, fd);
+//     return 0;
+// }
+
+// void NetServer::ReportUnknowRequest(Request* request, int fd) {  
+//     log("1.ReportUnknowRequest %d", request->index);
+//     ClassRequest Request_t(request);
+//     ClassResponse response(sizeof(int));
+//     int ret = -1;
+//     ret = htonl(ret);
+//     response.WritePayload(&ret, 0, sizeof(int));
+//     response.WriteCount(Request_t.GetCount());
+//     ret = SendResponse(&response, fd);
+// }
+
+void NetServer::ProcMessage(char * msg, int map_entry_id, int ori_dev_id, int index, int length, int head_len) {  
+    
+    NetServer::NAnswerMapEntry *map_entry;
+    auto& current_map  = map_entry_[map_entry_id];
+    auto it = current_map.find(index);
+    if (it != current_map.end()) {
+        map_entry = &it->second;
+        tcp_log("#####index: 0x%x msg: 0x%lx\r\n", index, *(uint64_t *)((char *)msg+head_len));
+        
+        protocol_parse(map_entry->protocol_name, map_entry->protocol_instance, (char *)msg+head_len,length);
+        map_entry->protocol_name?(this->*map_entry->func)(map_entry->protocol_instance):(this->*map_entry->func)(msg+head_len);
+        // map_entry->protocol_name?(this->*map_entry->func)(map_entry->protocol_instance):(this->*map_entry->func)(msg);
+    }
+}
+
+int NetServer::Uart_Send_Recv_data(int channel, unsigned char *data_buffer, unsigned char *Recv_buffer, int len) {
+    int ret = 0;
+    if ((len < 0) || (channel < 0) || (data_buffer == NULL) || (channel >= TTYUL_NUM)) {
+        LOG_ERROR("", "send data len is error");
+        return -1;
+    }
+
+    if (ttyUL_[channel] == nullptr) {
+        LOG_ERROR("", "UART channel %d not initialized", channel);
+        return -1;
+    }
+
+#if 0
+    LOG_DEBUG("", "uart%d send data:", channel);
+    for (int i = 0; i < len; i++) {
+        printf("%02x ", data_buffer[i]);
+    }
+    printf("\n");
+#endif
+
+    ret = ttyUL_[channel]->Write_SelectData(200);
+    if (ret > 0) {
+        ret = ttyUL_[channel]->WriteNoBlock((char *)data_buffer, len);
+        if (ret < 0) {
+            LOG_WARN("", "uart write error");
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+int NetServer::Uart_Trans_msg(char * msg, int uart_index, int len)
+{
+    if((msg == NULL) || (len < 0))
+    {
+        return -1;
+    }
+
+    ttyUL_[uart_index] = new Duart(uart_index,true);
+    if (ttyUL_[uart_index] != nullptr) {
+        ttyUL_[uart_index]->Init(115200);
+    }
+
+    int ret = Uart_Send_Recv_data(0, (unsigned char*)msg, nullptr, len);
+    
+    // 清理资源
+        if (ttyUL_[uart_index] != nullptr) {
+            delete ttyUL_[uart_index];
+            ttyUL_[uart_index] = nullptr;
+        }
+}
+int NetServer::Trans_msg(char * msg, int ori_port_id, int port_group)
+{
+    if(msg == NULL)
+    {
+        return -1;
+    }
+    Request *request = (Request *)msg;
+    unsigned short ori_index, des_index;
+	int size = request->length;
+
+	ori_index = (request->ori_index);
+	des_index = (request->des_index); 
+    if(des_index == MINE_INDEX)
+	{
+		LOG_WARN("","Msg give me !!!");
+		return 0;
+	}
+
+	int port_id_tar = find_portconfig(GetTcpManager(), des_index, port_group);
+	if(port_id_tar == -1)
+	{
+		LOG_WARN("","Msg trans not find port [0x%x]->[0x%x]!!!", ori_index, des_index);
+		return -2;
+	}	
+	if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, size + sizeof(Request)))
+	{
+		LOG_ERROR("","Msg trans send failed !!!");
+		return -1;
+	}
+}
+
+int NetServer::Net_Trans_msg(char * msg, int des_port_id, int port_group, int len)
+{
+    if((msg == NULL) || (len < 0))
+    {
+        return -1;
+    }
+
+	int port_id_tar = find_portconfig(GetTcpManager(), des_port_id, port_group);
+	if(port_id_tar == -1)
+	{
+		LOG_WARN("","Msg trans not find port [0x%x]!!!", des_port_id);
+		return -2;
+	}	
+	if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, len))
+	{
+		LOG_ERROR("","Msg trans send failed !!!");
+		return -1;
+	}
+}
+
+#if DEBUG_NET_MAIN_FUNC
+int NetServer::Printf_request_508_ctrl_camer_power(void *arg)
+{
+    printf("\r\n#######-----Printf_request_508_ctrl_camer_power-----#####\r\n");
+    Cmd_508_ctrl_camer_power_t *cmd_508_ctrl_camer_power_arg = (Cmd_508_ctrl_camer_power_t *)arg;
+    printf("\r\ncmd_508_ctrl_camer_power_arg : \r\n\
+    cmd: [0x%x] crc: [0x%x]\r\n", cmd_508_ctrl_camer_power_arg->cmd, cmd_508_ctrl_camer_power_arg->crc);
+}
+
+int NetServer::Printf_request_508_ctrl_board_power(void *arg)
+{
+    tcp_log("\r\n#######-----Printf_request_508_ctrl_board_power----#####\r\n");
+    int cmd = *(int *)arg;
+    char crc = *(char *)((char *)arg + 4);
+    tcp_log("\r\ncmd_508_ctrl_board_power_arg : \r\n\
+    cmd: [0x%x] crc: [0x%x]\r\n", cmd, crc);
+}
+
+int NetServer::Printf_request_test_ai(void *arg)
+{
+    printf("\r\n####### ai_printf_pack #####\r\n");
+    Cmd_ai_t *cmd_st_arg = (Cmd_ai_t *)arg;
+   
+    if(cmd_st_arg->ai != NULL)
+    {
+        printf("\r\ncmd_process_arg : \r\n\
+        cmd_st_.cmd: [0x%x] \r\n\
+        cmd_st_.count: [0x%x] \r\n\
+        cmd_st_.phyaddr: [0x%lx] \r\n\
+        cmd_st_.ai: [0x%s] size:[%ld]\r\n",
+        cmd_st_arg->cmd, cmd_st_arg->count, (long unsigned int)cmd_st_arg->phyaddr, cmd_st_arg->ai, strlen(cmd_st_arg->ai));
+        
+        for(int i = 0; i < 20; i++)
+            printf("cmd_st_.ai: [0x%x] \r\n", *(cmd_st_arg->ai + i));
+    }
+}
+int NetServer::Camera_Ctrl(void *arg)
+{
+    
+    return 0;
+}
+
+int NetServer::Printf_request_test_ctl(void *arg)
+{
+    printf("#######-----ctl_printf_pack-----#####\r\n");
+    Cmd_ctl_t *cmd_st_arg = (Cmd_ctl_t *)arg;
+    
+    if(cmd_st_arg->ctl != NULL)
+    printf("\r\ncmd_process_arg : \r\n      cmd_st_.cmd: [0x%x] \r\n      cmd_st_.ctl: [%s] \r\n",
+     cmd_st_arg->cmd, cmd_st_arg->ctl);
+
+     return 0;
+}
+
+#endif
+}; /*namespace network*/

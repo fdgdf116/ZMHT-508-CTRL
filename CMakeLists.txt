@@ -4,7 +4,7 @@ project(prj_508_ctrl)
 
 set(TARGETS "prj_508_ctrl")
 
-add_compile_options(-std=c++11)
+#add_compile_options(-std=c++11)
 
 add_definitions(-DENABLE_DVPP_INTERFACE)
 set(CMAKE_CXX_FLAGS_DEBUG "-fPIC -O0 -g -Wall -fpermissive")
@@ -80,11 +80,6 @@ function(recursive_collect_sources directory source_list_var header_list_var hea
     set(${header_list_var} ${header_files} PARENT_SCOPE)
     set(${header_dir_list_var} ${header_dirs} PARENT_SCOPE)
     
-    # 输出调试信息
-    message(STATUS "Collected from ${directory}:")
-    message(STATUS "  Source files: ${source_files}")
-    message(STATUS "  Header files: ${header_files}")
-    message(STATUS "  Header directories: ${header_dirs}")
 endfunction()
 
 # 递归查找所有源文件和头文件
@@ -110,4 +105,8 @@ target_include_directories(${TARGETS} PRIVATE
     ${HEADER_DIRS}
 
     ${CMAKE_CURRENT_SOURCE_DIR}/extlib/include
+)
+
+target_link_libraries(${TARGETS} 
+	pthread
 )
