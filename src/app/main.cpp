@@ -10,10 +10,12 @@
 
 #define ArmSoftwareVersion "ZMHT202543_VC1118R1018"
 
-// 原子变量控制程序退出
-std::atomic<bool> g_shutdown(false);
+std::atomic<bool> g_shutdown(false);    /**< 原子变量控制程序退出 */
 
-// 信号处理函数
+/**
+ * @brief 信号处理函数
+ * @param [in] sig: 接收到的信号编号
+ */
 void SignalHandler(int sig) 
 {
     g_shutdown.store(true);
@@ -34,14 +36,14 @@ int main(int argc, char *argv[])
         sigemptyset(&sa.sa_mask);
         sa.sa_flags = SA_RESTART;
         
-        // 处理常见终止信号
+        /* 处理常见终止信号 */
         if (sigaction(SIGINT, &sa, NULL) == -1 || sigaction(SIGTERM, &sa, NULL) == -1) {
             FWLOG_ERROR("Register signal failed:%s", strerror(errno));
             ret = FW_ERROR;
             break;
         }
         
-        // 忽略管道破裂信号，避免程序崩溃
+        /* 忽略管道破裂信号，避免程序崩溃 */
         signal(SIGPIPE, SIG_IGN);
 
         ret = mainCtrlServer.MainCtrlServerStart();
@@ -52,7 +54,7 @@ int main(int argc, char *argv[])
 
         while (!mainCtrlServer.GetIsQuite() && !g_shutdown.load()) {
 
-            // 使用短睡眠减少CPU占用，同时保证响应速度
+            /* 使用短睡眠减少CPU占用，同时保证响应速度 */
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
 

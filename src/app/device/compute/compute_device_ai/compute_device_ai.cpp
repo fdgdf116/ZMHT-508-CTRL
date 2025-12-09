@@ -15,6 +15,12 @@
  */
 ComputeDeviceAI::ComputeDeviceAI()
 {
+    manufacturer = "ZMVision Technology";
+    model = "AI Board";
+    version = "";
+    sn = "";
+    type = DEVICE_COMPUTE;
+    
     netServer_ = new network::NetServer();
 }
 
@@ -23,6 +29,12 @@ ComputeDeviceAI::ComputeDeviceAI()
  */
 ComputeDeviceAI::~ComputeDeviceAI()
 {
+    manufacturer.clear();
+    model.clear();
+    version.clear();
+    sn.clear();
+    type = DEVICE_UNKNOW;
+
     if (netServer_) {
         delete netServer_;
     }

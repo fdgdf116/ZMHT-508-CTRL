@@ -45,11 +45,9 @@ public:
      */
     bool GetIsQuite() { return isQuite_; };
 
-    void SetIsQuite(bool isQuite) { isQuite = isQuite_; };
-
 private:
-    bool isQuite_;                  /**< 服务退出标志 */
-    ComputeDeviceAI *computeDeviceAI;
+    bool isQuite_;                      /**< 服务退出标志 */
+    ComputeDeviceAI *computeDeviceAI;   /**< AI板实例句柄 */
 };
 
 

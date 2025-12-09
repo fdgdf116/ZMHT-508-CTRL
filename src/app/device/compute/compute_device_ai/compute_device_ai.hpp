@@ -39,19 +39,23 @@ public:
     
     /**
      * @brief Read()
+     * @param [out] buf: 读取数据缓冲区
+     * @param [in] len: 缓冲区大小
      * @return 参考app_config.h错误码定义
      */
     int Read(void *buf, size_t len) override;
 
     /**
      * @brief Write()
+     * @param [in] buf: 写入数据缓冲区
+     * @param [in] len: 缓冲区大小
      * @return 参考app_config.h错误码定义
      */
     int Write(void *buf, size_t len) override;
 
 private:
-    network::NetServer *netServer_;
-    TcpManager* netManager_;
+    network::NetServer *netServer_;     /**< 网络服务句柄 */
+    TcpManager* netManager_;            /**< 网络管理句柄 */
 
 };
 
