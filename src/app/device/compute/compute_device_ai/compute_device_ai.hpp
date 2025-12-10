@@ -60,9 +60,7 @@ public:
     int Ctrl(uint8_t cmd, void *argv, int len) override;
 
 private:
-    std::unique_ptr<network::NetServer> netServer_;     /**< 网络服务句柄 */
     TcpManager* netManager_;                            /**< 网络管理句柄 */
-
 };
 
 

@@ -20,11 +20,6 @@ ComputeDeviceAI::ComputeDeviceAI()
     version = "";
     sn = "";
     
-    netServer_ = std::make_unique<network::NetServer>();
-    if (!netServer_) {
-        FWLOG_ERROR("Compute device AI network::NetServer make failed!");
-    }
-
     netManager_ = nullptr;
 }
 
@@ -49,17 +44,12 @@ int ComputeDeviceAI::Open()
     do {
 
         FWLOG_INFO("Start init compute device AI Resources.");
+        auto network = network::NetServer_AI::GetInstance();
         
-        if (netServer_->Init(AI_INDEX) != 0) {
-            FWLOG_ERROR("AI Server init failed!");
-            ret = FW_ERROR;
-            break;
-        }
-
         // 等待初始化完成
         std::this_thread::sleep_for(std::chrono::seconds(1));
 
-        netManager_ = netServer_->GetTcpManager();
+        netManager_ = network->GetTcpManager();
         if (!netManager_) {
             FWLOG_ERROR("AI Server get manager failed!");
             ret = FW_ERROR;
