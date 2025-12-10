@@ -1,6 +1,7 @@
 #include "device.hpp"
 
 #include "compute_device_ai.hpp"
+#include "compute_device_save.hpp"
 
 #include "sensor_device_geosun.hpp"
 
@@ -22,7 +23,7 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
                 if (name == AI_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceAI>();
                 } else if (name == SAVE_BOARD_TYPE_NAME) {
-                    ;
+                    device = std::make_shared<ComputeDeviceSave>();
                 } else {
                     ;
                 }
@@ -32,7 +33,7 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
             case DEVICE_COMPUTE:
             {
                 if (name == GEOSUN_POS_TYPE_NAME) {
-                    device = std::make_shared<ComputeDeviceAI>();
+                    ;//device = std::make_shared<ComputeDeviceAI>();
                 } else {
                     ;
                 }
