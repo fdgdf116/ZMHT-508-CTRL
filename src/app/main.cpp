@@ -2,6 +2,8 @@
 #include <unistd.h>
 #include <thread>
 #include <chrono>
+#include <atomic>
+#include <csignal>
 
 #include "app_config.h"
 
@@ -25,8 +27,7 @@ void SignalHandler(int sig)
 
 int main(int argc, char *argv[])
 {
-    int ret = FW_SUCCESS;
-    MainCtrlServer mainCtrlServer;
+    int ret = FW_SUCCESS; 
     
     do {
         FWLOG_INFO("Arm Software Version : %s \n", ArmSoftwareVersion);
@@ -46,6 +47,7 @@ int main(int argc, char *argv[])
         /* 忽略管道破裂信号，避免程序崩溃 */
         signal(SIGPIPE, SIG_IGN);
 
+        MainCtrlServer mainCtrlServer;
         ret = mainCtrlServer.MainCtrlServerStart();
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Main ctrl server start failed!");

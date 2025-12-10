@@ -43,7 +43,7 @@ public:
      * @param [in] len: 缓冲区大小
      * @return 参考app_config.h错误码定义
      */
-    int Read(void *buf, size_t len) override;
+    int Read(void *buf, size_t len, int timeout) override;
 
     /**
      * @brief Write()
@@ -51,7 +51,13 @@ public:
      * @param [in] len: 缓冲区大小
      * @return 参考app_config.h错误码定义
      */
-    int Write(void *buf, size_t len) override;
+    int Write(void *buf, size_t len, int timeout) override;
+
+    /**
+     * @brief Ctrl()
+     * @return 参考app_config.h错误码定义
+     */
+    int Ctrl(uint8_t cmd, void *argv, int len) override;
 
 private:
     std::unique_ptr<network::NetServer> netServer_;     /**< 网络服务句柄 */

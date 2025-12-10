@@ -19,9 +19,13 @@ ComputeDeviceAI::ComputeDeviceAI()
     model = "AI Board";
     version = "";
     sn = "";
-    type = DEVICE_COMPUTE;
     
     netServer_ = std::make_unique<network::NetServer>();
+    if (!netServer_) {
+        FWLOG_ERROR("Compute device AI network::NetServer make failed!");
+    }
+
+    netManager_ = nullptr;
 }
 
 /**
@@ -33,7 +37,6 @@ ComputeDeviceAI::~ComputeDeviceAI()
     model.clear();
     version.clear();
     sn.clear();
-    type = DEVICE_UNKNOW;
 }
 
 /**
@@ -100,7 +103,7 @@ int ComputeDeviceAI::Close()
  * @brief Read()
  * @return 参考app_config.h错误码定义
  */
-int ComputeDeviceAI::Read(void *buf, size_t len)
+int ComputeDeviceAI::Read(void *buf, size_t len, int timeout)
 {
     FWLOG_WARN("No support Read");
     return 0;
@@ -110,8 +113,18 @@ int ComputeDeviceAI::Read(void *buf, size_t len)
  * @brief Write()
  * @return 参考app_config.h错误码定义
  */
-int ComputeDeviceAI::Write(void *buf, size_t len)
+int ComputeDeviceAI::Write(void *buf, size_t len, int timeout)
 {
     FWLOG_WARN("No support Write");
+    return 0;
+}
+
+/**
+ * @brief Ctrl()
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceAI::Ctrl(uint8_t cmd, void *argv, int len)
+{
+    FWLOG_WARN("No support Ctrl");
     return 0;
 }
