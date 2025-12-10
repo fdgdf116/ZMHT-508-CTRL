@@ -48,24 +48,26 @@ public:
 
 private:
     /**
-     * @brief 主控板服务创建计算机设备
-     * @param [in] typeName: 计算机设备类型名称
+     * @brief 主控板服务创建设备
+     * @param [in] type: 设备类型
+     * @param [in] name: 设备名称
      * @param [out] devicePtr: 设备指针
      * @retval 参考app_config.h中错误码定义
      */
-    int MainCtrlCreateComputeDevice(std::string typeName, ComputeDeviceSharedPtr &devicePtr);
+    int MainCtrlCreateDevice(DeviceType_e type, std::string name, DeviceSharedPtr &devicePtr);
 
     /**
      * @brief 主控板服务销毁计算机设备
-     * @param [in] typeName: 计算机设备类型名称
+     * @param [in] type: 设备类型
+     * @param [in] name: 设备名称
      * @param [in] devicePtr: 设备指针
      * @retval 参考app_config.h中错误码定义
      */
-    int MainCtrlDestoryComputeDevice(std::string typeName, ComputeDeviceSharedPtr &devicePtr);
+    int MainCtrlDestoryDevice(DeviceType_e type, std::string name, DeviceSharedPtr &devicePtr);
 
 private:
     bool isQuite_;                                  /**< 服务退出标志 */
-    ComputeDeviceSharedPtr computeDeviceAI_;        /**< AI板设备指针 */
+    DeviceSharedPtr computeDeviceAI_;               /**< AI板设备指针 */
 };
 
 

@@ -10,6 +10,7 @@
 
 #include <unistd.h>
 #include <string>
+#include <memory>
 
 /**
  * @brief 设备类型枚举
@@ -64,5 +65,17 @@ protected:
     std::string sn;                     /**< SN */
     DeviceType_e type;                  /**< 设备类型 */
 };
+
+
+typedef std::shared_ptr<Device> DeviceSharedPtr;
+
+/**
+ * @brief 创建设备
+ * @param [in] type: 设备类型
+ * @param [in] name: 设备名称
+ * @return 返回计算机类型设备指针，失败返回nullptr
+ */
+DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name);
+
 
 #endif

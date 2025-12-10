@@ -1,0 +1,59 @@
+#include "device.hpp"
+
+#include "compute_device_ai.hpp"
+
+#include "sensor_device_geosun.hpp"
+
+
+/**
+ * @brief 创建设备
+ * @param [in] type: 设备类型
+ * @param [in] name: 设备名称
+ * @return 返回计算机类型设备指针，失败返回nullptr
+ */
+DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
+{
+    DeviceSharedPtr device;
+
+    do {
+        switch (type) {
+            case DEVICE_SENOR: 
+            {
+                if (name == AI_BOARD_TYPE_NAME) {
+                    device = std::make_shared<ComputeDeviceAI>();
+                } else if (name == SAVE_BOARD_TYPE_NAME) {
+                    ;
+                } else {
+                    ;
+                }
+                break;
+            }
+
+            case DEVICE_COMPUTE:
+            {
+                if (name == GEOSUN_POS_TYPE_NAME) {
+                    device = std::make_shared<ComputeDeviceAI>();
+                } else {
+                    ;
+                }
+                break;
+            }
+
+            case DEVICE_COMM:
+            default:
+                break;
+        }
+        
+
+        if (device) {
+            break;
+        } else {
+            ;
+        }
+
+        device = nullptr;
+
+    } while (0);
+
+    return device;
+}
