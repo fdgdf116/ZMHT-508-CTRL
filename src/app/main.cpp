@@ -10,7 +10,6 @@
 
 #include "main_ctrl_server.hpp"
 
-#define ArmSoftwareVersion "ZMHT202543_VC1118R1018"
 
 std::atomic<bool> g_shutdown(false);    /**< 原子变量控制程序退出 */
 

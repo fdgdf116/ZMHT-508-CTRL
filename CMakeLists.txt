@@ -6,7 +6,12 @@ set(TARGETS "prj_508_ctrl")
 
 #add_compile_options(-std=c++11)
 
-add_definitions(-DENABLE_DVPP_INTERFACE)
+# 传递固件版本
+if(DEFINED FW_VERSION_DEF)
+    message(STATUS "FW_Version: ${FW_VERSION_DEF}")
+    add_definitions(-DArmSoftwareVersion="${FW_VERSION_DEF}")
+endif()
+
 set(CMAKE_CXX_FLAGS_DEBUG "-fPIC -O0 -g -Wall -fpermissive")
 set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O3 -Wall -fpermissive")
 
