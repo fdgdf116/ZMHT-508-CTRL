@@ -1,1 +1,3 @@
 build/
+packet/
+!packet/version.txt
