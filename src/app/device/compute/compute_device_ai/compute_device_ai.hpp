@@ -54,8 +54,8 @@ public:
     int Write(void *buf, size_t len) override;
 
 private:
-    network::NetServer *netServer_;     /**< 网络服务句柄 */
-    TcpManager* netManager_;            /**< 网络管理句柄 */
+    std::unique_ptr<network::NetServer> netServer_;     /**< 网络服务句柄 */
+    TcpManager* netManager_;                            /**< 网络管理句柄 */
 
 };
 
