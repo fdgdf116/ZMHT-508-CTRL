@@ -44,8 +44,14 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME)
         }
 
+        ret = MainCtrlCreateDevice(DEVICE_COMM, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME)
+        }
+
         if (computeDeviceAI_->GetDeviceStatus() != DEVICE_STATUS_NORMAL || \
-            computeDeviceSave_->GetDeviceStatus() != DEVICE_STATUS_NORMAL)
+            computeDeviceSave_->GetDeviceStatus() != DEVICE_STATUS_NORMAL || \
+            commDeviceUpper_->GetDeviceStatus() != DEVICE_STATUS_NORMAL)
         {
             FWLOG_ERROR("Some devices are experiencing abnormalities; please check the related issues!");
         }
@@ -66,6 +72,7 @@ int MainCtrlServer::MainCtrlServerStop()
 {   
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
     return FW_SUCCESS;
 }
 

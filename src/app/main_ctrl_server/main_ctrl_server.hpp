@@ -69,6 +69,7 @@ private:
     bool isQuite_;                                  /**< 服务退出标志 */
     DeviceSharedPtr computeDeviceAI_;               /**< AI板设备指针 */
     DeviceSharedPtr computeDeviceSave_;             /**< 存储板设备指针 */
+    DeviceSharedPtr commDeviceUpper_;               /**< 上位机设备指针 */
 };
 
 
