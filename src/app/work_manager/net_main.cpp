@@ -96,11 +96,37 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
 
 // };
 
-void NetServer::Initialize_Instances() {
-    map_entry_[0][(short)0x0200].protocol_instance = &ai_t_;
-    map_entry_[1][(short)0x0200].protocol_instance = &ctl_t_;
-    map_entry_[2][(short)0x0000].protocol_instance = &Cmd_508_ctrl_camer_power_t_;
+void NetServer::Initialize_Instances()
+{
+    auto &current_map = map_entry_[map_entry_id_];
+
+    switch (map_entry_id_) {
+    case AI_INDEX: {
+        auto it = current_map.find((short)0x0200);
+        if (it != current_map.end()) {
+            it->second.protocol_instance = &ai_t_;
+        }
+        break;
+    }
+    case SAVE_INDEX: {
+        auto it = current_map.find((short)0x0200);
+        if (it != current_map.end()) {
+            it->second.protocol_instance = &ctl_t_;
+        }
+        break;
+    }
+    case USER_INDEX: {
+        auto it0 = current_map.find((short)0x0000);
+        if (it0 != current_map.end()) {
+            it0->second.protocol_instance = &Cmd_508_ctrl_camer_power_t_;
+        }
+        break;
+    }
+    default:
+        break;
+    }
 }
+
 
 #endif
 
@@ -123,7 +149,7 @@ int NetServer::Init(int map_entry_id) {
 
 #if DEBUG_TCP_MODE
     // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, GNSS_HEAD_LEN, POS_head_proc, POS_vaild_proc) != 0) {
-    if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, head_proc_) != 0) {
+    if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, map_entry_id_ ,head_proc_[map_entry_id_]) != 0) {
     // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, MESSAGE_HEAD_SIZE, Request_head_proc, Request_vaild_proc) != 0) {
         tcp_log("TCP管理器初始化失败");////#####
         return 1;
@@ -355,5 +381,10 @@ int NetServer::Printf_request_test_ctl(void *arg)
      return 0;
 }
 
+IMPLEMENT_SINGLETON(NetServer_AI)
+
+IMPLEMENT_SINGLETON(NetServer_Save)
+
+IMPLEMENT_SINGLETON(NetServer_User)
 #endif
 }; /*namespace network*/

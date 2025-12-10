@@ -13,6 +13,7 @@
 #include "cmd_analysis.h"
 #include "proc_description.h"
 #include "duart.h"
+#include "u_single.h"
 
 namespace network {
 using namespace std;
@@ -25,11 +26,11 @@ class NetServer {
 public:
     NetServer();
 	~NetServer() {
-    if(data_buffer_) {
-        free(data_buffer_);
-        data_buffer_ = nullptr;
-    }
-}
+		if(data_buffer_) {
+			free(data_buffer_);
+			data_buffer_ = nullptr;
+		}
+	}
     void DeInit();
     int Init(int map_entry_id);
 
@@ -89,6 +90,47 @@ private:
 	int Camera_Ctrl(void *arg);
 	void Initialize_Instances();
 
+
+};
+
+
+class NetServer_AI : public NetServer {
+public:
+	NetServer_AI(){
+		Init(0);
+	}
+	~NetServer_AI(){
+
+	}
+	
+
+	DECLARE_SINGLETON(NetServer_AI)
+};
+
+class NetServer_Save : public NetServer {
+public:
+	NetServer_Save(){
+		Init(1);
+	}
+	~NetServer_Save(){
+
+	}
+	
+
+	DECLARE_SINGLETON(NetServer_Save)
+};
+
+class NetServer_User : public NetServer {
+public:
+	NetServer_User(){
+		Init(2);
+	}
+	~NetServer_User(){
+
+	}
+	
+
+	DECLARE_SINGLETON(NetServer_User)
 };
 
 } /* namespace network */

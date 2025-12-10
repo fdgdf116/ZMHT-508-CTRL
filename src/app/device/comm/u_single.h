@@ -4,7 +4,6 @@
 #define DECLARE_SINGLETON(ClassName) \
 	private: \
 		static ClassName *singleton_; \
-		ClassName(); \
 	public: \
 		static ClassName *GetInstance(); \
 		static void ReleaseInstance();

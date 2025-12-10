@@ -28,6 +28,7 @@ enum{CMD_INDEX        =   0,		/* 命令端口 */
 enum{AI_INDEX       =   0,	    /* AI板 */
     CTL_INDEX       =   1,		/* 主控板 */
     SAVE_INDEX      =   2,		/* 存储板 */
+    USER_INDEX      =   3,		/* 用户板 */
     
 
     END_INDEX       =   -1,		/*结束参数 -1字节*/

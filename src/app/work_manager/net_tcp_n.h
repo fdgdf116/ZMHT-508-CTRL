@@ -83,9 +83,9 @@ void tcp_log_old(const char *format, ...);
     do { char tmp_[256] = {0}; tcp_log_old("%s: %s [L:%d]: " fmt "",tmp_,__func__, __LINE__, ##__VA_ARGS__); } while (0);
 
 // int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, int head_len[PTOTOCOL_NUM], int (*frame_head_proc[PTOTOCOL_NUM])(char *, int, int *), int (*frame_vaild_proc[PTOTOCOL_NUM])(char *, int, PortConfig));
-int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, HeadProtocol head_proc_t[PTOTOCOL_NUM]);
+int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, int index, HeadProtocol head_proc_t);
 
-int tcp_parse_config(const char *filename, PortConfig **configs, int *config_count);
+int tcp_parse_config(const char *filename, PortConfig **configs, int *config_count, int index);
 int tcp_create_server(PortConfig *cfg);
 int tcp_create_client(PortConfig *cfg);
 int tcp_is_alive(int fd);

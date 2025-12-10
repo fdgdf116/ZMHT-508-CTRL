@@ -7,6 +7,12 @@ int Deframe_head_proc(char * msg_head, int recv_len, int * vaild_len){ return 0;
 int Deframe_vaild_proc(char * msg, int recv_len, PortConfig cfg){ return 1;}
 int (*Frame_head_proc_[PTOTOCOL_NUM+1])(char *, int, int *) = {Deframe_head_proc};
 int (*Frame_vaild_proc_[PTOTOCOL_NUM+1])(char *, int, PortConfig) = {Deframe_vaild_proc};
+std::map<int, unsigned char> tcp_device_id[3] = {
+    { {0, 0x30} },  
+    { {1, 0x10} },  
+    { {2, 0x50} }   
+};
+
 // 日志函数
 void tcp_log_old(const char *format, ...) {
     va_list args;
@@ -46,7 +52,7 @@ int tcp_validate_configs(PortConfig *configs,  int tar_config_count) {
 }
 
 // 解析配置文件
-int tcp_parse_config(const char *filename, PortConfig **configs, int *config_count) {
+int tcp_parse_config(const char *filename, PortConfig **configs, int *config_count, int index) {
 
     FILE *file = fopen(filename, "r");
     if (!file) {
@@ -162,6 +168,7 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
                     tcp_log("map_entry_id %-15d ", cfg->map_entry_id);
                 }else if (strstr(key, "dev_id") != NULL) {
                     cfg->dev_id = strtoul(value, NULL, 0);
+                    
                     tcp_log("dev_id 0x%-12x ", cfg->dev_id);
                 }else if (strstr(key, "proc_head_index") != NULL) {
                     if(atoi(value)<(PTOTOCOL_NUM+1))
@@ -1100,7 +1107,7 @@ void *udp_client_thread(void *arg) {
 // 实现每个port都有不同的帧头长度、帧头处理函数、帧数据处理函数
 // 初始化函数需要优化, 固定的分组模式、server与event的初始化
 // int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, int head_len[PTOTOCOL_NUM], int (*frame_head_proc[PTOTOCOL_NUM])(char *, int, int *), int (*frame_vaild_proc[PTOTOCOL_NUM])(char *, int, PortConfig))
-int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, HeadProtocol head_proc_t[PTOTOCOL_NUM])
+int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, int index, HeadProtocol head_proc_t)
 {
     // printf("[508] head_proc: 0x%lx vaild_proc: 0x%lx \r\n",\
     //     &Request_508_head_proc, &Request_508_vaild_proc);
@@ -1108,25 +1115,24 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
     //     &Request_head_proc, &Request_vaild_proc);
     // printf("[pos] head_proc: 0x%lx vaild_proc: 0x%lx \r\n\n",\
     //     &POS_head_proc, &POS_vaild_proc);
-    for(int i = 0; i < PTOTOCOL_NUM; i ++)
-    {
+
+
         // printf("[%d]len: %d head_proc: 0x%lx vaild_proc: 0x%lx \r\n",\
         //     i, head_proc_t[i].len, head_proc_t[i].Frame_head_proc_, head_proc_t[i].Frame_vaild_proc_);
 
-        if(head_proc_t[i].Frame_head_proc_ != NULL)
-        {
-            Frame_head_proc_[i+1] = head_proc_t[i].Frame_head_proc_;
-        }
-        if(head_proc_t[i].Frame_vaild_proc_!= NULL)
-        {
-            Frame_vaild_proc_[i+1] = head_proc_t[i].Frame_vaild_proc_;
-        }
+    if(head_proc_t.Frame_head_proc_ != NULL)
+    {
+        Frame_head_proc_[index] = head_proc_t.Frame_head_proc_;
+    }
+    if(head_proc_t.Frame_vaild_proc_!= NULL)
+    {
+        Frame_vaild_proc_[index] = head_proc_t.Frame_vaild_proc_;
     }
 
     int data_port_cnt = 0;
     int event_port_cnt = 0;
     int cmd_port_cnt = 0;
-    register_all_protocols();
+    //register_all_protocols();
     network::Exception *exception_tmp = nullptr;
 
     memset(manager, 0, sizeof(TcpManager));
@@ -1135,7 +1141,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
     // memset(manager->port_index, -1, sizeof(manager->port_index));    
     
     // 解析配置文件
-    if (tcp_parse_config(config_file, &manager->configs, &manager->config_count) != 0) {
+    if (tcp_parse_config(config_file, &manager->configs, &manager->config_count, index) != 0) {
         tcp_log("使用默认配置");
         
         // 默认配置
@@ -1171,7 +1177,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
 
      for (int i = 0; i < manager->config_count; i++) {
         PortConfig *cfg1 = &manager->configs[i];
-        cfg1->head_len = (/* (head_len!=NULL)&& */(head_proc_t[cfg1->proc_head_index-1].len>0))?head_proc_t[cfg1->proc_head_index-1].len:-1;
+        cfg1->head_len = (/* (head_len!=NULL)&& */(head_proc_t.len>0))?head_proc_t.len:-1;
          /*port分组配置*/
         if(cfg1->port == EVENT_PORT && cfg1->dev_id == RADIO_FLAG)//
         {
@@ -1207,6 +1213,8 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
     // 创建套接字并启动线程
     for (int i = 0; i < manager->config_count; i++) {
         PortConfig *cfg = &manager->configs[i];
+        
+        if (cfg->map_entry_id != index) continue;
 
         if(cfg->has_conflict == 1 && cfg->net_port == NETMODE_TCP)
         continue;
@@ -1215,6 +1223,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
         cfg->listen_fd = -1;
         cfg->exception = exception_tmp;
         cfg->manager = manager;
+        cfg->proc_head_index = index;
 #if 1
         if(cfg->port == EVENT_PORT && cfg->dev_id == RADIO_FLAG)
         {
