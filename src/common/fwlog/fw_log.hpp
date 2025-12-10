@@ -9,10 +9,10 @@
 #define FW_LOG_HPP_
 
 // TODO: 暂时使用fprintf替代，后续使用zlog完善
-#define FWLOG_INFO(format, ...)     fprintf(stdout, "[INFO] " format "\n", ##__VA_ARGS__);
-#define FWLOG_WARN(format, ...)     fprintf(stdout, "[WARN] " format "\n", ##__VA_ARGS__);
-#define FWLOG_ERROR(format, ...)    fprintf(stdout, "[ERROR] " format "\n", ##__VA_ARGS__);
-#define FWLOG_DEBUG(format, ...)    fprintf(stdout, "[DEBUG] " format "\n", ##__VA_ARGS__);
+#define FWLOG_INFO(format, ...)     fprintf(stdout, "%s:%s:%s [INFO] " format "\n", __FILE__, __func__, __LINE__, ##__VA_ARGS__);
+#define FWLOG_WARN(format, ...)     fprintf(stdout, "%s:%s:%s [WARN] " format "\n", __FILE__, __func__, __LINE__, ##__VA_ARGS__);
+#define FWLOG_ERROR(format, ...)    fprintf(stdout, "%s:%s:%s [ERROR] " format "\n",__FILE__, __func__, __LINE__,  ##__VA_ARGS__);
+#define FWLOG_DEBUG(format, ...)    fprintf(stdout, "%s:%s:%s [DEBUG] " format "\n", __FILE__, __func__, __LINE__, ##__VA_ARGS__);
 
 
 #endif
