@@ -19,6 +19,7 @@ ComputeDeviceAI::ComputeDeviceAI()
     model = "AI Board";
     version = "";
     sn = "";
+    status = DEVICE_STATUS_UNKNOW;
     
     netManager_ = nullptr;
 }
@@ -32,6 +33,7 @@ ComputeDeviceAI::~ComputeDeviceAI()
     model.clear();
     version.clear();
     sn.clear();
+    status = DEVICE_STATUS_UNKNOW;
 }
 
 /**
@@ -52,6 +54,7 @@ int ComputeDeviceAI::Open()
         netManager_ = network->GetTcpManager();
         if (!netManager_) {
             FWLOG_ERROR("AI Server get manager failed!");
+            status = DEVICE_STATUS_ERROR;
             ret = FW_ERROR;
             break;
         }
@@ -67,6 +70,7 @@ int ComputeDeviceAI::Open()
             FWLOG_INFO("TimeOut=%d秒, Max connect=%d, map_entry_id=%d, proc_head_index=%d\n", 
                 c->timeout, c->max_conn, c->map_entry_id, c->proc_head_index);
         }
+        status = DEVICE_STATUS_NORMAL;
 
     } while (0);
 

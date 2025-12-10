@@ -19,6 +19,7 @@ ComputeDeviceSave::ComputeDeviceSave()
     model = "Save Board";
     version = "";
     sn = "";
+    status = DEVICE_STATUS_UNKNOW;
     
     netManager_ = nullptr;
 }
@@ -32,6 +33,7 @@ ComputeDeviceSave::~ComputeDeviceSave()
     model.clear();
     version.clear();
     sn.clear();
+    status = DEVICE_STATUS_UNKNOW;
 }
 
 /**
@@ -53,6 +55,7 @@ int ComputeDeviceSave::Open()
         if (!netManager_) {
             FWLOG_ERROR("Save Server get manager failed!");
             ret = FW_ERROR;
+            status = DEVICE_STATUS_ERROR;
             break;
         }
 
@@ -67,6 +70,7 @@ int ComputeDeviceSave::Open()
             FWLOG_INFO("TimeOut=%d秒, Max connect=%d, map_entry_id=%d, proc_head_index=%d\n", 
                 c->timeout, c->max_conn, c->map_entry_id, c->proc_head_index);
         }
+        status = DEVICE_STATUS_NORMAL;
 
     } while (0);
 

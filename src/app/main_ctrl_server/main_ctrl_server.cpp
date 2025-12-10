@@ -44,6 +44,12 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME)
         }
 
+        if (computeDeviceAI_->GetDeviceStatus() != DEVICE_STATUS_NORMAL || \
+            computeDeviceSave_->GetDeviceStatus() != DEVICE_STATUS_NORMAL)
+        {
+            FWLOG_ERROR("Some devices are experiencing abnormalities; please check the related issues!");
+        }
+
     } while (0);
 
    
