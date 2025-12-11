@@ -25,10 +25,10 @@ GetBuildInfo()
 # 创建打包目录
 MkdirPacket()
 {
-    PACKET_DIR="packet/${FW_VERSION}/"
+    PACKET_DIR="packet/app/"
     [ -d "$PACKET_DIR" ] && rm -rf "$PACKET_DIR"; mkdir -p "$PACKET_DIR"
 
-    mkdir ${PACKET_DIR}/app 
+    mkdir ${PACKET_DIR}/bin 
     mkdir ${PACKET_DIR}/lib 
     mkdir ${PACKET_DIR}/config 
     mkdir ${PACKET_DIR}/script 
@@ -41,7 +41,7 @@ BuildCmake()
     rm build/* -r
     cd build
     # 传递固件版本
-    cmake .. -DFW_VERSION_DEF="${FW_VERSION}" -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="../${PACKET_DIR}/app"
+    cmake .. -DFW_VERSION_DEF="${FW_VERSION}" -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="../${PACKET_DIR}/bin"
     make -j8
     cd ..
 }
@@ -55,8 +55,31 @@ PacketFW()
     echo "Build_date:${CURRENT_TIME}"    >> ${PACKET_DIR}/version/version.txt
 
     # 其他文件拷贝
+    # 拷贝脚本文件
+    find script -type f -o -type d | while read item; do
+        if [ -d "$item" ]; then
+            echo -e "${PACKET_DIR}${item}"
+            mkdir -p "${PACKET_DIR}${item}"
+        else
+            echo -e "${PACKET_DIR}${item}"
+            cp "$item" "${PACKET_DIR}${item}"
+        fi
+    done
+
+    # 拷贝配置文件
+    find config -type f -o -type d | while read item; do
+        if [ -d "$item" ]; then
+            echo -e "${PACKET_DIR}${item}"
+            mkdir -p "${PACKET_DIR}${item}"
+        else
+            echo -e "${PACKET_DIR}${item}"
+            cp "$item" "${PACKET_DIR}${item}"
+        fi
+    done
+
 
     # tar打包
+    tar -czf "packet/${FW_VERSION}.tar.gz" -C packet  app
 }
 
 # 获取编译信息
@@ -70,3 +93,7 @@ BuildCmake
 
 # 打包
 PacketFW
+
+echo "============================================"
+echo "${FW_VERSION}.tar.gz build success!"
+echo "============================================"
