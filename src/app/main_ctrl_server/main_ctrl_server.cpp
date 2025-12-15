@@ -36,17 +36,17 @@ int MainCtrlServer::MainCtrlServerStart()
     do {
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
         if (ret != FW_SUCCESS) {
-            FWLOG_WARN("Main ctrl create %s failed!", AI_BOARD_TYPE_NAME)
+            FWLOG_WARN("Main ctrl create %s failed!", AI_BOARD_TYPE_NAME);
         }
 
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
         if (ret != FW_SUCCESS) {
-            FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME)
+            FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME);
         }
 
         ret = MainCtrlCreateDevice(DEVICE_COMM, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
         if (ret != FW_SUCCESS) {
-            FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME)
+            FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME);
         }
 
         if (computeDeviceAI_->GetDeviceStatus() != DEVICE_STATUS_NORMAL || \
