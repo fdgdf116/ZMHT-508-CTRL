@@ -18,7 +18,7 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
 
     do {
         switch (type) {
-            case DEVICE_SENOR: 
+            case DEVICE_COMPUTE: 
             {
                 if (name == AI_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceAI>();
@@ -30,7 +30,7 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
                 break;
             }
 
-            case DEVICE_COMPUTE:
+            case DEVICE_SENOR:
             {
                 if (name == GEOSUN_POS_TYPE_NAME) {
                     ;//device = std::make_shared<ComputeDeviceAI>();

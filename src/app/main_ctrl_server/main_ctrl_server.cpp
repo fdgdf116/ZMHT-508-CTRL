@@ -10,7 +10,7 @@
 /**
  * @brief 构造函数
  */
-MainCtrlServer::MainCtrlServer() : isQuite_(true)
+MainCtrlServer::MainCtrlServer() : isQuite_(false)
 {
 
 }
