@@ -5,6 +5,7 @@ namespace hardware {
 
 class FpgaMan{
 public:
+	FpgaMan();
 	void SystemReset();
 	void PortReset();
 	void RecvSendReset(int channel);
