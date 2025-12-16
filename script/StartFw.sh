@@ -1,1 +1,38 @@
-# TODO: 程序启动脚本，初始化环境、启动应用程序
+#!/bin/bash
+
+FW_APP_HOME_DIR="/home/app/path"            # APP根目录
+FW_BIN_DIR="${FW_APP_HOME_DIR}/bin"         # 执行文件目录
+FW_CONF_DIR="${FW_APP_HOME_DIR}/config"     # 配置文件目录
+FW_LIB_DIR="${FW_APP_HOME_DIR}/lib"         # 库文件目录
+FW_VER_DIR="${FW_APP_HOME_DIR}/version"     # 版本文件目录
+
+# 环境初始化
+EvnInit() 
+{
+    [ -d ${FW_APP_HOME_DIR} ]   || { echo "ERROR: Firmware app not exist! ${FW_APP_HOME_DIR}"; exit 1; }
+    [ -d ${FW_BIN_DIR} ]        || { echo "ERROR: Firmware app/bin not exist!"; exit 1; }
+    [ -d ${FW_LIB_DIR} ]        || { echo "ERROR: Firmware app/lib not exist!"; exit 1; }
+
+    # 导出库文件路径
+    export LD_LIBRARY_PATH="${FW_LIB_DIR}:$LD_LIBRARY_PATH"
+
+    # 获取执行权限
+    chmod u+x "${FW_BIN_DIR}/*"
+}
+
+# 启动固件
+StartFW()
+{
+    ${FW_BIN_DIR}/prj_508_ctrl &
+}
+
+
+# 环境初始化
+EvnInit()
+
+# 启动固件
+StartFW()
+
+
+
+
