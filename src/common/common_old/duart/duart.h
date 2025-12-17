@@ -26,7 +26,7 @@ public:
 	int ReadNoBlock(char* output_buf, int length);
 	int ReadWithBlock(char* output_buf, int length);
 	int PeekBuffer(char* buffer, int length);
-	int WriteNoBlock(char* input_buf, int length);
+	int WriteNoBlock(const char* input_buf, int length);
 	void write_pkg_data(char* buf, char ID, int addr, int val);
 	int Write_Reg(int addr,int val);
 	int Read_Reg(int addr);

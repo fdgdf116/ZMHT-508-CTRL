@@ -74,6 +74,12 @@ typedef struct {
     char * ctl;
 }Cmd_ctl_t;
 
+typedef struct{
+    uint8_t device_id;
+    uint16_t index;
+    uint8_t cmd;
+}Cmd_Master_Ctl_t;
+
 
 
 static const field_descriptor_t cmd_ai_fields[] = {
@@ -121,11 +127,33 @@ static const protocol_descriptor_t cmd_508_ctrl_camer_power_protocol = {
     cmd_508_ctrl_camer_power_fields
 };
 
+static const field_descriptor_t cmd_master_fields[] = {
+    {"device_id", FIELD_UINT8, offsetof(Cmd_Master_Ctl_t, device_id), 0, 0},
+    {"index", FIELD_UINT16, offsetof(Cmd_Master_Ctl_t, index), 0, 0},
+    {"cmd", FIELD_UINT8, offsetof(Cmd_Master_Ctl_t, cmd), 0, 0},
+    {"end", FIELD_END,    0, 0, 0}
+};
+
+static const protocol_descriptor_t cmd_master_protocol = {
+    "Cmd_Master_Ctl_t", 
+    sizeof(Cmd_Master_Ctl_t),
+    cmd_master_fields
+};
+
 static inline void register_all_protocols(void)
 {
-    protocol_register(&cmd_ai_protocol);
-    protocol_register(&cmd_ctl_protocol);
-    protocol_register(&cmd_508_ctrl_camer_power_protocol);
+    // protocol_register(&cmd_ai_protocol);
+    // protocol_register(&cmd_ctl_protocol);
+    // protocol_register(&cmd_508_ctrl_camer_power_protocol);
+    protocol_register(&cmd_master_protocol);
+}
+
+static unsigned char sum_crc(unsigned char *data, int len){
+    unsigned char crc = 0;
+    for(int i=0;i<len;i++){
+        crc += data[i];
+    }
+    return crc;
 }
 #endif
 

@@ -6,6 +6,10 @@
  */
 
 #include "main_ctrl_server.hpp"
+#include "util.h"
+#include "devicemsgqueue.h"
+
+#define DEVICE_MSG_QUEUE_DEPTH                      (200)   /**< 消息队列深度 */
 
 /**
  * @brief 构造函数
@@ -34,6 +38,15 @@ int MainCtrlServer::MainCtrlServerStart()
     int ret = FW_SUCCESS;
     
     do {
+        /* 队列初始化 */
+        DeviceMsgQueue::GetInstance()->Init(DEVICE_MSG_QUEUE_DEPTH);
+
+        /* 设备始化 */
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME);
+        }
+
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", AI_BOARD_TYPE_NAME);
@@ -49,12 +62,8 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME);
         }
 
-        if (computeDeviceAI_->GetDeviceStatus() != DEVICE_STATUS_NORMAL || \
-            computeDeviceSave_->GetDeviceStatus() != DEVICE_STATUS_NORMAL || \
-            commDeviceUpper_->GetDeviceStatus() != DEVICE_STATUS_NORMAL)
-        {
-            FWLOG_ERROR("Some devices are experiencing abnormalities; please check the related issues!");
-        }
+        /* 协议注册 */
+        register_all_protocols();
 
     } while (0);
 
@@ -70,6 +79,7 @@ int MainCtrlServer::MainCtrlServerStart()
  */
 int MainCtrlServer::MainCtrlServerStop()
 {   
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);

@@ -37,7 +37,7 @@ typedef struct Request_ {//
 #define EVENT_PORT      9011
 #define DATA_PORT       9010
 
-const int PROC_508_HEAD_SIZE = 12;
+const int PROC_508_HEAD_SIZE = 2;
 
 #define EVENT_508_CODE           0xEBA0 //事件无回包
 #define CMD_508_CODE             0xEB90 //事件无回包
@@ -49,17 +49,27 @@ const int PROC_508_HEAD_SIZE = 12;
 #define CMD_RESP_CODE        0x05CCF0FF
 #define EVENT_CODE           0x06CCF0FF //事件无回包
 
+#pragma pack(push, 1)
 typedef struct Request_508_proc_ {//
 	unsigned short cmd_code;        // 头
 	unsigned short count;           // 命令计数器
-	unsigned int length;            // 命令长度
+	unsigned char length;            // 命令长度
 	unsigned char dev_id;           // 目的设备id
-    unsigned char reserve;          // 预留
 	unsigned short index;           // 指令类型
-    // unsigned char *data;         // 指令内容(有效数据)
-    // unsigned char crc;           // 校验和
-    
+//   unsigned char *data;
+//    unsigned char crc;              // 累加校验和   
 }Request_508_proc;
+
+
+typedef struct Request_InterFace_proc_{
+    unsigned short cmd_code;        // 头
+	unsigned short count;           // 命令计数器
+	unsigned char length;            // 命令长度
+	unsigned char dev_id;           // 目的设备id
+	unsigned short index;           // 指令类型
+//    unsigned char *data;
+//    unsigned char crc;              // 累加校验和      
+}Request_InterFace_proc;
 
 enum{
     CTL_FLAG     	 =   0x00,		/*主控板*/
@@ -77,6 +87,28 @@ enum{
 
     FLAG_RES_PARA			        /*保留参数大小*/
     };
+
+enum InterFace_CMD{
+    CMD_START_PHOTO = 0x0000,
+    CMD_PHOTO_MODE_SELECT = 0x0001,
+    CMD_PHOTO_KB_CALIB_ENABLE = 0x0100,
+    CMD_PHOTO_TDI_CALIB_ENABLE = 0x0200,
+    CMD_PHOTO_CALIBE_ENABLE = 0X0300,  
+    CMD_PHOTO_FRAME_EXT = 0x0400,
+    CMD_PHOTO_CHANNEL_SELECT = 0x0401,
+    CMD_PHOTO_TRIGGER_CYCLE_SELECT = 0x0500,
+    CMD_PHOTO_TRIGGER_CYCLE_FIXED = 0x0501,
+    CMD_END = 0xFFFF
+};
+
+enum AI_CMD{
+    CMD_FPGA = 0x0000,
+    CMD_AI = 0x0100,
+    CMD_AI_START_DETECT = 0x0200,
+    CMD_AI_IMAGE_TRANS = 0x0300,
+    CMD_AI_STATUS_GET = 0x0400,
+    CMD_AI_END = 0xFFFF
+};
 ////////////////////////////////////////////
 const int MESSAGE_HEAD_SIZE = 20;
 
@@ -265,6 +297,11 @@ typedef struct Pos_MSG_frame_
     unsigned short crc;                 //
 }Pos_MSG_frame;
 
+typedef struct AI_Head_{
+
+}AI_Head;
+
+#pragma pack(pop)
 
 int Request_508_vaild_proc(char * msg, int recv_len, PortConfig cfg);
 void Request_508_ProcMessage(char * msg, int map_entry_id, int ori_dev_id);
@@ -286,5 +323,10 @@ void POS_Imu_MSG_Print(char * msg);
 void POS_Ws_MSG_Print(char * msg);
 void POS_Pos_MSG_Print(char * msg);
 
+int Request_AI_head_proc(char *msg, int recv_len, int *vaild_len);
+int Request_AI_vaild_proc(char *msg, int recv_len, PortConfig cfg);
+
+int Request_User_head_proc(char *msg, int recv_len, int *vaild_len);
+int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg);
 
 #endif

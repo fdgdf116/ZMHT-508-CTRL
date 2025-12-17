@@ -2,6 +2,7 @@
 
 #include "compute_device_ai.hpp"
 #include "compute_device_save.hpp"
+#include "compute_device_interface.hpp"
 #include "comm_device_upper.hpp"
 #include "sensor_device_geosun.hpp"
 
@@ -24,6 +25,8 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
                     device = std::make_shared<ComputeDeviceAI>();
                 } else if (name == SAVE_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceSave>();
+                } else if (name == INTERFACE_BOARD_TYPE_NAME){
+                    device = std::make_shared<ComputeDeviceInterface>();
                 } else {
                     ;
                 }

@@ -43,6 +43,7 @@ public:
 	void ProcMessage(char * msg, int map_entry_id, int ori_dev_id, int index, int length, int head_len);
 	void Request_508_ProcMessage(char * msg, int map_entry_id, int ori_dev_id);
 	TcpManager * GetTcpManager(){return &tcp_socket_manager_;};
+	void AI_ProcMessage(char *msg_data, int fd, int len); 
 #else
 	void ProcMessage(char * msg);
 #endif
@@ -63,7 +64,7 @@ private:
 	Cmd_ai_t ai_t_;
 	Cmd_ctl_t ctl_t_;
 	Cmd_508_ctrl_camer_power_t Cmd_508_ctrl_camer_power_t_;
-
+	Cmd_Master_Ctl_t Cmd_Master_Ctl_t_;
 
 	TcpManager tcp_socket_manager_;
 	char * data_buffer_ = nullptr;
@@ -86,6 +87,9 @@ private:
 	int Printf_request_test_ctl(void *arg);
 	int Printf_request_508_ctrl_camer_power(void *arg);
 	int Printf_request_508_ctrl_board_power(void *arg);
+
+
+	int master_508_ctrl_power(void *arg);
 
 	int Camera_Ctrl(void *arg);
 	void Initialize_Instances();

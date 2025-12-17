@@ -85,6 +85,7 @@ void tcp_log_old(const char *format, ...);
 // int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, int head_len[PTOTOCOL_NUM], int (*frame_head_proc[PTOTOCOL_NUM])(char *, int, int *), int (*frame_vaild_proc[PTOTOCOL_NUM])(char *, int, PortConfig));
 int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetServer* server, int index, HeadProtocol head_proc_t);
 
+int tcp_send_all(int fd, const void* buffer, int size);
 int tcp_parse_config(const char *filename, PortConfig **configs, int *config_count, int index);
 int tcp_create_server(PortConfig *cfg);
 int tcp_create_client(PortConfig *cfg);

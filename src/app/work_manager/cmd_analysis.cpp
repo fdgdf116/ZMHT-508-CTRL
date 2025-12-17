@@ -1,6 +1,9 @@
 #include "cmd_analysis.h"
 #include "net_main.h" // 包含 NetServer 类的完整定义
 #include "n_event.h" // 包含 NetEvent 类的完整定义
+#include "net_tcp_n.h"
+#include "Uart_protocol.h"
+#include "devicemsgqueue.h"
 // #include "n_cmd.h" // 包含 cmd 类的完整定义
 
 /* 
@@ -43,10 +46,10 @@ int Request_508_head_proc(char * msg_head, int recv_len, int * vaild_len)
     req_head->count = ntohs(req_head->count);
     req_head->length = ntohl(req_head->length);
     req_head->dev_id = (req_head->dev_id);
-    req_head->reserve= (req_head->reserve);
+    //req_head->reserve= (req_head->reserve);
     req_head->index = ntohs(req_head->index);
-    printf("####head: 0x%x count: 0x%x length: 0x%x dev_id: 0x%x index: 0x%x reserve: 0x%x \r\n",\
-            req_head->cmd_code, req_head->count, req_head->length, req_head->dev_id, req_head->index, req_head->reserve);
+    printf("####head: 0x%x count: 0x%x length: 0x%x dev_id: 0x%x index: 0x%x \r\n",\
+            req_head->cmd_code, req_head->count, req_head->length, req_head->dev_id, req_head->index);
     if(req_head->cmd_code == CMD_508_CODE       || 
     //    req_head->cmd_code == EVENT_CODE     || 
     //    req_head->cmd_code == DATA_RESP_CODE ||
@@ -72,9 +75,9 @@ void Request_508_ProcMessage(char * msg, int map_entry_id, int ori_dev_id)
     Request_508_proc *request = (Request_508_proc *)msg;
 
     printf("###########################\r\n \
-        cmd: 0x%x len: 0x%x count: 0x%x index: 0x%x dev_id: 0x%x index: 0x%x reserve: 0x%x \r\n data: ",\
-        request->cmd_code,request->length,request->count,request->index,request->dev_id,request->index,request->reserve);    
-    for(int i = 0; i < request->length; i ++)
+        cmd: 0x%x len: 0x%x count: 0x%x index: 0x%x dev_id: 0x%x index: 0x%x \r\n data: ",\
+        request->cmd_code,request->length,request->count,request->index,request->dev_id,request->index);    
+    for(int i = 0; i < request->length; i++)
     {
         printf("%x ",*(unsigned char*)(msg+PROC_508_HEAD_SIZE+i));
     }
@@ -183,7 +186,7 @@ void Request_ProcMessage(char * msg, int map_entry_id, int ori_dev_id)
     //     request->cmd_code,request->length,request->count,request->index,request->crc,request->ori_index,request->des_index);    
     // for(int i = 0; i < request->length; i ++)
     // {
-    //     printf("%x ",*(unsigned char*)(msg+MESSAGE_HEAD_SIZE+i));
+    //     printf("%x ",*(unsigned char*)(msg++i));
     // }
     // printf("\r\n###########################\r\n");
 
@@ -195,7 +198,7 @@ int Request_vaild_proc(char * msg, int recv_len, PortConfig cfg)
 {
     tcp_log("Request_vaild_proc !!!");
 
-    Request * req_head = (Request *)msg;
+    Request *req_head = (Request *)msg;
     switch(req_head->cmd_code)
     {
         case CMD_CODE:
@@ -481,4 +484,190 @@ void POS_Pos_MSG_Print(char * msg)
     
     printf("...\r\n");
     return;
+}
+
+int Request_AI_head_proc(char *msg, int recv_len, int *vaild_len){
+    if (!msg || recv_len <= 0 || !vaild_len) {
+        return -1;
+    }
+
+    if (recv_len < (int)sizeof(Request_508_proc)) {
+        printf("UART head too short, len=%d\n", recv_len);
+        return -1;
+    }
+
+    auto *req = reinterpret_cast<Request_508_proc*>(msg);
+
+    
+    req->cmd_code = ntohs(req->cmd_code);
+    req->count    = ntohs(req->count);
+    req->length   = req->length;     // 1 字节，无需 ntohs
+    req->dev_id   = req->dev_id;
+    req->index   = ntohs(req->index); 
+
+    // 检查帧头是否为 EB90
+    if (req->cmd_code != 0xEB90) {
+        printf("Request_User_head_proc: invalid cmd_code=0x%04X\n", req->cmd_code);
+        return -1;
+    }
+
+
+    // 指令长度 = 从设备ID到校验和这一整段
+    if (req->length == 0) {
+        *vaild_len = 0;
+    } else {
+        *vaild_len = req->length +2 -recv_len;
+    }
+    return *vaild_len;
+}
+
+
+int Request_AI_vaild_proc(char *msg, int recv_len, PortConfig cfg){
+    int ret = -1;
+    if (!msg || recv_len <= 0) {
+        return -1;
+    }
+
+    if (recv_len < 1 + 2 + 1) {
+        printf("UART valid proc: len too short: %d\n", recv_len);  
+        return -1;
+    }
+    uint8_t len = static_cast<uint8_t>(msg[4]);
+    uint8_t dev_id = static_cast<uint8_t>(msg[5]);
+    uint16_t cmd_id = (static_cast<uint8_t>(msg[6]) << 8) |
+                      static_cast<uint8_t>(msg[7]);
+
+    int payload_len = recv_len - 9;   //dev_id + cmd_id + crc
+    uint8_t *payload = reinterpret_cast<uint8_t*>(msg + 8);
+    uint8_t recv_crc = static_cast<uint8_t>(msg[recv_len - 1]);
+
+
+    printf("UART valid: dev_id=%u cmd_id=0x%04X payload_len=%d (port %s:%d)\n",
+           dev_id, cmd_id, payload_len, cfg.bind_ip, cfg.port);
+    
+    switch(cmd_id){ 
+        case CMD_FPGA:
+
+            break;
+
+        case CMD_AI:
+
+            break;
+        
+        case CMD_AI_START_DETECT:
+            tcp_send_all(cfg.conn.fd,msg,recv_len);
+            break;
+        
+        case CMD_AI_IMAGE_TRANS:
+            tcp_send_all(cfg.conn.fd,msg,recv_len);
+            break;
+
+        case CMD_AI_STATUS_GET:
+            tcp_send_all(cfg.conn.fd,msg,recv_len);
+
+            break;
+
+        default:
+
+            break;
+    }
+    return 1;
+    
+}
+
+int Request_User_head_proc(char *msg, int recv_len, int *vaild_len)
+{
+    if (!msg || !vaild_len) {
+        return -1;
+    }
+
+    // 只要求收到“头结构”这么多字节即可
+    if (recv_len < (int)sizeof(Request_508_proc)) {
+        // 头还不够长，让上层继续 recv
+        return 0;
+    }
+
+    // 不要直接改 msg，用一个临时变量接出来再 ntohs
+    Request_508_proc head_net;
+    memcpy(&head_net, msg, sizeof(head_net));
+ 
+    uint16_t cmd_code = ntohs(head_net.cmd_code);
+    uint16_t count    = ntohs(head_net.count);
+    uint8_t  length   = head_net.length;
+    uint8_t  dev_id   = head_net.dev_id;
+    uint16_t index    = ntohs(head_net.index);
+
+    // 检查帧头是否为 EB90
+    if (cmd_code != 0xEB90) {
+        printf("Request_User_head_proc: invalid cmd_code=0x%04X\n", cmd_code);
+        return -1;
+    }
+
+ 
+    *vaild_len = (int)length + 2 - recv_len;   // “除帧头外的所有字段长度”
+    return *vaild_len;         // 返回值也用 length，供 tcp_xxx_thread 当 body 长度用
+}
+
+int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
+      // total_len = HEAD_LEN + remain = 8 + (length - 6) = length + 2(EB90)
+    if (!msg || recv_len <= (int)sizeof(Request_508_proc)) {
+        return -1;
+    }
+
+    Request_508_proc head_net;
+    memcpy(&head_net, msg, sizeof(head_net));
+
+    uint16_t cmd_code = ntohs(head_net.cmd_code);
+    uint16_t count    = ntohs(head_net.count);
+    uint8_t  len_field= head_net.length;
+    uint8_t  dev_id   = head_net.dev_id;
+    uint16_t index    = ntohs(head_net.index);
+
+    if (cmd_code != 0xEB90) {
+        return -1;
+    }
+
+    
+    if (recv_len != (int)(len_field + 2)) {
+        printf("len mismatch: total=%d len_field=%u\n", recv_len, len_field);
+    }
+
+    // ---- CRC: 从 offset=2 到 offset=total_len-2 累加，最后一字节是 CRC ----
+    uint8_t calc_crc = 0;
+    calc_crc = sum_crc((unsigned char *)(msg + 2), (int)(recv_len - 3));
+    uint8_t recv_crc = (uint8_t)msg[recv_len - 1];
+
+    if (calc_crc != recv_crc) {
+        printf("crc error: calc=0x%02X recv=0x%02X\n", calc_crc, recv_crc);
+        return -1;
+    }
+
+    // body 部分指针（从 dev_id 开始）
+    int head_len = sizeof(Request_508_proc);
+    char *body   = msg + head_len;
+    int  body_len= recv_len - head_len -1;
+
+    if(dev_id == BURNT_1_FLAG || dev_id == BURNT_2_FLAG || dev_id == BURNT_3_FLAG){
+        InterFace_Protocol::GetInstance()->Request_InterFace_vaild_proc(msg,recv_len,cfg);
+    }else if(dev_id == MINE_INDEX){
+        if (cfg.net_server && cfg.map_entry_id >= 0) {
+            cfg.net_server->ProcMessage(msg,
+                                        cfg.map_entry_id,
+                                        dev_id,
+                                        index,
+                                        body_len,
+                                        head_len);
+        }
+    }else{
+        DeviceMsg out;
+        out.payload.assign(
+            (uint8_t*)msg,
+            (uint8_t*)msg + recv_len
+        );
+        out.len = recv_len;
+        DeviceMsgQueue::GetInstance()->push(dev_id, out);
+    }
+
+
+    return 0;
 }

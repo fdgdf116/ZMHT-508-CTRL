@@ -20,6 +20,7 @@ ComputeDeviceAI::ComputeDeviceAI()
     version = "";
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
+    type = DEVICE_COMPUTE;
     
     netManager_ = nullptr;
 }
@@ -47,7 +48,7 @@ int ComputeDeviceAI::Open()
 
         FWLOG_INFO("Start init compute device AI Resources.");
         auto network = network::NetServer_AI::GetInstance();
-        
+
         // 等待初始化完成
         std::this_thread::sleep_for(std::chrono::seconds(1));
 
@@ -91,6 +92,7 @@ int ComputeDeviceAI::Close()
     safe_tcp_close(netManager_);
     // 调用管理器关闭函数
     tcp_manager_close(netManager_);
+    return 0;
 }
 
 /**

@@ -521,7 +521,7 @@ int Duart::ReadWithBlock(char* output_buf, int length){
 	return 0;
 }
 
-int Duart::WriteNoBlock(char* input_buf, int length){
+int Duart::WriteNoBlock(const char* input_buf, int length){
 	int ret;
 	ret = write(fd_, input_buf, length);
 	LOG_DEBUG("","send %d chars to uart[%d]", length, index_);

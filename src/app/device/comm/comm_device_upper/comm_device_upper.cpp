@@ -91,6 +91,7 @@ int CommDeviceUpper::Close()
     safe_tcp_close(netManager_);
     // 调用管理器关闭函数
     tcp_manager_close(netManager_);
+    return 0;
 }
 
 /**

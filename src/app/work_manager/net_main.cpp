@@ -1,6 +1,7 @@
 #include "net_main.h"
 #include <functional>
 #include <iostream>
+#include <cstring>
 #include <fstream>
 #include "net_tcp_n.h"
 
@@ -44,27 +45,49 @@ NetServer::AnswerMapEntry NetServer::map_entry_[] =
     };
 #else
 
+
+
 HeadProtocol NetServer::head_proc_[PTOTOCOL_NUM] = 
 {
-    {PROC_508_HEAD_SIZE,    &Request_508_head_proc,  &Request_508_vaild_proc},
-    {MESSAGE_HEAD_SIZE,     &Request_head_proc,      &Request_vaild_proc},
-    {GNSS_HEAD_LEN,         &POS_head_proc,          &POS_vaild_proc}
+    {PROC_508_HEAD_SIZE, &Request_AI_head_proc, &Request_AI_vaild_proc},
+    {PROC_508_HEAD_SIZE, nullptr, nullptr},
+    {PROC_508_HEAD_SIZE, &Request_User_head_proc, &Request_User_vaild_proc}
+    // {PROC_508_HEAD_SIZE,    &Request_508_head_proc,  &Request_508_vaild_proc},
+    // {MESSAGE_HEAD_SIZE,     &Request_head_proc,      &Request_vaild_proc},
+    // {GNSS_HEAD_LEN,         &POS_head_proc,          &POS_vaild_proc}
 };
 
 std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM] = {
     {
-        { (short)0x0200, {"Cmd_ai_t",  nullptr, &NetServer::Printf_request_test_ai}},
+        //AI板
+        { (short)0x0200, {"Cmd_ai_t",  nullptr, nullptr}},
+        { (short)0x0300, {"Cmd_ai_t",  nullptr, nullptr}},
+        { (short)0x0400, {"Cmd_ai_t",  nullptr, nullptr}},
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     },
 
-    {
+    {  
+        //存储板
         { (short)0x0200, {"Cmd_ctl_t", nullptr,  &NetServer::Printf_request_test_ai}},
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     },
 
     {
-        { (short)0x0000, {"Cmd_508_ctrl_camer_power_t", nullptr, &NetServer::Printf_request_508_ctrl_camer_power} },
-        { (short)0x0001, {nullptr, nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0000, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_camer_power} },
+        { (short)0x0001, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0002, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0003, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0004, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0005, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0100, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} }, //压缩下传
+        { (short)0x0200, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} }, //相机控制
+        { (short)0x0201, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0202, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0203, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0204, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0205, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0206, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0207, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     }
 };
@@ -98,34 +121,48 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
 
 void NetServer::Initialize_Instances()
 {
+    // 当前对象要用的那一组 map
     auto &current_map = map_entry_[map_entry_id_];
 
     switch (map_entry_id_) {
     case AI_INDEX: {
-        auto it = current_map.find((short)0x0200);
-        if (it != current_map.end()) {
-            it->second.protocol_instance = &ai_t_;
+        for (auto &kv : current_map) {
+            NAnswerMapEntry &entry = kv.second;
+            if (entry.protocol_name &&
+                std::strcmp(entry.protocol_name, "Cmd_ai_t") == 0) {
+                entry.protocol_instance = &ai_t_;      // ai_t_ 是 NetServer 的成员
+            }
         }
         break;
     }
+
     case SAVE_INDEX: {
-        auto it = current_map.find((short)0x0200);
-        if (it != current_map.end()) {
-            it->second.protocol_instance = &ctl_t_;
+        for (auto &kv : current_map) {
+            NAnswerMapEntry &entry = kv.second;
+            if (entry.protocol_name &&
+                std::strcmp(entry.protocol_name, "Cmd_ctl_t") == 0) {
+                entry.protocol_instance = &ctl_t_;
+            }
         }
         break;
     }
+
     case USER_INDEX: {
-        auto it0 = current_map.find((short)0x0000);
-        if (it0 != current_map.end()) {
-            it0->second.protocol_instance = &Cmd_508_ctrl_camer_power_t_;
+        for (auto &kv : current_map) {
+            NAnswerMapEntry &entry = kv.second;
+            if (entry.protocol_name &&
+                std::strcmp(entry.protocol_name, "Cmd_Master_Ctl_t") == 0) {
+                entry.protocol_instance = &Cmd_Master_Ctl_t_;
+            }
         }
         break;
     }
+
     default:
         break;
     }
 }
+
 
 
 #endif
@@ -217,7 +254,7 @@ void NetServer::ProcMessage(char * msg, int map_entry_id, int ori_dev_id, int in
     if (it != current_map.end()) {
         map_entry = &it->second;
         tcp_log("#####index: 0x%x msg: 0x%lx\r\n", index, *(uint64_t *)((char *)msg+head_len));
-        
+          
         protocol_parse(map_entry->protocol_name, map_entry->protocol_instance, (char *)msg+head_len,length);
         map_entry->protocol_name?(this->*map_entry->func)(map_entry->protocol_instance):(this->*map_entry->func)(msg+head_len);
         // map_entry->protocol_name?(this->*map_entry->func)(map_entry->protocol_instance):(this->*map_entry->func)(msg);
@@ -348,7 +385,7 @@ int NetServer::Printf_request_508_ctrl_board_power(void *arg)
 int NetServer::Printf_request_test_ai(void *arg)
 {
     printf("\r\n####### ai_printf_pack #####\r\n");
-    Cmd_ai_t *cmd_st_arg = (Cmd_ai_t *)arg;
+    Cmd_ai_t  *cmd_st_arg = (Cmd_ai_t *)arg;
    
     if(cmd_st_arg->ai != NULL)
     {
@@ -379,6 +416,27 @@ int NetServer::Printf_request_test_ctl(void *arg)
      cmd_st_arg->cmd, cmd_st_arg->ctl);
 
      return 0;
+}
+
+//直接透传
+void NetServer::AI_ProcMessage(char *msg_data, int fd, int len){
+    int ret = -1;
+
+    ret = tcp_send(fd,msg_data,len);
+    if(ret < 0){
+        printf("AI TCP Transform failed!\n");
+        return;
+    }
+    printf("AI TCP Transform success!\n");
+} 
+
+int NetServer::master_508_ctrl_power(void *arg){
+    Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
+    printf("device_id : %x; index : %x; cmd: %x\n",master_ctrl->device_id,master_ctrl->index,master_ctrl->cmd);
+
+    switch(master_ctrl->index){
+
+    }
 }
 
 IMPLEMENT_SINGLETON(NetServer_AI)

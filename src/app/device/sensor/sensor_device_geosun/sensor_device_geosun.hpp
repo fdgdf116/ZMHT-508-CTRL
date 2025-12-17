@@ -28,13 +28,13 @@ public:
      * @brief Open()
      * @return 参考app_config.h错误码定义
      */
-    int Open() override {};
+    int Open() override { return 0; };
     
     /**
      * @brief Close()
      * @return 参考app_config.h错误码定义
      */
-    int Close() override {};
+    int Close() override { return 0; };
     
     /**
      * @brief Read()
@@ -42,7 +42,7 @@ public:
      * @param [in] len: 缓冲区大小
      * @return 参考app_config.h错误码定义
      */
-    int Read(void *buf, size_t len, int timeout) override {};
+    int Read(void *buf, size_t len, int timeout) override { return 0; };
 
     /**
      * @brief Write()
@@ -50,13 +50,13 @@ public:
      * @param [in] len: 缓冲区大小
      * @return 参考app_config.h错误码定义
      */
-    int Write(void *buf, size_t len, int timeout) override {};
+    int Write(void *buf, size_t len, int timeout) override { return 0; };
 
     /**
      * @brief Ctrl()
      * @return 参考app_config.h错误码定义
      */
-    int Ctrl(uint8_t cmd, void *argv, int len) override {};
+    int Ctrl(uint8_t cmd, void *argv, int len) override { return 0; };
 };
 
 
