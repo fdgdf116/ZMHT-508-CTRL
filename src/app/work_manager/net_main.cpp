@@ -4,6 +4,8 @@
 #include <cstring>
 #include <fstream>
 #include "net_tcp_n.h"
+#include "h_fpga.h"
+#include "fw_log.hpp"
 
 extern "C"{
 }
@@ -73,12 +75,12 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
     },
 
     {
-        { (short)0x0000, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_camer_power} },
-        { (short)0x0001, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0002, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0003, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0004, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0005, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0000, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
+        { (short)0x0001, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
+        { (short)0x0002, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
+        { (short)0x0003, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
+        { (short)0x0004, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
+        { (short)0x0005, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
         { (short)0x0100, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} }, //压缩下传
         { (short)0x0200, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} }, //相机控制
         { (short)0x0201, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
@@ -432,11 +434,83 @@ void NetServer::AI_ProcMessage(char *msg_data, int fd, int len){
 
 int NetServer::master_508_ctrl_power(void *arg){
     Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
-    printf("device_id : %x; index : %x; cmd: %x\n",master_ctrl->device_id,master_ctrl->index,master_ctrl->cmd);
 
-    switch(master_ctrl->index){
+    /**
+     * @brief 电源控制指令ID枚举
+     */
+    typedef enum CtrlPowerIndexEnumType_e {
+        CTRL_POWER_CAMERA = 0x0000,             /**< 相机电源控制 */
+        CTRL_POWER_INTERFACE_1 = 0x0001,        /**< 接口板1电源控制 */
+        CTRL_POWER_INTERFACE_2 = 0x0002,        /**< 接口板2电源控制 */
+        CTRL_POWER_INTERFACE_3 = 0x0003,        /**< 接口板3电源控制 */
+        CTRL_POWER_SAVE = 0x0004,               /**< 存储板电源控制 */
+        CTRL_POWER_AI = 0x0005,                 /**< AI板电源控制 */
+    }CtrlPowerIndexEnumType_e;
 
-    }
+    int regValue = 0;
+    int regAddr = 0;
+    int ret = 0;
+
+    FWLOG_INFO("device_id:%x; index:%x; cmd:%x",master_ctrl->device_id,master_ctrl->index,master_ctrl->cmd);
+
+    do {
+        auto fpgaMan = hardware::FpgaMan::GetInstance();
+        if (!fpgaMan) {
+            FWLOG_ERROR("Get hardware::FpgaMan instance failed!");
+            ret = -1;
+            break;
+        }
+
+        switch(master_ctrl->index){
+            case CTRL_POWER_CAMERA: {
+                regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0000;   // TODO: 相机控制地址暂时未知，不设置相机
+                break;
+            }
+            case CTRL_POWER_INTERFACE_1: {
+                regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0100;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_POWER_INTERFACE_2: {
+                regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0104;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_POWER_INTERFACE_3: {
+                regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0108;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_POWER_SAVE: {
+                regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0110;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_POWER_AI:
+                regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x010C;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+
+            default: {
+                FWLOG_ERROR("Unknow type cmd ID!");
+                ret = -1;
+                break;
+            }
+        }
+    } while (0);
+    
+    return ret;
 }
 
 IMPLEMENT_SINGLETON(NetServer_AI)
