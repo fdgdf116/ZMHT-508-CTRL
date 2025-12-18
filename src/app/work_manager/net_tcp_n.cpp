@@ -438,11 +438,19 @@ int tcp_accept_connection(PortConfig *cfg) {
 // 服务器线程
 void *tcp_server_thread(void *arg)
 {
-    PortConfig *cfg = (PortConfig *)arg;
+    PthreadArgType_t *pthreadArg = (PthreadArgType_t *)arg;
+    PortConfig *cfg = pthreadArg->portConfig;
+    network::NetServer *netServer = pthreadArg->netServer;
+
     printf("TCP服务器线程启动 (端口 %s:%d) ...\n", cfg->bind_ip, cfg->port);
 
     char *common_buffer = (char*)malloc(BUFFER_SIZE);
     if (!common_buffer) return NULL;
+
+    /* 设置对应netServer网络参数 */
+    netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+        .fd = cfg->conn.fd
+    });
 
     while (cfg->manager->running) {
 
@@ -463,6 +471,11 @@ void *tcp_server_thread(void *arg)
 
             if (activity > 0 && FD_ISSET(listen_fd, &readfds)) {
                 tcp_accept_connection(cfg);
+
+                /* 设置对应netServer网络参数 */
+                netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+                    .fd = cfg->conn.fd
+                });
             }
 
             usleep(10000);
@@ -580,7 +593,10 @@ void *tcp_server_thread(void *arg)
 // 客户端线程
 void *tcp_client_thread(void *arg)
 {
-    PortConfig *cfg = (PortConfig *)arg;
+    PthreadArgType_t *pthreadArg = (PthreadArgType_t *)arg;
+    PortConfig *cfg = pthreadArg->portConfig;
+    network::NetServer *netServer = pthreadArg->netServer;
+
     printf("TCP客户端线程启动 (连接 %s:%d 本地port=%d dev=0x%x) ...\n",
            cfg->remote_ip, cfg->remote_port, cfg->port, cfg->dev_id);
 
@@ -589,6 +605,11 @@ void *tcp_client_thread(void *arg)
 
     // 上位机 dev_id：目前先写死 0x50，后面你可以从配置里读
     const uint32_t USER_DEV_ID = 0x50;
+
+    /* 设置对应netServer网络参数 */
+    netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+        .fd = cfg->conn.fd
+    });
 
     while (cfg->manager->running) {
 
@@ -600,6 +621,12 @@ void *tcp_client_thread(void *arg)
         /*------------------- 1. 处理重连 -------------------*/
         if (current_state == SOCKET_STATE_DISCONNECTED || current_fd == -1) {
             tcp_create_client(cfg);
+
+            /* 设置对应netServer网络参数 */
+            netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+                .fd = cfg->conn.fd
+            });
+
             sleep(1);
             continue;
         }
@@ -905,11 +932,19 @@ int udp_sendto(int fd, const void *buffer, int size, const struct sockaddr_in *d
 
 // UDP服务器线程
 void *udp_server_thread(void *arg) {
-    PortConfig *cfg = (PortConfig *)arg;
+    PthreadArgType_t *pthreadArg = (PthreadArgType_t *)arg;
+    PortConfig *cfg = pthreadArg->portConfig;
+    network::NetServer *netServer = pthreadArg->netServer;
+
     time_t last_heartbeat = 0;
     printf("UDP服务器线程启动 (端口 %s:%d) ...\n", cfg->bind_ip, cfg->port);
     struct sockaddr_in client_addr;
     char * common_buffer = (char*)malloc(BUFFER_SIZE);
+
+    /* 设置对应netServer网络参数 */
+    netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+        .fd = cfg->conn.fd
+    });
 
     while (cfg->manager->running) {
         pthread_mutex_lock(&cfg->lock);
@@ -924,6 +959,12 @@ void *udp_server_thread(void *arg) {
                 tcp_log("重新创建UDP服务器失败 (端口 %d)", cfg->port);
             }
             pthread_mutex_unlock(&cfg->lock);
+
+            /* 设置对应netServer网络参数 */
+            netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+                .fd = cfg->conn.fd
+            });
+
             sleep(1);
             continue;
         }
@@ -1019,13 +1060,21 @@ void *udp_server_thread(void *arg) {
 
 // UDP客户端线程
 void *udp_client_thread(void *arg) {
-    PortConfig *cfg = (PortConfig *)arg;
+    PthreadArgType_t *pthreadArg = (PthreadArgType_t *)arg;
+    PortConfig *cfg = pthreadArg->portConfig;
+    network::NetServer *netServer = pthreadArg->netServer;
+
     printf("UDP客户端线程启动 (端口 %d -> %s:%d) ...\n", 
            cfg->port, cfg->remote_ip, cfg->remote_port);
     
     time_t last_message_time = 0;
     int message_count = 0;
     char * common_buffer = (char*)malloc(BUFFER_SIZE);
+
+    /* 设置对应netServer网络参数 */
+    netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+        .fd = cfg->conn.fd
+    });
 
     while (cfg->manager->running) {
         pthread_mutex_lock(&cfg->lock);
@@ -1041,6 +1090,12 @@ void *udp_client_thread(void *arg) {
                 tcp_log("重新创建UDP客户端失败 (端口 %d)", cfg->port);
             }
             pthread_mutex_unlock(&cfg->lock);
+
+            /* 设置对应netServer网络参数 */
+            netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
+                .fd = cfg->conn.fd
+            });
+
             sleep(1);
             continue;
         }
@@ -1286,9 +1341,15 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
         }
 #endif
         /* ******************************************** */
+        /* 组合下arg参数 */
+        PthreadArgType_t pthreadArg {
+            .portConfig = cfg,
+            .netServer = manager->net_server
+        };
+
         if (cfg->is_server) {
             if ((cfg->net_port?udp_create_server(cfg):tcp_create_server(cfg)) >= 0) {
-                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_server_thread, cfg):pthread_create(&cfg->thread_id, NULL, tcp_server_thread, cfg);
+                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_server_thread, &pthreadArg):pthread_create(&cfg->thread_id, NULL, tcp_server_thread, &pthreadArg);
                 cfg->net_server = server;
                /*  switch(cfg->net_port)
                 {
@@ -1304,7 +1365,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
             }
         } else {
             if ((cfg->net_port?udp_create_client(cfg):tcp_create_client(cfg)) >= 0) {
-                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_client_thread, cfg):pthread_create(&cfg->thread_id, NULL, tcp_client_thread, cfg);
+                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_client_thread, &pthreadArg):pthread_create(&cfg->thread_id, NULL, tcp_client_thread, &pthreadArg);
                 // pthread_create(&cfg->thread_id, NULL, tcp_client_thread, cfg);
                 cfg->net_server = server;
             }

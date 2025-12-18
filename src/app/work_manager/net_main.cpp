@@ -90,7 +90,7 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
         { (short)0x0205, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
         { (short)0x0206, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
         { (short)0x0207, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x1111, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x1111, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_telemetry} },
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     }
 };
@@ -433,6 +433,11 @@ void NetServer::AI_ProcMessage(char *msg_data, int fd, int len){
     printf("AI TCP Transform success!\n");
 } 
 
+/**
+ * @brief 508主控板电源控制回调接口
+ * @param [in] arg: Cmd_Master_Ctl_t指针
+ * @return int, 0:成功，-1:失败
+ */
 int NetServer::master_508_ctrl_power(void *arg){
     Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
 
@@ -466,6 +471,8 @@ int NetServer::master_508_ctrl_power(void *arg){
             case CTRL_POWER_CAMERA: {
                 regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
                 regAddr = 0x0000;   // TODO: 相机控制地址暂时未知，不设置相机
+
+                ctrlTelemetryData_.photo_power_status = master_ctrl->cmd;
                 break;
             }
             case CTRL_POWER_INTERFACE_1: {
@@ -493,6 +500,9 @@ int NetServer::master_508_ctrl_power(void *arg){
                 regValue = (master_ctrl->cmd == 0xFF) ? 1 : 0;
                 regAddr = 0x0110;
                 fpgaMan->WriteFpga(regAddr, regValue);
+
+                ctrlTelemetryData_.save_power_status = master_ctrl->cmd;
+
                 FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
                 break;
             }
@@ -514,10 +524,80 @@ int NetServer::master_508_ctrl_power(void *arg){
     return ret;
 }
 
-int NetServer::Response_Frame_Data(void *arg){
-    //返回遥测数据
+/**
+ * @brief 508主控板遥测回调接口
+ * @param [in] arg: Cmd_Master_Ctl_t指针
+ * @return int, 0:成功，-1:失败
+ */
+int NetServer::master_508_ctrl_telemetry(void *arg)
+{
+    int ret = 0;
+    Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
+    unsigned char telemetryBuf[256] = {0};
+    int pos = 0;
+    const uint16_t frameHead = 0xEBA0;
+    static uint16_t countNum = 0;
 
+    /**
+     * @note 命令长度暂不明确，暂定 设备ID(1) + 指令ID(2) + 数据内容(3) = 6
+     */
+    const uint8_t cmdLen = 6;
+
+    uint8_t crc = 0;
+    int crcOffset = 0;
+    network::NetSocketDeviceParamType_t netSocketParam = this->GetNetSocketDeviceParam();
+
+    do {
+
+        Cmd_Frame_Data_t Cmd_Frame_Data = {
+            .crc_status = 0,
+            .photo_power_status = ctrlTelemetryData_.photo_power_status,
+            .save_power_status = ctrlTelemetryData_.save_power_status
+        };
+
+        memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
+
+        memcpy(telemetryBuf + pos, &frameHead, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryBuf + pos, &countNum, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryBuf + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        /**
+         * @note CRC计算范围暂不清楚，暂定 设备ID(1) + 指令ID(2) + 数据内容(3)
+         */
+        crcOffset = pos;
+
+        memcpy(telemetryBuf + pos, &master_ctrl->device_id, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &master_ctrl->index, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryBuf + pos, &Cmd_Frame_Data.crc_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &Cmd_Frame_Data.photo_power_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &Cmd_Frame_Data.save_power_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
+        memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        countNum ++;
+
+        ret = tcp_send_all(netSocketParam.fd, (char *)telemetryBuf, pos);
+        if (ret < 0) {
+            FWLOG_ERROR("Tcp send all ctrl telemetry data failed!");
+            ret = -1;
+            break;
+        }
+
+    } while (0);
+
+    return ret;
 }
+
 
 IMPLEMENT_SINGLETON(NetServer_AI)
 

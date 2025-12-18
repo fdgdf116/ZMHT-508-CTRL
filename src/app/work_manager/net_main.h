@@ -22,6 +22,15 @@ struct NAnswerMapEntry;
 
 #define TTYUL_NUM 1
 
+/**
+ * @brief 网络套接字设备参数结构体
+ */
+typedef struct NetSocketDeviceParamType_t {
+	int fd;
+
+	/* othre param */
+}NetSocketDeviceParamType_t;
+
 class NetServer {
 public:
     NetServer();
@@ -88,11 +97,47 @@ private:
 	int Printf_request_508_ctrl_camer_power(void *arg);
 	int Printf_request_508_ctrl_board_power(void *arg);
 
+public:
+	/**
+	 * @brief 设置设备网络套接字参数
+	 * @note 目前仅用于net_main获取网络设备的fd
+	 * @param [in] param: 设置参数
+	 */
+	void SetNetSocketDeviceParam(NetSocketDeviceParamType_t param)
+	{
+		netSocketDevParam_[this->map_entry_id_] = param;
+	}
 
+	/**
+	 * @brief 获取设备网络套接字参数
+	 * @note 目前仅用于net_main获取网络设备的fd
+	 * @return NetSocketDeviceParamType_t 获取参数
+	 */
+	NetSocketDeviceParamType_t GetNetSocketDeviceParam(void)
+	{
+		return netSocketDevParam_[this->map_entry_id_];
+	}
 
-	int Response_Frame_Data(void *arg);
+private:
+	/**
+	 * @brief 508主控板遥测回调接口
+	 * @param [in] arg: Cmd_Master_Ctl_t指针
+	 * @return int, 0:成功，-1:失败
+	 */
+	int master_508_ctrl_telemetry(void *arg);
+
+	/**
+	 * @brief 508主控板电源控制接口
+	 * @param [in] arg: Cmd_Master_Ctl_t指针
+	 * @return int, 0:成功，-1:失败
+	 */
 	int master_508_ctrl_power(void *arg);
 
+private:
+	Cmd_Frame_Data_t ctrlTelemetryData_;					/**< 主控遥测数据 */
+	NetSocketDeviceParamType_t netSocketDevParam_[3];		/**< 设备网络套接字参数 */
+
+private:
 	int Camera_Ctrl(void *arg);
 	void Initialize_Instances();
 

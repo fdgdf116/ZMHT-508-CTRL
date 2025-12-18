@@ -72,6 +72,15 @@ typedef struct HeadProtocol_{
     int (*Frame_vaild_proc_)(char *, int, PortConfig);
 }HeadProtocol;
 
+/**
+ * @brief 网络线程创建Arg参数结构体
+ */
+typedef struct PthreadArgType_t {
+    PortConfig *portConfig;
+    network::NetServer *netServer;
+}PthreadArgType_t;
+
+
 extern int (*Frame_head_proc_[PTOTOCOL_NUM+1])(char *, int, int *);
 extern int (*Frame_vaild_proc_[PTOTOCOL_NUM+1])(char *, int, PortConfig);
 
