@@ -6,6 +6,7 @@
 #include "net_tcp_n.h"
 #include "h_fpga.h"
 #include "fw_log.hpp"
+#include "Uart_protocol.h"
 
 extern "C"{
 }
@@ -82,14 +83,14 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
         { (short)0x0004, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
         { (short)0x0005, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_power} },
         { (short)0x0100, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} }, //压缩下传
-        { (short)0x0200, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} }, //相机控制
-        { (short)0x0201, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0202, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0203, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0204, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0205, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0206, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
-        { (short)0x0207, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0200, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} }, //相机控制
+        { (short)0x0201, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
+        { (short)0x0202, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
+        { (short)0x0203, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
+        { (short)0x0204, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
+        { (short)0x0205, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
+        { (short)0x0206, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
+        { (short)0x0207, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_camera} },
         { (short)0x1111, {"Cmd_Master_Ctl_t", nullptr, &NetServer::master_508_ctrl_telemetry} },
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     }
@@ -439,6 +440,12 @@ void NetServer::AI_ProcMessage(char *msg_data, int fd, int len){
  * @return int, 0:成功，-1:失败
  */
 int NetServer::master_508_ctrl_power(void *arg){
+
+    if (!arg) {
+        FWLOG_ERROR("Invalid param!");
+        return -1;
+    }
+
     Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
 
     /**
@@ -531,6 +538,11 @@ int NetServer::master_508_ctrl_power(void *arg){
  */
 int NetServer::master_508_ctrl_telemetry(void *arg)
 {
+    if (!arg) {
+        FWLOG_ERROR("Invalid param!");
+        return -1;
+    }
+
     int ret = 0;
     Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
     unsigned char telemetryBuf[256] = {0};
@@ -589,6 +601,75 @@ int NetServer::master_508_ctrl_telemetry(void *arg)
         ret = tcp_send_all(netSocketParam.fd, (char *)telemetryBuf, pos);
         if (ret < 0) {
             FWLOG_ERROR("Tcp send all ctrl telemetry data failed!");
+            ret = -1;
+            break;
+        }
+
+    } while (0);
+
+    return ret;
+}
+
+
+/**
+ * @brief 508主控板相机控制接口
+ * @param [in] arg: Cmd_Master_Ctl_t指针
+ * @return int, 0:成功，-1:失败
+ */
+int NetServer::master_508_ctrl_camera(void *arg)
+{
+    if (!arg) {
+        FWLOG_ERROR("Invalid param!");
+        return -1;
+    }
+
+    Cmd_Master_Ctl_t *master_ctrl = (Cmd_Master_Ctl_t *)arg;
+
+    /**
+     * @brief 相机控制指令ID枚举
+     */
+    typedef enum CtrlCameraIndexEnumType_e {
+        CTRL_CAMERA_1 = 0x0200,             /**< 相机1控制 */
+        CTRL_CAMERA_2 = 0x0201,             /**< 相机2控制 */
+        CTRL_CAMERA_3 = 0x0202,             /**< 相机3控制 */
+        CTRL_CAMERA_4 = 0x0203,             /**< 相机4控制 */
+        CTRL_CAMERA_5 = 0x0204,             /**< 相机5控制 */
+        CTRL_CAMERA_6 = 0x0205,             /**< 相机6控制 */
+        CTRL_CAMERA_7 = 0x0206,             /**< 相机7控制 */
+        CTRL_CAMERA_8 = 0x0207,             /**< 相机8控制 */
+    }CtrlCameraIndexEnumType_e;
+
+    int ret = 0;
+    int cameraSelect = 0;
+
+    FWLOG_INFO("device_id:%x; index:%x; cmd:%x",master_ctrl->device_id,master_ctrl->index,master_ctrl->cmd);
+
+    do {
+        auto interfaceProtocol = InterFace_Protocol::GetInstance();
+        if (!interfaceProtocol) {
+            FWLOG_ERROR("Get InterFace_Protocol instance failed!");
+            ret = -1;
+            break;
+        }
+
+        switch(master_ctrl->index) {
+            case CTRL_CAMERA_1: { cameraSelect = 0; break; }
+            case CTRL_CAMERA_2: { cameraSelect = 1; break; }
+            case CTRL_CAMERA_3: { cameraSelect = 2; break; }
+            case CTRL_CAMERA_4: { cameraSelect = 3; break; }
+            case CTRL_CAMERA_5: { cameraSelect = 4; break; }
+            case CTRL_CAMERA_6: { cameraSelect = 5; break; }
+            case CTRL_CAMERA_7: { cameraSelect = 6; break; }
+            case CTRL_CAMERA_8: { cameraSelect = 7; break; }
+            default: { 
+                FWLOG_ERROR("Unknow ctrl camera cmdId!");
+                return -1;
+            }
+        }
+
+        ret = interfaceProtocol->Select_Photo(cameraSelect);
+        if (ret < 0) {
+            FWLOG_ERROR("InterFace_Protocol select photo failed!");
             ret = -1;
             break;
         }

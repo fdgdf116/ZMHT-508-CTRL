@@ -133,6 +133,13 @@ private:
 	 */
 	int master_508_ctrl_power(void *arg);
 
+	/**
+	 * @brief 508主控板相机控制接口
+	 * @param [in] arg: Cmd_Master_Ctl_t指针
+	 * @return int, 0:成功，-1:失败
+	 */
+	int master_508_ctrl_camera(void *arg);
+
 private:
 	Cmd_Frame_Data_t ctrlTelemetryData_;					/**< 主控遥测数据 */
 	NetSocketDeviceParamType_t netSocketDevParam_[3];		/**< 设备网络套接字参数 */
