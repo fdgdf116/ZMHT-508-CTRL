@@ -5,7 +5,11 @@
 #include <string>
 #include "proc_description.h"
 
-#define TCP_CONFIG_PATH          "tcp_config_tar.ini"
+/**
+ * @note TODO: 路径暂时使用bin/相对路径，由于程序会从脚本启动，后续修改为绝对路径
+ */
+#define TCP_CONFIG_PATH          "../config/NetConfig/tcp_config_tar.ini"
+
 //////////////////////////////////////////////////////
 #define DE_HEAD_PROC             0
 
