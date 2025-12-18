@@ -37,7 +37,7 @@ typedef struct Request_ {//
 #define EVENT_PORT      9011
 #define DATA_PORT       9010
 
-const int PROC_508_HEAD_SIZE = 2;
+const int PROC_508_HEAD_SIZE = 8;
 
 #define EVENT_508_CODE           0xEBA0 //事件无回包
 #define CMD_508_CODE             0xEB90 //事件无回包

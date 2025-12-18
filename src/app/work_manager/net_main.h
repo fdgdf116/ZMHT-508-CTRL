@@ -89,6 +89,8 @@ private:
 	int Printf_request_508_ctrl_board_power(void *arg);
 
 
+
+	int Response_Frame_Data(void *arg);
 	int master_508_ctrl_power(void *arg);
 
 	int Camera_Ctrl(void *arg);

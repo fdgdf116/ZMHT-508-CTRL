@@ -4,6 +4,7 @@
 #include "net_tcp_n.h"
 #include "Uart_protocol.h"
 #include "devicemsgqueue.h"
+#include "fw_log.hpp"
 // #include "n_cmd.h" // 包含 cmd 类的完整定义
 
 /* 
@@ -643,7 +644,7 @@ int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
     }
 
     // body 部分指针（从 dev_id 开始）
-    int head_len = sizeof(Request_508_proc);
+    int head_len = sizeof(Request_508_proc) -3;
     char *body   = msg + head_len;
     int  body_len= recv_len - head_len -1;
 
@@ -659,6 +660,7 @@ int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
                                         head_len);
         }
     }else{
+
         DeviceMsg out;
         out.payload.assign(
             (uint8_t*)msg,
@@ -666,6 +668,11 @@ int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
         );
         out.len = recv_len;
         DeviceMsgQueue::GetInstance()->push(dev_id, out);
+        FWLOG_INFO("dev_id: %x; payload: %.*s\n",
+          dev_id,
+          (int)out.payload.size(),
+          (const char*)out.payload.data());
+
     }
 
 

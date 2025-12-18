@@ -90,6 +90,7 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
         { (short)0x0205, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
         { (short)0x0206, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
         { (short)0x0207, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x1111, {"Cmd_Master_Ctl_t", nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     }
 };
@@ -400,7 +401,7 @@ int NetServer::Printf_request_test_ai(void *arg)
         
         for(int i = 0; i < 20; i++)
             printf("cmd_st_.ai: [0x%x] \r\n", *(cmd_st_arg->ai + i));
-    }
+    }  
 }
 int NetServer::Camera_Ctrl(void *arg)
 {
@@ -511,6 +512,11 @@ int NetServer::master_508_ctrl_power(void *arg){
     } while (0);
     
     return ret;
+}
+
+int NetServer::Response_Frame_Data(void *arg){
+    //返回遥测数据
+
 }
 
 IMPLEMENT_SINGLETON(NetServer_AI)

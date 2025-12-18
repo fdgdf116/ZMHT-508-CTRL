@@ -2,7 +2,7 @@
 #include "proc_description.h"
 #include <string.h>
 #include "common.h"
-
+#include "fw_log.hpp"
 #define MAX_PROTOCOLS 32
 
 static const protocol_descriptor_t *g_protocols[MAX_PROTOCOLS];
@@ -22,8 +22,11 @@ const protocol_descriptor_t *protocol_get(const char *name)
 {
     if(!name)
         return NULL;
+    FWLOG_INFO("name : %s",name);
     for (int i = 0; i < g_protocol_count; i++) {
+        FWLOG_INFO("name : %s",g_protocols[i]->name);
         if (strcmp(g_protocols[i]->name, name) == 0) {
+            FWLOG_INFO("success!");
             return g_protocols[i];
         }
     }
@@ -50,10 +53,13 @@ int protocol_parse(const char *protocol_name, void *obj, const void *data, size_
         // *(char **)obj = (char *)data;
         return -1;
     }
+    FWLOG_INFO("11111");
     const protocol_descriptor_t *desc = protocol_get(protocol_name);
+    FWLOG_INFO("22222");
     if (!desc || !obj || !data) {
         return -1;
     }
+    FWLOG_INFO("22222");
     
     const field_descriptor_t *field = desc->fields;
     size_t offset = 0;

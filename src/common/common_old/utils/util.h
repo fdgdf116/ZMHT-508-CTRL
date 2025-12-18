@@ -27,8 +27,8 @@ enum{CMD_INDEX        =   0,		/* 命令端口 */
 
 enum{AI_INDEX       =   0,	    /* AI板 */
     CTL_INDEX       =   1,		/* 主控板 */
-    SAVE_INDEX      =   2,		/* 存储板 */
-    USER_INDEX      =   3,		/* 用户板 */
+    SAVE_INDEX      =   3,		/* 存储板 */
+    USER_INDEX      =   2,		/* 用户板 */
     
 
     END_INDEX       =   -1,		/*结束参数 -1字节*/
@@ -79,6 +79,12 @@ typedef struct{
     uint16_t index;
     uint8_t cmd;
 }Cmd_Master_Ctl_t;
+
+typedef struct{
+    uint8_t crc_status;
+    uint8_t photo_power_status;
+    uint8_t save_power_status;
+}Cmd_Frame_Data_t;
 
 
 

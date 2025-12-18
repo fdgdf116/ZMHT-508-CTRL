@@ -487,6 +487,7 @@ void *tcp_server_thread(void *arg)
                 }
             }
 
+
             // ---------- 入口：接收上位机下发 ----------
             fd_set readfds;
             FD_ZERO(&readfds);
@@ -504,7 +505,7 @@ void *tcp_server_thread(void *arg)
                 int r1 = (head_need < 0)
                        ? tcp_recv(current_fd, recv_head, sizeof(recv_head) - 1)
                        : tcp_recv(current_fd, recv_head, head_need);
-
+                tcp_log("tcp_recv head: %d bytes", r1);
                 if (r1 > 0) {
                     int body_need = 0;
                     int head_ret = (cfg->proc_head_index >= 0 && cfg->proc_head_index <= PTOTOCOL_NUM)
