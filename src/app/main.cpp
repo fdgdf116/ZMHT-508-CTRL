@@ -29,6 +29,22 @@ int main(int argc, char *argv[])
     int ret = FW_SUCCESS; 
     
     do {
+
+#if FW_LOG_ZLOG_ENABLE
+        /* 日志初始化 */
+        auto fwLog = FWLog::GetInstance();
+        if (!fwLog) {
+            fprintf(stderr, "FWLog GetInstance failed!\r\n");
+            ret = FW_ERROR;
+            break; 
+        }
+
+        if (!fwLog->FWLogInit()) {
+            fprintf(stderr, "FWLog FWLogInit failed!\r\n");
+            ret = FW_ERROR;
+            break; 
+        }
+#endif  
         FWLOG_INFO("Arm Software Version : %s \n", ArmSoftwareVersion);
 
         struct sigaction sa;

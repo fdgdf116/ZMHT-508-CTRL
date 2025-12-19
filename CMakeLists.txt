@@ -101,6 +101,9 @@ foreach(file ${HEADER_FILES})
     message(STATUS "[ ${file} ]")
 endforeach()
 
+# 添加库文件路径
+link_directories(${CMAKE_SOURCE_DIR}/extlib/lib/zlog/)
+
 # 添加源文件到执行程序
 add_executable(${TARGETS} ${SOURCE_FILES})
 
@@ -112,6 +115,8 @@ target_include_directories(${TARGETS} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/extlib/include
 )
 
+# 链接库文件
 target_link_libraries(${TARGETS} 
 	pthread
+    zlog
 )
