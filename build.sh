@@ -55,6 +55,10 @@ PacketFW()
     echo "Build_date:${CURRENT_TIME}"    >> ${PACKET_DIR}/version/version.txt
 
     # 其他文件拷贝
+
+    # 拷贝三方库文件
+    find extlib/lib \( -name "*.so*" -o -name "*.a" \) -exec cp -P {} "${PACKET_DIR}/lib" \;
+
     # 拷贝脚本文件
     find script -type f -o -type d | while read item; do
         if [ -d "$item" ]; then
