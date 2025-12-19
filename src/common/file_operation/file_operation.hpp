@@ -12,6 +12,15 @@
 bool fileExists(const char *filename);
 
 
+/**
+ * @brief 创建目录
+ * @param [in] foldername: 目录字符串
+ * @return bool
+ * @retval true: 成功
+ * @retval false: 失败
+ */
+bool CreateFolder(const char *foldername);
+
 
 
 #endif
