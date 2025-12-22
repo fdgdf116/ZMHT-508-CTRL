@@ -27,7 +27,7 @@ void tcp_log_old(const char *format, ...) {
     printf("[%s] ", timestamp);
     vprintf(format, args);
     printf("\n");
-    va_end(args);
+    va_end(args);  
 }
 
 int tcp_send_all(int fd, const void* buffer, int size)
@@ -45,6 +45,83 @@ int tcp_send_all(int fd, const void* buffer, int size)
     }
     return size;
 }
+
+static int tcp_recv_append(int fd, std::vector<uint8_t>& rxbuf)
+{
+    uint8_t tmp[4096];
+
+    for (;;) {
+        int n = recv(fd, tmp, sizeof(tmp), 0);
+        if (n > 0) {
+            rxbuf.insert(rxbuf.end(), tmp, tmp + n);
+            continue; // 继续读到 EAGAIN 为止
+        }
+        if (n == 0) {
+            return 0; // peer closed
+        }
+        if (n < 0 && errno == EINTR) {
+            continue; // 被信号打断，重试
+        }
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            return 1; // 当前没有更多数据
+        }
+        return -1; // 真错误
+    }
+}
+
+
+static int tcp_try_extract_frame(PortConfig* cfg,
+                                 std::vector<uint8_t>& rxbuf,
+                                 std::vector<uint8_t>& frame_out)
+{
+    frame_out.clear();
+
+    const int head_len = cfg->head_len;
+    const int idx      = cfg->proc_head_index;
+
+    if (head_len <= 0) {
+        // 如果没配置头长，就没法按帧拆，这里直接不处理
+        return 0;
+    }
+
+    if ((int)rxbuf.size() < head_len) {
+        // 头都不够，等下一轮
+        return 0;
+    }
+
+    int body_len = 0;
+    int head_ret = (idx >= 0 && idx <= PTOTOCOL_NUM)
+        ? Frame_head_proc_[idx]((char*)rxbuf.data(), head_len, &body_len)
+        : Frame_head_proc_[0] ((char*)rxbuf.data(), head_len, &body_len);
+
+    // 头解析失败：认为错位，丢1字节重同步
+    if (head_ret < 0 || body_len < 0) {
+        rxbuf.erase(rxbuf.begin());
+        return -1;
+    }
+
+    if (head_ret == 0) {
+        // 头处理函数认为“还不够”（一般是 head_len/协议没配好）
+        return 0;
+    }
+
+    const int total_len = head_len + body_len;
+    if (total_len <= 0) {
+        rxbuf.erase(rxbuf.begin());
+        return -1;
+    }
+
+    if ((int)rxbuf.size() < total_len) {
+        // body 还没收齐
+        return 0;
+    }
+
+    // 拆出一帧
+    frame_out.assign(rxbuf.begin(), rxbuf.begin() + total_len);
+    rxbuf.erase(rxbuf.begin(), rxbuf.begin() + total_len);
+    return 1;
+}
+
 
 
 int tcp_validate_configs(PortConfig *configs,  int tar_config_count) {
@@ -103,7 +180,7 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
     *configs = (PortConfig *)calloc(section_count, sizeof(PortConfig));
     if (!*configs) {
         tcp_log("内存分配失败");
-        fclose(file);
+        fclose(file);  
         return -1;
     }
     
@@ -444,8 +521,9 @@ void *tcp_server_thread(void *arg)
 
     printf("TCP服务器线程启动 (端口 %s:%d) ...\n", cfg->bind_ip, cfg->port);
 
-    char *common_buffer = (char*)malloc(BUFFER_SIZE);
-    if (!common_buffer) return NULL;
+    std::vector<uint8_t> rxbuf;
+    rxbuf.reserve(64 * 1024);
+    std::vector<uint8_t> frame;
 
     /* 设置对应netServer网络参数 */
     netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
@@ -511,66 +589,30 @@ void *tcp_server_thread(void *arg)
 
             if (activity > 0 && FD_ISSET(current_fd, &readfds)) {
 
-                char recv_head[BUFFER_SIZE + 1];
-                int head_need = cfg->head_len; 
+                int rx_len = tcp_recv_append(current_fd, rxbuf);
+                if (rx_len == 0 || rx_len < 0) {
+                    tcp_log("上位机断开/错误 (port=%d fd=%d)", cfg->port, current_fd);
+                    pthread_mutex_lock(&cfg->lock);
+                    close(current_fd);
+                    cfg->conn.fd = -1;
+                    cfg->conn.state = SOCKET_STATE_DISCONNECTED;
+                    pthread_mutex_unlock(&cfg->lock);
+                    rxbuf.clear();
+                    continue;
+                }
 
-                // 先读头（建议 cfg->head_len=8，508 头）
-                int r1 = (head_need < 0)
-                       ? tcp_recv(current_fd, recv_head, sizeof(recv_head) - 1)
-                       : tcp_recv(current_fd, recv_head, head_need);
-                tcp_log("tcp_recv head: %d bytes", r1);
-                if (r1 > 0) {
-                    int body_need = 0;
-                    int head_ret = (cfg->proc_head_index >= 0 && cfg->proc_head_index <= PTOTOCOL_NUM)
-                                 ? Frame_head_proc_[cfg->proc_head_index](recv_head, r1, &body_need)
-                                 : Frame_head_proc_[0](recv_head, r1, &body_need);
-
-                    if (head_ret > 0 && body_need >= 0 && head_need > 0) {
-                        // 拼整帧到 common_buffer
-                        char* msg = common_buffer;
-                        memcpy(msg, recv_head, head_need);               
-
-                        int r2 = tcp_recv(current_fd, msg + head_need, body_need);
-                        if (r2 > 0) {
-                            int total = head_need + r2;
-
-                            int ok = (cfg->proc_head_index >= 0 && cfg->proc_head_index <= PTOTOCOL_NUM)
-                                   ? Frame_vaild_proc_[cfg->proc_head_index](msg, total, *cfg)
-                                   : Frame_vaild_proc_[0](msg, total, *cfg);
-
-                            if (ok < 0) {
-                                tcp_log("上位机帧解析失败，丢弃 (port=%d fd=%d)", cfg->port, current_fd);
-                            }
-                        } else {
-                            tcp_log("上位机断开/读body失败 (port=%d fd=%d)", cfg->port, current_fd);
-                            pthread_mutex_lock(&cfg->lock);
-                            close(current_fd);
-                            cfg->conn.fd = -1;
-                            cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                            pthread_mutex_unlock(&cfg->lock);
-                        }
-                    } else if (head_ret < 0) {
-                        tcp_log("上位机帧头解析失败，断开 (port=%d fd=%d)", cfg->port, current_fd);
-                        pthread_mutex_lock(&cfg->lock);
-                        close(current_fd);
-                        cfg->conn.fd = -1;
-                        cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                        pthread_mutex_unlock(&cfg->lock);
+                for (;;) {
+                    int ret = tcp_try_extract_frame(cfg, rxbuf, frame);
+                    if (ret == 1) {
+                        int idx = cfg->proc_head_index;
+                        int ok = (idx >= 0 && idx <= PTOTOCOL_NUM)
+                            ? Frame_vaild_proc_[idx]((char*)frame.data(), (int)frame.size(), *cfg)
+                            : Frame_vaild_proc_[0]((char*)frame.data(), (int)frame.size(), *cfg);
+                        (void)ok;
+                        continue;
                     }
-                } else if (r1 == 0) {
-                    tcp_log("上位机断开连接 (port=%d fd=%d)", cfg->port, current_fd);
-                    pthread_mutex_lock(&cfg->lock);
-                    close(current_fd);
-                    cfg->conn.fd = -1;
-                    cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                    pthread_mutex_unlock(&cfg->lock);
-                } else if (errno != EAGAIN && errno != EWOULDBLOCK) {
-                    tcp_log("上位机接收错误 (port=%d fd=%d): %s", cfg->port, current_fd, strerror(errno));
-                    pthread_mutex_lock(&cfg->lock);
-                    close(current_fd);
-                    cfg->conn.fd = -1;
-                    cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                    pthread_mutex_unlock(&cfg->lock);
+                    if (ret == -1) continue; // 丢1字节重同步后继续
+                    break;                  // 数据不够，等下一轮
                 }
 
                 pthread_mutex_lock(&cfg->lock);
@@ -578,14 +620,11 @@ void *tcp_server_thread(void *arg)
                 pthread_mutex_unlock(&cfg->lock);
             }
 
-            // 建议：你原来的“心跳包/文本回复”全部关掉，否则污染二进制协议
-            // 建议：tcp_is_alive 可保留，但不要每轮都 close/recreate 太激进
         }
 
         usleep(10000);
     }
 
-    free(common_buffer);
     return NULL;
 }
 
@@ -600,11 +639,9 @@ void *tcp_client_thread(void *arg)
     printf("TCP客户端线程启动 (连接 %s:%d 本地port=%d dev=0x%x) ...\n",
            cfg->remote_ip, cfg->remote_port, cfg->port, cfg->dev_id);
 
-    char *common_buffer = (char*)malloc(BUFFER_SIZE);
-    if (!common_buffer) return NULL;
-
-    // 上位机 dev_id：目前先写死 0x50，后面你可以从配置里读
-    const uint32_t USER_DEV_ID = 0x50;
+    std::vector<uint8_t> rxbuf;
+    rxbuf.reserve(64 * 1024);
+    std::vector<uint8_t> frame;
 
     /* 设置对应netServer网络参数 */
     netServer->SetNetSocketDeviceParam(network::NetSocketDeviceParamType_t {
@@ -655,11 +692,7 @@ void *tcp_client_thread(void *arg)
 
         if (cfg->conn.state == SOCKET_STATE_CONNECTED && current_fd != -1) {
 
-            /*------------------- 2. 入口：从队列取上位机给本设备的消息 -------------------
-             * 这里 in.payload 里面是“上位机发给本设备”的原始帧。
-             * 有些需要解析后重组发送，有些可以原样透传。
-             * 解析逻辑放在各协议的 Frame_vaild_proc_X 里面。
-             */
+
             DeviceMsg in;
             while (DeviceMsgQueue::GetInstance()->try_pop(cfg->dev_id, in)) {
                 int in_len = (int)in.payload.size();
@@ -669,16 +702,13 @@ void *tcp_client_thread(void *arg)
 
                 char *in_buf = (char*)in.payload.data();
 
-                // 交给协议解析函数：里面可以决定是直接 tcp_send_all 透传，
-                // 还是根据内容重新组包再发。
                 int ok = (cfg->proc_head_index >= 0 && cfg->proc_head_index <= PTOTOCOL_NUM)
                          ? Frame_vaild_proc_[cfg->proc_head_index](in_buf, in_len, *cfg)
                          : Frame_vaild_proc_[0](in_buf, in_len, *cfg);
 
-                (void)ok; // 暂时不用返回值，你后面可以按需要处理
             }
 
-            /*------------------- 3. 接收设备遥测 -------------------*/
+
             fd_set readfds;
             FD_ZERO(&readfds);
             FD_SET(current_fd, &readfds);
@@ -688,130 +718,44 @@ void *tcp_client_thread(void *arg)
 
             if (activity > 0 && FD_ISSET(current_fd, &readfds)) {
 
-                // === 3.1 先按协议读“帧头 + 计数 + 长度”共 5 字节 ===
-                // 帧格式：
-                // [0-1] 帧头 0xEBA0
-                // [2-3] 指令帧计数
-                // [4]   指令长度(除帧头外的所有字段长度)
-                const int header_len = 5;
-                char header[header_len];
-
-                int r1 = tcp_recv(current_fd, header, header_len);
-                if (r1 > 0 && r1 < header_len) {
-                    // 短包 / 粘拆包情况你后面如果要严格处理，可以做个环形缓冲。
-                    // 先简单处理：认为出错，关闭重连。
-                    tcp_log("设备遥测: 头长度不足(%d/%d)，断开 dev=0x%x fd=%d",
-                            r1, header_len, cfg->dev_id, current_fd);
+            
+                int rx_len = tcp_recv_append(current_fd, rxbuf);
+                if (rx_len == 0 || rx_len < 0) {
+                    tcp_log("设备断开/接收错误 dev=0x%x fd=%d", cfg->dev_id, current_fd);
                     pthread_mutex_lock(&cfg->lock);
                     close(current_fd);
-                    cfg->conn.fd = -1;
+                    cfg->conn.fd   = -1;
                     cfg->conn.state = SOCKET_STATE_DISCONNECTED;
                     pthread_mutex_unlock(&cfg->lock);
+                    rxbuf.clear();
                     goto next_loop;
                 }
 
-                if (r1 > 0) {
-                    // === 3.2 解析帧头和长度 ===
-                    uint8_t h0 = (uint8_t)header[0];
-                    uint8_t h1 = (uint8_t)header[1];
-                    uint16_t magic = ((uint16_t)h0 << 8) | h1;
+                for (;;) {
+                    int ex = tcp_try_extract_frame(cfg, rxbuf, frame);
+                    if (ex == 1) {
+        
+                        int frame_len = (int)frame.size();
 
-                    if (magic != 0xEBA0) {
-                        tcp_log("设备遥测: 帧头错误(0x%02X%02X)，丢弃 dev=0x%x",
-                                h0, h1, cfg->dev_id);
-                        // 简单丢弃这一包，不关连接
-                        goto update_activity;
-                    }
-
-                    uint8_t data_len = (uint8_t)header[4];
-                    int total_len = 2 + (int)data_len; // 总长度 = 帧头2字节 + 指令长度
-
-                    if (total_len > BUFFER_SIZE) {
-                        tcp_log("设备遥测: 帧过长 total_len=%d, 丢弃 dev=0x%x",
-                                total_len, cfg->dev_id);
-                        goto update_activity;
-                    }
-
-                    // === 3.3 把头拷到缓冲区，再读剩余数据 ===
-                    char *msg = common_buffer;
-                    memcpy(msg, header, header_len);
-
-                    int remain = total_len - header_len;
-                    int r2 = 0;
-                    if (remain > 0) {
-                        r2 = tcp_recv(current_fd, msg + header_len, remain);
-                        if (r2 <= 0) {
-                            tcp_log("设备遥测: 读 body 失败 remain=%d dev=0x%x fd=%d",
-                                    remain, cfg->dev_id, current_fd);
-                            pthread_mutex_lock(&cfg->lock);
-                            close(current_fd);
-                            cfg->conn.fd = -1;
-                            cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                            pthread_mutex_unlock(&cfg->lock);
-                            goto next_loop;
-                        }
-                        if (r2 < remain) {
-                            tcp_log("设备遥测: body 长度不足(%d/%d)，丢弃 dev=0x%x",
-                                    r2, remain, cfg->dev_id);
-                            goto update_activity;
-                        }
-                    }
-
-                    int total = header_len + r2;  // 实际总长度（正常情况下等于 total_len）
-
-                    // === 3.4 简单校验和（按文档：字节累加）===
-                    // 一般做法：从 [2] 指令帧计数 到 最后一个字节(校验和前) 累加，然后比对最后一字节
-                    if (total >= 7) { // 至少得有：头2 + 计数2 + 长度1 + ID1 + cmdID2 + 校验1
-                        uint8_t sum = 0;
-                        for (int i = 2; i < total - 1; ++i) { // 不含帧头 & 校验和
-                            sum += (uint8_t)msg[i];
-                        }
-                        uint8_t cs = (uint8_t)msg[total - 1];
-                        if (sum != cs) {
-                            tcp_log("设备遥测: 校验和错误 sum=0x%02X cs=0x%02X dev=0x%x",
-                                    sum, cs, cfg->dev_id);
-                            // 看你需求，这里我只是打印，不强制丢弃
-                        }
-                    }
-
-                    // === 3.5 可选：本地解析（命中 map_entry -> ProcMessage）===
-                    int ok = (cfg->proc_head_index >= 0 && cfg->proc_head_index <= PTOTOCOL_NUM)
-                             ? Frame_vaild_proc_[cfg->proc_head_index](msg, total, *cfg)
-                             : Frame_vaild_proc_[0](msg, total, *cfg);
-                    (void)ok;
-
-                    // === 3.6 把整帧转发给上位机：push 到 USER_DEV_ID 的队列 ===
-                    {
+                        // 不解析、不校验，直接打包成 DeviceMsg 给上位机
                         DeviceMsg out;
-                        out.payload.assign(
-                            (uint8_t*)msg,
-                            (uint8_t*)msg + total
-                        );
-                        out.len = total;
-                        DeviceMsgQueue::GetInstance()->push(USER_DEV_ID, out);
+                        out.payload.assign(frame.begin(), frame.end());
+                        out.len = frame_len;
+
+                        // 推送到上位机的 dev_id（这里用 USER_DEV_ID）
+                        DeviceMsgQueue::GetInstance()->push(MINE_INDEX, out);
+
+
+                        continue;
                     }
-                }
-                else if (r1 == 0) {
-                    tcp_log("设备断开连接 dev=0x%x fd=%d", cfg->dev_id, current_fd);
-                    pthread_mutex_lock(&cfg->lock);
-                    close(current_fd);
-                    cfg->conn.fd = -1;
-                    cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                    pthread_mutex_unlock(&cfg->lock);
-                    goto next_loop;
-                }
-                else if (errno != EAGAIN && errno != EWOULDBLOCK) {
-                    tcp_log("设备接收错误 dev=0x%x fd=%d: %s",
-                            cfg->dev_id, current_fd, strerror(errno));
-                    pthread_mutex_lock(&cfg->lock);
-                    close(current_fd);
-                    cfg->conn.fd = -1;
-                    cfg->conn.state = SOCKET_STATE_DISCONNECTED;
-                    pthread_mutex_unlock(&cfg->lock);
-                    goto next_loop;
+                    if (ex == -1) {
+                        // 头不合法：内部已经丢了一个字节进行重同步
+                        continue;
+                    }
+                    // ex == 0：目前数据不够一帧，退出循环，等下一轮 select
+                    break;
                 }
 
-update_activity:
                 pthread_mutex_lock(&cfg->lock);
                 cfg->conn.last_activity = time(NULL);
                 pthread_mutex_unlock(&cfg->lock);
@@ -822,7 +766,6 @@ next_loop:
         usleep(10000);
     }
 
-    free(common_buffer);
     return NULL;
 }
 
@@ -1307,7 +1250,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
     // 创建套接字并启动线程
     for (int i = 0; i < manager->config_count; i++) {
         PortConfig *cfg = &manager->configs[i];
-        
+        tcp_log("remote ip:%;index:%d", cfg->map_entry_id, index);
         if (cfg->map_entry_id != index) continue;
 
         if(cfg->has_conflict == 1 && cfg->net_port == NETMODE_TCP)
