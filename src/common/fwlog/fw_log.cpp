@@ -81,11 +81,11 @@ void FWLog::FWLogOut(FwLogLevelType_e level, const char *format, ...)
     va_start(args, format);
 
     switch (level) {
-        case FW_LOG_LEVEL_DEBUG:    dzlog_debug(format, args); break;
-        case FW_LOG_LEVEL_INFO:     dzlog_info (format, args); break;
-        case FW_LOG_LEVEL_WARN:     dzlog_warn (format, args); break;
-        case FW_LOG_LEVEL_ERROR:    dzlog_error(format, args); break;
-        default:                    dzlog_info (format, args); break;
+        case FW_LOG_LEVEL_DEBUG:    vdzlog_debug(format, args); break;
+        case FW_LOG_LEVEL_INFO:     vdzlog_info (format, args); break;
+        case FW_LOG_LEVEL_WARN:     vdzlog_warn (format, args); break;
+        case FW_LOG_LEVEL_ERROR:    vdzlog_error(format, args); break;
+        default:                    vdzlog_info (format, args); break;
     }
     va_end(args);
 }
