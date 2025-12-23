@@ -1,5 +1,6 @@
 #include "Uart_protocol.h"
 #include "util.h"
+#include "fw_log.hpp"
 
 #define CMD_NUM 2
 const char *cmd[CMD_NUM] = {"sem 2", "set 100"};
@@ -12,12 +13,12 @@ void InterFace_Protocol::init(int baud_){
     duart = new hardware::Duart(0,false);
 
     if(duart == NULL){
-        printf("Uart init error\n");
+        FWLOG_ERROR("Uart init error");
         return ;
     }
     //初始化串口设备
     duart->Init(baud);
-    printf("Uart init ok\n");
+    FWLOG_INFO("Uart init ok");
 
 }
 
@@ -31,7 +32,7 @@ void InterFace_Protocol::Request_InterFace_head_proc(char *msg,
     }
 
     if (recv_len < (int)sizeof(Request_InterFace_proc)) {
-        printf("UART head too short, len=%d\n", recv_len);
+        FWLOG_ERROR("UART head too short, len=%d", recv_len);
         return;
     }
 
@@ -78,7 +79,7 @@ void InterFace_Protocol::Request_InterFace_vaild_proc(char *msg,
 
 
     if (recv_len < 1 + 2 + 1) {
-        printf("UART valid proc: len too short: %d\n", recv_len);  
+        FWLOG_ERROR("UART valid proc: len too short: %d", recv_len);  
         return;
     }
 
@@ -91,7 +92,7 @@ void InterFace_Protocol::Request_InterFace_vaild_proc(char *msg,
     uint8_t recv_crc = static_cast<uint8_t>(msg[recv_len - 1]);
 
 
-    printf("UART valid: dev_id=%u cmd_id=0x%04X payload_len=%d\n",
+    FWLOG_INFO("UART valid: dev_id=%u cmd_id=0x%04X payload_len=%d",
            dev_id, cmd_id, payload_len);
 
 
@@ -121,11 +122,11 @@ void InterFace_Protocol::Request_InterFace_vaild_proc(char *msg,
     case CMD_PHOTO_MODE_SELECT:
         {
             if (payload_len < 1) {
-                printf("CMD_PHOTO_MODE_SELECT payload too short\n");
+                FWLOG_ERROR("CMD_PHOTO_MODE_SELECT payload too short");
                 break;
             }
             uint8_t mode = payload[0];
-            printf("CMD_PHOTO_MODE_SELECT mode=%u\n", mode);
+            FWLOG_INFO("CMD_PHOTO_MODE_SELECT mode=%u", mode);
             
         }
         break;
@@ -133,11 +134,11 @@ void InterFace_Protocol::Request_InterFace_vaild_proc(char *msg,
     case CMD_PHOTO_KB_CALIB_ENABLE:
         {
             if (payload_len < 1) {
-                printf("CMD_PHOTO_KB_CALIB_ENABLE payload too short\n");
+                FWLOG_ERROR("CMD_PHOTO_KB_CALIB_ENABLE payload too short");
                 break;
             }
             uint8_t enable = payload[0];
-            printf("CMD_PHOTO_KB_CALIB_ENABLE enable=%u\n", enable);
+            FWLOG_INFO("CMD_PHOTO_KB_CALIB_ENABLE enable=%u", enable);
 
         }
         break;
@@ -174,7 +175,7 @@ void InterFace_Protocol::Request_InterFace_vaild_proc(char *msg,
         break;
 
     default:
-        printf("UART valid: unknown cmd_id=0x%04X dev_id=%u\n",
+        FWLOG_INFO("UART valid: unknown cmd_id=0x%04X dev_id=%u",
                cmd_id, dev_id);
         break;
     }
@@ -186,12 +187,12 @@ void InterFace_Protocol::Uart_cmd_send(){
     for(int i=0;i<CMD_NUM;i++){
         ret = duart->WriteNoBlock(cmd[i],strlen(cmd[i]));
         if(ret < 0){
-            printf("Uart Send : %d\n",ret);
+            FWLOG_ERROR("Uart Send : %d",ret);
             return ;
         }
         duart->ReadWithBlock(recv,sizeof(recv) - 1);
         if(strcmp(recv,"ok") != 0){
-            printf("photo ACK error!\n");
+            FWLOG_ERROR("photo ACK error!");
             return ;
         }
     }
@@ -201,7 +202,7 @@ int InterFace_Protocol::Select_Photo(int index){
     int ret = -1;
     ret =  duart->Write_Reg(0x20,index);
     if(ret < 0){
-        printf("Uart Send failed!\n");
+        FWLOG_ERROR("Uart Send failed!");
         return -1;
     }
     return ret;

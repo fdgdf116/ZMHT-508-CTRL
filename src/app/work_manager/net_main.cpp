@@ -192,10 +192,10 @@ int NetServer::Init(int map_entry_id) {
     // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, GNSS_HEAD_LEN, POS_head_proc, POS_vaild_proc) != 0) {
     if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, map_entry_id_ ,head_proc_[map_entry_id_]) != 0) {
     // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, MESSAGE_HEAD_SIZE, Request_head_proc, Request_vaild_proc) != 0) {
-        tcp_log("TCP管理器初始化失败");////#####
+        FWLOG_ERROR("TCP管理器初始化失败");////#####
         return 1;
     }
-    printf("已加载 %d 个端口配置:\n", tcp_socket_manager_.config_count);
+    FWLOG_INFO("已加载 %d 个端口配置:", tcp_socket_manager_.config_count);
 
 
 #else
@@ -203,10 +203,10 @@ int NetServer::Init(int map_entry_id) {
     server_ = new TcpSocket;
     int ret = server_->CreateServer(CMD_PORT);
     if ( ret ) {
-        log("1.create cmd server socket fail %d", ret);
+        FWLOG_ERROR("1.create cmd server socket fail %d", ret);
         return -1;
     }
-    log("1.create server ok......");
+    FWLOG_INFO("1.create server ok......");
     Exception::GetInstance()->Init(EVENT_PORT,nullptr);
     return thread_.Run(&NetServer::ServiceLoop,this,Thread::PRIORITY_HIGH);
 #endif
@@ -224,12 +224,12 @@ int NetServer::SendResponse(Response *response, int fd) {
         int size = sizeof(Response) + ntohl(response->length);
         int ret =  tcp_send(fd, (void *)response, size);
         if(ret <= 0) {
-            log("1.socket disconnecting...when send response.!!!!!!");
+            FWLOG_ERROR("1.socket disconnecting...when send response.!!!!!!");
             // tcp_log("客户端断开连接 (端口 %s:%d, fd=%d)", cfg->bind_ip, cfg->port, current_fd);    
         }
         return 0;
     } else {
-        log("1.No client connected !!!!!!");
+        FWLOG_ERROR("1.No client connected !!!!!!");
         return FAIL;
     }
 }
@@ -257,7 +257,7 @@ void NetServer::ProcMessage(char * msg, int map_entry_id, int ori_dev_id, int in
     auto it = current_map.find(index);
     if (it != current_map.end()) {
         map_entry = &it->second;
-        tcp_log("#####index: 0x%x msg: 0x%lx\r\n", index, *(uint64_t *)((char *)msg+head_len));
+        FWLOG_INFO("#####index: 0x%x msg: 0x%lx", index, *(uint64_t *)((char *)msg+head_len));
           
         protocol_parse(map_entry->protocol_name, map_entry->protocol_instance, (char *)msg+head_len,length);
         map_entry->protocol_name?(this->*map_entry->func)(map_entry->protocol_instance):(this->*map_entry->func)(msg+head_len);
@@ -268,28 +268,26 @@ void NetServer::ProcMessage(char * msg, int map_entry_id, int ori_dev_id, int in
 int NetServer::Uart_Send_Recv_data(int channel, unsigned char *data_buffer, unsigned char *Recv_buffer, int len) {
     int ret = 0;
     if ((len < 0) || (channel < 0) || (data_buffer == NULL) || (channel >= TTYUL_NUM)) {
-        LOG_ERROR("", "send data len is error");
+        FWLOG_ERROR("send data len is error");
         return -1;
     }
 
     if (ttyUL_[channel] == nullptr) {
-        LOG_ERROR("", "UART channel %d not initialized", channel);
+        FWLOG_ERROR("UART channel %d not initialized", channel);
         return -1;
     }
 
 #if 0
-    LOG_DEBUG("", "uart%d send data:", channel);
-    for (int i = 0; i < len; i++) {
-        printf("%02x ", data_buffer[i]);
-    }
-    printf("\n");
+    FWLOG_DEBUG("uart%d send data:", channel);
+
+    FWLOG_ERROR_HEX(data_buffer, len);
 #endif
 
     ret = ttyUL_[channel]->Write_SelectData(200);
     if (ret > 0) {
         ret = ttyUL_[channel]->WriteNoBlock((char *)data_buffer, len);
         if (ret < 0) {
-            LOG_WARN("", "uart write error");
+            FWLOG_WARN("uart write error");
             return -1;
         }
     }
@@ -331,19 +329,19 @@ int NetServer::Trans_msg(char * msg, int ori_port_id, int port_group)
 	des_index = (request->des_index); 
     if(des_index == MINE_INDEX)
 	{
-		LOG_WARN("","Msg give me !!!");
+		FWLOG_WARN("Msg give me !!!");
 		return 0;
 	}
 
 	int port_id_tar = find_portconfig(GetTcpManager(), des_index, port_group);
 	if(port_id_tar == -1)
 	{
-		LOG_WARN("","Msg trans not find port [0x%x]->[0x%x]!!!", ori_index, des_index);
+		FWLOG_WARN("Msg trans not find port [0x%x]->[0x%x]!!!", ori_index, des_index);
 		return -2;
 	}	
 	if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, size + sizeof(Request)))
 	{
-		LOG_ERROR("","Msg trans send failed !!!");
+		FWLOG_ERROR("Msg trans send failed !!!");
 		return -1;
 	}
 }
@@ -358,12 +356,12 @@ int NetServer::Net_Trans_msg(char * msg, int des_port_id, int port_group, int le
 	int port_id_tar = find_portconfig(GetTcpManager(), des_port_id, port_group);
 	if(port_id_tar == -1)
 	{
-		LOG_WARN("","Msg trans not find port [0x%x]!!!", des_port_id);
+		FWLOG_WARN("Msg trans not find port [0x%x]!!!", des_port_id);
 		return -2;
 	}	
 	if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, len))
 	{
-		LOG_ERROR("","Msg trans send failed !!!");
+		FWLOG_ERROR("Msg trans send failed !!!");
 		return -1;
 	}
 }
@@ -371,29 +369,29 @@ int NetServer::Net_Trans_msg(char * msg, int des_port_id, int port_group, int le
 #if DEBUG_NET_MAIN_FUNC
 int NetServer::Printf_request_508_ctrl_camer_power(void *arg)
 {
-    printf("\r\n#######-----Printf_request_508_ctrl_camer_power-----#####\r\n");
+    FWLOG_INFO("#######-----Printf_request_508_ctrl_camer_power-----#####");
     Cmd_508_ctrl_camer_power_t *cmd_508_ctrl_camer_power_arg = (Cmd_508_ctrl_camer_power_t *)arg;
-    printf("\r\ncmd_508_ctrl_camer_power_arg : \r\n\
-    cmd: [0x%x] crc: [0x%x]\r\n", cmd_508_ctrl_camer_power_arg->cmd, cmd_508_ctrl_camer_power_arg->crc);
+    FWLOG_INFO("cmd_508_ctrl_camer_power_arg : \r\n\
+    cmd: [0x%x] crc: [0x%x]", cmd_508_ctrl_camer_power_arg->cmd, cmd_508_ctrl_camer_power_arg->crc);
 }
 
 int NetServer::Printf_request_508_ctrl_board_power(void *arg)
 {
-    tcp_log("\r\n#######-----Printf_request_508_ctrl_board_power----#####\r\n");
+    FWLOG_INFO("#######-----Printf_request_508_ctrl_board_power----#####");
     int cmd = *(int *)arg;
     char crc = *(char *)((char *)arg + 4);
-    tcp_log("\r\ncmd_508_ctrl_board_power_arg : \r\n\
-    cmd: [0x%x] crc: [0x%x]\r\n", cmd, crc);
+    FWLOG_INFO("cmd_508_ctrl_board_power_arg : \r\n\
+    cmd: [0x%x] crc: [0x%x]", cmd, crc);
 }
 
 int NetServer::Printf_request_test_ai(void *arg)
 {
-    printf("\r\n####### ai_printf_pack #####\r\n");
+    FWLOG_INFO("####### ai_printf_pack #####");
     Cmd_ai_t  *cmd_st_arg = (Cmd_ai_t *)arg;
    
     if(cmd_st_arg->ai != NULL)
     {
-        printf("\r\ncmd_process_arg : \r\n\
+        FWLOG_INFO("cmd_process_arg : \r\n\
         cmd_st_.cmd: [0x%x] \r\n\
         cmd_st_.count: [0x%x] \r\n\
         cmd_st_.phyaddr: [0x%lx] \r\n\
@@ -412,11 +410,11 @@ int NetServer::Camera_Ctrl(void *arg)
 
 int NetServer::Printf_request_test_ctl(void *arg)
 {
-    printf("#######-----ctl_printf_pack-----#####\r\n");
+    FWLOG_INFO("#######-----ctl_printf_pack-----#####");
     Cmd_ctl_t *cmd_st_arg = (Cmd_ctl_t *)arg;
     
     if(cmd_st_arg->ctl != NULL)
-    printf("\r\ncmd_process_arg : \r\n      cmd_st_.cmd: [0x%x] \r\n      cmd_st_.ctl: [%s] \r\n",
+    FWLOG_INFO("cmd_process_arg : \r\n      cmd_st_.cmd: [0x%x] \r\n      cmd_st_.ctl: [%s] ",
      cmd_st_arg->cmd, cmd_st_arg->ctl);
 
      return 0;
@@ -428,10 +426,10 @@ void NetServer::AI_ProcMessage(char *msg_data, int fd, int len){
 
     ret = tcp_send(fd,msg_data,len);
     if(ret < 0){
-        printf("AI TCP Transform failed!\n");
+        FWLOG_ERROR("AI TCP Transform failed!");
         return;
     }
-    printf("AI TCP Transform success!\n");
+    FWLOG_INFO("AI TCP Transform success!");
 } 
 
 /**

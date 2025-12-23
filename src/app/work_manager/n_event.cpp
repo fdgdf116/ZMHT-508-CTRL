@@ -5,23 +5,24 @@
 #include <stdarg.h>
 #include "cmd_analysis.h"
 #include "net_tcp_n.h"
+#include "fw_log.hpp"
 
 void SendEvent(PortConfig * port, int type, int id, const char *format, ...) {
 	if (port == nullptr || port->exception == nullptr) 
 	{
-		printf("######SendEvent nullptr\n");
+		FWLOG_INFO("######SendEvent nullptr");
 		return;
 	}
 
 	if(format == NULL)
 		port->exception->Send((unsigned short)type,id,NULL,0);
 	else {
-		log("Send port %d -> ip %s:%d\r\n", port->port, port->remote_ip, port->remote_port);
+		FWLOG_INFO("Send port %d -> ip %s:%d", port->port, port->remote_ip, port->remote_port);
         char buf[512];
         va_list ap;
         va_start(ap, format);
         vsprintf(buf, format, ap);
-        LOG_WARN("","event msg: %s",buf);
+        FWLOG_WARN("event msg: %s",buf);
         port->exception->Send((unsigned short)type,id,buf,strnlen(buf,512)+1);
         va_end(ap);
 	}
@@ -47,20 +48,20 @@ int Exception::Init(PortConfig * port) {
 	// LOG_WARN("","event port init start !");
 	bool ret = false;
 	port_ = port;
-	LOG_WARN("","event port init start ! port:%d",port->remote_port);///////////
+	FWLOG_WARN("event port init start ! port:%d",port->remote_port);///////////
 
 	return exceptionthread_.Run(&Exception::SendException, this);//??????
 }
 
 void Exception::Disconnect() {
-	LOG_WARN("","Exception::Disconnect");
+	FWLOG_WARN("Exception::Disconnect");
 	exceptionthread_.Interrupt();
 	sleep(1);
 	exceptionthread_.Kill();
 }
 
 void Exception::Deinit() {
-	LOG_WARN("","Exception::Deinit");
+	FWLOG_WARN("Exception::Deinit");
 
 	exceptionthread_.Interrupt();
 	exceptionthread_.Join();
@@ -71,7 +72,7 @@ void Exception::Send(unsigned short type,unsigned char id, const char *buf,unsig
 	if(size > 0) {
 		tmp.buf = (char *)malloc(size);
 		if(tmp.buf == NULL) {
-			fprintf(stderr,"malloc failed!");
+			FWLOG_ERROR("malloc failed!");
 			return;
 		}
 		memset(tmp.buf,0,size);
@@ -115,12 +116,12 @@ int Exception::EventMsg_tran(char * msg, int ori_port_id)
 	
 	tmp->ori_index = htons(tmp->ori_index);
 	tmp->des_index = htons(tmp->des_index); */
-	tcp_log("Event ori_id[0x%x] cmd[0x%l] length[0x%lx] dev_id[0x%x] index[0x%x] - ",\
+	FWLOG_INFO("Event ori_id[0x%x] cmd[0x%l] length[0x%lx] dev_id[0x%x] index[0x%x] - ",\
 			port_->net_server->GetTcpManager()->configs[ori_port_id].dev_id, tmp->cmd_code, tmp->length, tmp->dev_id, tmp->index);
 
 	if(tmp->dev_id == MINE_INDEX)
 	{
-		LOG_WARN("","Event give me !!!");
+		FWLOG_WARN("Event give me !!!");
 		return 0;
 	}
 
@@ -135,12 +136,12 @@ int Exception::EventMsg_tran(char * msg, int ori_port_id)
 	int port_id_tar = find_portconfig(port_->net_server->GetTcpManager(), tmp->dev_id, EVENT_INDEX/*事件port组*/);
 	if(port_id_tar == -1)
 	{
-		LOG_WARN("","Event[0x%x] trans not find port !!!",tmp->dev_id);
+		FWLOG_WARN("Event[0x%x] trans not find port !!!",tmp->dev_id);
 		return -2;
 	}	
 	if(-1 == tcp_send(port_->net_server->GetTcpManager()->configs[port_id_tar].conn.fd, msg, size + offsetof(node, buf)))
 	{
-		LOG_ERROR("","Event trans send failed !!!");
+		FWLOG_ERROR("Event trans send failed !!!");
 		return -1;
 	}
 	
@@ -165,7 +166,7 @@ void Exception::SendException(Thread *thread) {
 				ret = tcp_send(port_->conn.fd,(char *)&tmp, PROC_508_HEAD_SIZE);
 
 				if(ret < 0) {
-					fprintf(stderr,"send exception message header failed!\n");
+					FWLOG_ERROR("send exception message header failed!");
 					port_->conn.state = SOCKET_STATE_DISCONNECTED;
 					break;
 				}
@@ -180,9 +181,9 @@ void Exception::SendException(Thread *thread) {
 					if(ret == size) {
 						free(tmp.buf);
 						tmp.buf = NULL;
-						LOG_WARN("Exception","free %d",size);
+						FWLOG_WARN("Exception free %d",size);
 					} else {
-						fprintf(stderr,"Event send %d,but %d actually",size,ret);
+						FWLOG_ERROR("Event send %d,but %d actually",size,ret);
 						break;
 					}
 				}

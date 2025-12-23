@@ -5,6 +5,7 @@
 #include <map>
 #include "common.h"
 #include "config_typedef.h"
+#include "fw_log.hpp"
 const int CMD_CODE = 0x03CCF0FF;
 const int RES_CODE = 0x05CCF0FF;
 
@@ -85,7 +86,7 @@ class ClassResponse {
 		int WritePayload(void * source, int offset, int size){
 			ASSERT(response_);
 			if (response_->length < (unsigned int)(offset + size)) {
-				printf("WritePayload  out of buffer size !!!!!!!\n");
+				FWLOG_ERROR("WritePayload  out of buffer size !!!!!!!");
 				return FAIL;
 			}
 

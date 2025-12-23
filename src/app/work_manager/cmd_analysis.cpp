@@ -40,7 +40,7 @@ uint64_t htonll(uint64_t hostlonglong)
 /////////////////////////////////////////////////////////////Proc_508
 int Request_508_head_proc(char * msg_head, int recv_len, int * vaild_len)
 {
-    tcp_log("Request_508_head_proc !!!");
+    FWLOG_INFO("Request_508_head_proc !!!");
 
     Request_508_proc * req_head = (Request_508_proc *)msg_head;
     req_head->cmd_code = ntohs(req_head->cmd_code);
@@ -49,7 +49,7 @@ int Request_508_head_proc(char * msg_head, int recv_len, int * vaild_len)
     req_head->dev_id = (req_head->dev_id);
     //req_head->reserve= (req_head->reserve);
     req_head->index = ntohs(req_head->index);
-    printf("####head: 0x%x count: 0x%x length: 0x%x dev_id: 0x%x index: 0x%x \r\n",\
+    FWLOG_INFO("####head: 0x%x count: 0x%x length: 0x%x dev_id: 0x%x index: 0x%x ",\
             req_head->cmd_code, req_head->count, req_head->length, req_head->dev_id, req_head->index);
     if(req_head->cmd_code == CMD_508_CODE       || 
     //    req_head->cmd_code == EVENT_CODE     || 
@@ -59,7 +59,7 @@ int Request_508_head_proc(char * msg_head, int recv_len, int * vaild_len)
         if(req_head->length>0)
         {
             if( (req_head->length+recv_len) > 0x800000 ) {
-                printf("common_buffer is not enough!!!\r\n");
+                FWLOG_WARN("common_buffer is not enough!!!");
             }
             *vaild_len = req_head->length;
         }
@@ -75,20 +75,18 @@ void Request_508_ProcMessage(char * msg, int map_entry_id, int ori_dev_id)
 {
     Request_508_proc *request = (Request_508_proc *)msg;
 
-    printf("###########################\r\n \
+    FWLOG_INFO("###########################\r\n \
         cmd: 0x%x len: 0x%x count: 0x%x index: 0x%x dev_id: 0x%x index: 0x%x \r\n data: ",\
         request->cmd_code,request->length,request->count,request->index,request->dev_id,request->index);    
-    for(int i = 0; i < request->length; i++)
-    {
-        printf("%x ",*(unsigned char*)(msg+PROC_508_HEAD_SIZE+i));
-    }
-    printf("\r\n###########################\r\n");
+    
+    FWLOG_INFO_HEX(msg+PROC_508_HEAD_SIZE, request->length);
+    FWLOG_INFO("###########################\r\n");
     return ;
 }
 
 int Request_508_vaild_proc(char * msg, int recv_len, PortConfig cfg)
 {
-    tcp_log("Request_508_vaild_proc !!!");
+    FWLOG_INFO("Request_508_vaild_proc !!!");
     Request_508_proc * req_head = (Request_508_proc *)msg;
 
     switch(req_head->cmd_code)
@@ -97,26 +95,26 @@ int Request_508_vaild_proc(char * msg, int recv_len, PortConfig cfg)
             if(req_head->dev_id == MINE_INDEX){
                 if((req_head->index & 0xFF00) == 0x0200)
                 {
-                    tcp_log("cmd uart trans !!!");
+                    FWLOG_INFO("cmd uart trans !!!");
                     cfg.net_server->Uart_Trans_msg(msg, 0, req_head->length+PROC_508_HEAD_SIZE);//注意字节序
                 }
                 else
                 {
-                    tcp_log("cmd give me !!!");
+                    FWLOG_INFO("cmd give me !!!");
                     cfg.net_server->ProcMessage(msg, cfg.map_entry_id, cfg.dev_id, req_head->index, req_head->length, PROC_508_HEAD_SIZE);
                 }
                 // cfg.net_server->Request_508_ProcMessage(msg, cfg.map_entry_id, cfg.dev_id);
             }else{
-                tcp_log("cmd net trans !!!");
+                FWLOG_INFO("cmd net trans !!!");
                 cfg.net_server->Net_Trans_msg(msg, req_head->dev_id, CMD_INDEX, req_head->length+PROC_508_HEAD_SIZE);
             }  
-            tcp_log("服务器收到cmd数据: %s (端口 %s:%d) len: %d", msg, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到cmd数据: %s (端口 %s:%d) len: %d", msg, cfg.bind_ip, cfg.port, recv_len);
             break;
         case EVENT_508_CODE:
-            tcp_log("服务器收到evnet数据: %s (端口 %s:%d) len: %d", msg+20, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到evnet数据: %s (端口 %s:%d) len: %d", msg+20, cfg.bind_ip, cfg.port, recv_len);
             if(cfg.exception == nullptr)
             {
-                tcp_log("(端口 %s:%d)服务器事件实例为空!!! ", cfg.bind_ip, cfg.port);
+                FWLOG_INFO("(端口 %s:%d)服务器事件实例为空!!! ", cfg.bind_ip, cfg.port);
             }
             else
             {
@@ -145,7 +143,7 @@ int Request_508_vaild_proc(char * msg, int recv_len, PortConfig cfg)
 
 int Request_head_proc(char * msg_head, int recv_len, int * vaild_len)
 {
-    tcp_log("Request_head_proc !!!");
+    FWLOG_INFO("Request_head_proc !!!");
 
     Request * req_head = (Request *)msg_head;
     req_head->cmd_code = ntohl(req_head->cmd_code);
@@ -155,7 +153,7 @@ int Request_head_proc(char * msg_head, int recv_len, int * vaild_len)
     req_head->crc = ntohs(req_head->crc);
     req_head->ori_index = ntohs(req_head->ori_index);
     req_head->des_index= ntohs(req_head->des_index);
-     printf("####head: 0x%x count: 0x%x length: 0x%x des_index: 0x%x index: 0x%x crc: 0x%x \r\n",\
+    FWLOG_INFO("####head: 0x%x count: 0x%x length: 0x%x des_index: 0x%x index: 0x%x crc: 0x%x",\
             req_head->cmd_code, req_head->count, req_head->length, req_head->des_index, req_head->index, req_head->crc);
 
     if(req_head->cmd_code == CMD_CODE       || 
@@ -166,7 +164,7 @@ int Request_head_proc(char * msg_head, int recv_len, int * vaild_len)
         if(req_head->length>0)
         {
             if( (req_head->length+recv_len) > 0x800000 ) {
-                printf("common_buffer is not enough!!!\r\n");
+                FWLOG_WARN("common_buffer is not enough!!!");
             }
             *vaild_len = req_head->length;
         }
@@ -197,26 +195,26 @@ void Request_ProcMessage(char * msg, int map_entry_id, int ori_dev_id)
 
 int Request_vaild_proc(char * msg, int recv_len, PortConfig cfg)
 {
-    tcp_log("Request_vaild_proc !!!");
+    FWLOG_INFO("Request_vaild_proc !!!");
 
     Request *req_head = (Request *)msg;
     switch(req_head->cmd_code)
     {
         case CMD_CODE:
             if(req_head->des_index == MINE_INDEX){
-                tcp_log("cmd give me !!!");
+                FWLOG_INFO("cmd give me !!!");
                 cfg.net_server->ProcMessage(msg, cfg.map_entry_id, cfg.dev_id, req_head->index, req_head->length, MESSAGE_HEAD_SIZE);
             }else{
-                tcp_log("cmd net trans !!!");
+                FWLOG_INFO("cmd net trans !!!");
                 cfg.net_server->Trans_msg(msg, cfg.port_id, CMD_INDEX);
             }  
-            tcp_log("服务器收到cmd数据: %s (端口 %s:%d) len: %d", msg, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到cmd数据: %s (端口 %s:%d) len: %d", msg, cfg.bind_ip, cfg.port, recv_len);
             break;
         case EVENT_CODE:
-            tcp_log("服务器收到evnet数据: %s (端口 %s:%d) len: %d", msg+MESSAGE_HEAD_SIZE, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到evnet数据: %s (端口 %s:%d) len: %d", msg+MESSAGE_HEAD_SIZE, cfg.bind_ip, cfg.port, recv_len);
             if(cfg.exception == nullptr)
             {
-                tcp_log("(端口 %s:%d)服务器事件实例为空!!! ", cfg.bind_ip, cfg.port);
+                FWLOG_INFO("(端口 %s:%d)服务器事件实例为空!!! ", cfg.bind_ip, cfg.port);
             }
             else
             {
@@ -225,11 +223,11 @@ int Request_vaild_proc(char * msg, int recv_len, PortConfig cfg)
             break;
         case DATA_RESP_CODE:
         case DATA_CODE:
-            tcp_log("服务器收到data数据: %s (端口 %s:%d) len: %d", msg+MESSAGE_HEAD_SIZE, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到data数据: %s (端口 %s:%d) len: %d", msg+MESSAGE_HEAD_SIZE, cfg.bind_ip, cfg.port, recv_len);
             cfg.net_server->Trans_msg(msg, cfg.port_id, DATA_INDEX);
             break;
         case CMD_RESP_CODE:
-            tcp_log("服务器收到cmd_resp数据: %s (端口 %s:%d) len: %d", msg+MESSAGE_HEAD_SIZE, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到cmd_resp数据: %s (端口 %s:%d) len: %d", msg+MESSAGE_HEAD_SIZE, cfg.bind_ip, cfg.port, recv_len);
             cfg.net_server->Trans_msg(msg, cfg.port_id, CMD_INDEX);
             break;
         default:
@@ -243,7 +241,7 @@ int Request_vaild_proc(char * msg, int recv_len, PortConfig cfg)
 /////////////////////////////////////////////////////////////POS
 int POS_head_proc(char * msg_head, int recv_len, int * vaild_len)
 {
-    tcp_log("POS_head_proc !!!");
+    FWLOG_INFO("POS_head_proc !!!");
 
     Head_frame * req_head = (Head_frame *)msg_head;
     req_head->head = ntohs(req_head->head);
@@ -254,7 +252,7 @@ int POS_head_proc(char * msg_head, int recv_len, int * vaild_len)
         if(req_head->MessageLen>0)
         {
             if( (req_head->MessageLen+recv_len) > 0x800000 ) {
-                printf("common_buffer is not enough!!!\r\n");
+                FWLOG_WARN("common_buffer is not enough!!!");
             }
             *vaild_len = req_head->MessageLen;
         }
@@ -268,17 +266,17 @@ int POS_head_proc(char * msg_head, int recv_len, int * vaild_len)
 
 int POS_vaild_proc(char * msg, int recv_len, PortConfig cfg)
 {
-    tcp_log("POS_vaild_proc !!!");
+    FWLOG_INFO("POS_vaild_proc !!!");
 
     Head_frame * req_head = (Head_frame *)msg;
     req_head->head = ntohs(req_head->head);
-    printf("---POS_vaild_proc,head: 0x%lx...\r\n", *(uint64_t *)msg);
+    FWLOG_INFO("---POS_vaild_proc,head: 0x%lx...", *(uint64_t *)msg);
 
     switch(req_head->head)
     {
         case GNSS_HEAD:
             POS_ProcMessage(msg, cfg.map_entry_id, cfg.dev_id);
-            tcp_log("服务器收到pos数据: %s (端口 %s:%d) len: %d", msg, cfg.bind_ip, cfg.port, recv_len);
+            FWLOG_INFO("服务器收到pos数据: %s (端口 %s:%d) len: %d", msg, cfg.bind_ip, cfg.port, recv_len);
             break;
         default:
             break;
@@ -291,38 +289,38 @@ void POS_ProcMessage(char * msg, int map_entry_id, int ori_dev_id)
 {
     Head_frame *request = (Head_frame *)msg;
     
-    printf("###########################\r\n head: 0x%x MessageType: 0x%x MessageLen: 0x%x \r\n data: ",\
+    FWLOG_INFO("###########################\r\n head: 0x%x MessageType: 0x%x MessageLen: 0x%x \r\n data: ",\
         request->head,request->MessageType,request->MessageLen);    
     for(int i = 0; i < request->MessageLen; i ++)
     {
         printf("%x ",*(unsigned char*)(msg+GNSS_HEAD_LEN+i));
     }
-    printf("\r\n###########################\r\n");
+    FWLOG_INFO("###########################");
 
     switch(request->MessageType)
     {
         case GNSS_frame_CMD:
-            tcp_log("服务器收到GNSS_frame数据...\r\n");
+            FWLOG_INFO("服务器收到GNSS_frame数据...");
             POS_GNSS_Print(msg+6);
             break;
         case WS_frame_CMD:
-            tcp_log("服务器收到WS_frame数据...\r\n");
+            FWLOG_INFO("服务器收到WS_frame数据...");
             POS_WS_Print(msg+6);
             break;
         case Gnss_MSG_frame_CMD:
-            tcp_log("服务器收到Gnss_MSG_frame数据...\r\n");
+            FWLOG_INFO("服务器收到Gnss_MSG_frame数据...");
             POS_Gnss_MSG_Print(msg+6);
             break;
         case Imu_MSG_frame_CMD:
-            tcp_log("服务器收到Imu_MSG_frame数据...\r\n");
+            FWLOG_INFO("服务器收到Imu_MSG_frame数据...");
             POS_Imu_MSG_Print(msg+6);
             break;
         case Ws_MSG_frame_CMD:
-            tcp_log("服务器收到Ws_MSG_frame数据...\r\n");
+            FWLOG_INFO("服务器收到Ws_MSG_frame数据...");
             POS_Ws_MSG_Print(msg+6);
             break;
         case Pos_MSG_frame_CMD:
-            tcp_log("服务器收到Pos_MSG_frame数据...\r\n");
+            FWLOG_INFO("服务器收到Pos_MSG_frame数据...");
             POS_Pos_MSG_Print(msg+6);
         default:
             break;
@@ -332,7 +330,7 @@ void POS_ProcMessage(char * msg, int map_entry_id, int ori_dev_id)
 
 void POS_GNSS_Print(char * msg)
 {
-    tcp_log("---POS_GNSS_Print...\r\n");
+    FWLOG_INFO("---POS_GNSS_Print...");
     //1 500 5 2
     GNSS_frame GNSS_frame_data;
     // GNSS_frame_data.DataLen = *(unsigned char*)msg;
@@ -341,13 +339,13 @@ void POS_GNSS_Print(char * msg)
     // GNSS_frame_data.crc = ntohs(*(unsigned short*)(msg+506));
 
 
-    printf("...\r\n");
+    FWLOG_INFO("...");
     return;
 }
 
 void POS_WS_Print(char * msg)
 {
-    tcp_log("---POS_WS_Print...\r\n");
+    FWLOG_INFO("---POS_WS_Print...");
     //2 | 1 1 1 1 | 2 2 | 4 4 4 4 | 1 5 2
     WS_frame WS_frame_data;
     // WS_frame_data.Year = ntohs(*(unsigned short*)(msg));
@@ -374,7 +372,7 @@ void POS_WS_Print(char * msg)
 
 void POS_Gnss_MSG_Print(char * msg)
 {
-    tcp_log("---POS_Gnss_MSG_Print...\r\n");
+    FWLOG_INFO("---POS_Gnss_MSG_Print...");
     //2 4 4 | 8 8 8 8 | 8 4 4 6 2
     Gnss_MSG_frame Gnss_MSG_frame_data;
 
@@ -394,13 +392,13 @@ void POS_Gnss_MSG_Print(char * msg)
     // memcpy(Gnss_MSG_frame_data.ReserveArr,msg+2+4+4+8+8+8+8+8+4+4,sizeof(ReserveArr));
     // Gnss_MSG_frame_data.crc = ntohs(*(unsigned short*)(msg+2+4+4+8+8+8+8+8+4+4+6));
     
-    printf("...\r\n");
+    FWLOG_INFO("...");
     return;
 }
 
 void POS_Imu_MSG_Print(char * msg)
 {
-    tcp_log("---POS_Imu_MSG_Print...\r\n");
+    FWLOG_INFO("---POS_Imu_MSG_Print...");
     //2 4 4 | 8 8 8 8 | 8 8 8 6 2
     Imu_MSG_frame Imu_MSG_frame_data;
 
@@ -410,7 +408,7 @@ void POS_Imu_MSG_Print(char * msg)
     Imu_MSG_frame_data.Reserve2 = ntohl(*(unsigned int*)(msg+2+4));
 
     Imu_MSG_frame_data.WeekSecond = ntohll(*(uint64_t*)(msg+2+4+4));
-    printf("...Reserve1: [0x%x] Week: [0x%x] Reserve2: [0x%x] WeekSecond: [0x%lx] \r\n",\
+    FWLOG_INFO("...Reserve1: [0x%x] Week: [0x%x] Reserve2: [0x%x] WeekSecond: [0x%lx]",\
             Imu_MSG_frame_data.Reserve1, Imu_MSG_frame_data.Week, Imu_MSG_frame_data.Reserve2, Imu_MSG_frame_data.WeekSecond);
 
     // Imu_MSG_frame_data.GyroX = ntohll(*(uint64_t*)(msg+2+4+4+8));
@@ -423,13 +421,13 @@ void POS_Imu_MSG_Print(char * msg)
     // memcpy(Imu_MSG_frame_data.ReserveArr,msg+2+4+4+8+8+8+8+8+8+8,sizeof(ReserveArr));
     // Imu_MSG_frame_data.crc = ntohs(*(unsigned short*)(msg+2+4+4+8+8+8+8+8+8+8+6));
     
-    printf("...\r\n");
+    FWLOG_INFO("...");
     return;
 }
 
 void POS_Ws_MSG_Print(char * msg)
 {
-    tcp_log("---POS_Ws_MSG_Print...\r\n");
+    FWLOG_INFO("---POS_Ws_MSG_Print...");
     //2 4 4 | 8 8 8 8 | 8 1 5 2
     Ws_MSG_frame Ws_MSG_frame_data;
 
@@ -447,13 +445,13 @@ void POS_Ws_MSG_Print(char * msg)
     // memcpy(Ws_MSG_frame_data.ReserveArr,msg+2+4+4+8+8+8+8+8+1,sizeof(ReserveArr));
     // Ws_MSG_frame_data.crc = ntohs(*(unsigned short*)(msg+2+4+4+8+8+8+8+8+1+5));
     
-    printf("...\r\n");
+    FWLOG_INFO("...");
     return;
 }
 
 void POS_Pos_MSG_Print(char * msg)
 {
-    tcp_log("---POS_Pos_MSG_Print...\r\n");
+    FWLOG_INFO("---POS_Pos_MSG_Print...");
     //2 4 4 8 4 4 | 8 8 8 8 | 8 8 8 8 | 1 1 1 13 2
     Pos_MSG_frame Pos_MSG_frame_data;
 
@@ -483,7 +481,7 @@ void POS_Pos_MSG_Print(char * msg)
     // Pos_MSG_frame_data.crc = ntohs(*(unsigned short*)(msg+2+4+4+8+4+4+8+8+8+8+8+8+8+8+1+1+1+13));
 
     
-    printf("...\r\n");
+    FWLOG_INFO("...");
     return;
 }
 
@@ -511,7 +509,7 @@ int Request_AI_head_proc(char *msg, int recv_len, int *vaild_len){
     // 检查帧头是否为 EB90
     if (cmd_code != 0xEB90) {
         if(cmd_code != 0xEBA0){
-            printf("Request_AI_head_proc: invalid cmd_code=0x%04X\n", cmd_code);
+            FWLOG_ERROR("Request_AI_head_proc: invalid cmd_code=0x%04X", cmd_code);
             return -1;
         }
     }
@@ -529,7 +527,7 @@ int Request_AI_vaild_proc(char *msg, int recv_len, PortConfig cfg){
     }
 
     if (recv_len < 1 + 2 + 1) {
-        printf("UART valid proc: len too short: %d\n", recv_len);  
+        FWLOG_ERROR("UART valid proc: len too short: %d", recv_len);  
         return -1;
     }
     uint8_t len = static_cast<uint8_t>(msg[4]);
@@ -542,7 +540,7 @@ int Request_AI_vaild_proc(char *msg, int recv_len, PortConfig cfg){
     uint8_t recv_crc = static_cast<uint8_t>(msg[recv_len - 1]);
 
 
-    printf("UART valid: dev_id=%u cmd_id=0x%04X payload_len=%d (port %s:%d)\n",
+    FWLOG_INFO("UART valid: dev_id=%u cmd_id=0x%04X payload_len=%d (port %s:%d)",
            dev_id, cmd_id, payload_len, cfg.bind_ip, cfg.port);
     
     switch(cmd_id){ 
@@ -599,7 +597,7 @@ int Request_User_head_proc(char *msg, int recv_len, int *vaild_len)
 
     // 检查帧头是否为 EB90
     if (cmd_code != 0xEB90) {
-        printf("Request_User_head_proc: invalid cmd_code=0x%04X\n", cmd_code);
+        FWLOG_ERROR("Request_User_head_proc: invalid cmd_code=0x%04X", cmd_code);
         return -1;
     }
 
@@ -629,7 +627,7 @@ int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
 
     
     if (recv_len != (int)(len_field + 2)) {
-        printf("len mismatch: total=%d len_field=%u\n", recv_len, len_field);
+        FWLOG_INFO("len mismatch: total=%d len_field=%u", recv_len, len_field);
     }
 
     // ---- CRC: 从 offset=2 到 offset=total_len-2 累加，最后一字节是 CRC ----
@@ -638,7 +636,7 @@ int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
     uint8_t recv_crc = (uint8_t)msg[recv_len - 1];
 
     if (calc_crc != recv_crc) {
-        printf("crc error: calc=0x%02X recv=0x%02X\n", calc_crc, recv_crc);
+        FWLOG_ERROR("crc error: calc=0x%02X recv=0x%02X", calc_crc, recv_crc);
         return -1;
     }
 
@@ -667,7 +665,7 @@ int Request_User_vaild_proc(char *msg, int recv_len, PortConfig cfg){
         );
         out.len = recv_len;
         DeviceMsgQueue::GetInstance()->push(dev_id, out);
-        FWLOG_INFO("dev_id: %x; payload: %.*s\n",
+        FWLOG_INFO("dev_id: %x; payload: %.*s",
           dev_id,
           (int)out.payload.size(),
           (const char*)out.payload.data());

@@ -4,6 +4,8 @@
 #include "net_main.h" // 包含 NetServer 类的完整定义
 #include "n_event.h" // 包含 NetEvent 类的完整定义
 #include "devicemsgqueue.h"
+#include "fw_log.hpp"
+
 int Deframe_head_proc(char * msg_head, int recv_len, int * vaild_len){ return 0;}
 int Deframe_vaild_proc(char * msg, int recv_len, PortConfig cfg){ return 1;}
 int (*Frame_head_proc_[PTOTOCOL_NUM+1])(char *, int, int *) = {Deframe_head_proc};
@@ -137,7 +139,7 @@ int tcp_validate_configs(PortConfig *configs,  int tar_config_count) {
             // 检查服务器-服务器冲突
             if (cfg1->is_server && tar_configs->is_server) {
                 if (strcmp(cfg1->bind_ip, tar_configs->bind_ip) == 0 && cfg1->port == tar_configs->port) {
-                    tcp_log("%d配置冲突: 端口 %d 已被服务器 %s 占用", tar_config_count, tar_configs->port, tar_configs->bind_ip);
+                    FWLOG_INFO("%d配置冲突: 端口 %d 已被服务器 %s 占用", tar_config_count, tar_configs->port, tar_configs->bind_ip);
                     tar_configs->port_id = cfg1->port_id;
                     return -1;
                 }
@@ -151,7 +153,7 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
 
     FILE *file = fopen(filename, "r");
     if (!file) {
-        tcp_log("无法打开配置文件: %s", filename);
+        FWLOG_ERROR("无法打开配置文件: %s", filename);
         return -1;
     }
 
@@ -169,17 +171,17 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
     }
     
     if (section_count == 0) {
-        tcp_log("配置文件中未找到有效的端口配置");
+        FWLOG_ERROR("配置文件中未找到有效的端口配置");
         fclose(file);
         return -1;
     }
     
     // 分配内存
     *config_count = section_count;
-    printf("----section_count: %d---\r\n", section_count);
+    FWLOG_INFO("----section_count: %d---", section_count);
     *configs = (PortConfig *)calloc(section_count, sizeof(PortConfig));
     if (!*configs) {
-        tcp_log("内存分配失败");
+        FWLOG_ERROR("内存分配失败");
         fclose(file);  
         return -1;
     }
@@ -200,10 +202,10 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
         // 处理配置段
         int port;
         if (sscanf(line, "[Port %d]", &port) == 1) {
-            tcp_log("\r\n\n[Port %d] ", port);
+            FWLOG_INFO("[Port %d] ", port);
             current_index++;
             if (current_index >= section_count) {
-                tcp_log("警告: 超过初始端口计数，忽略额外配置");
+                FWLOG_WARN("警告: 超过初始端口计数，忽略额外配置");
                 continue;
             }
             
@@ -239,44 +241,44 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
 
                 if (strstr(key, "mode") != NULL) {
                     cfg->is_server = (strstr(value, "client") == NULL);
-                    tcp_log("is_server %-15s ", value);
+                    FWLOG_INFO("is_server %-15s ", value);
                 } else if (strstr(key, "bind_ip") != NULL) {
                     strncpy(cfg->bind_ip, value, sizeof(cfg->bind_ip)-1);
-                    tcp_log("bind_ip %-15s ", value);
+                    FWLOG_INFO("bind_ip %-15s ", value);
                 }else if (strstr(key, "remote_ip") != NULL) {
                     strncpy(cfg->remote_ip, value, sizeof(cfg->remote_ip)-1);
-                    tcp_log("remote_ip %-15s ", value);
+                    FWLOG_INFO("remote_ip %-15s ", value);
                 } else if (strstr(key, "remote_port") != NULL) {
                     cfg->remote_port = atoi(value);
-                    tcp_log("remote_port %-15d ", cfg->remote_port);
+                    FWLOG_INFO("remote_port %-15d ", cfg->remote_port);
                 } else if (strstr(key, "receive_timeout") != NULL) {
                     cfg->timeout = atoi(value);
-                    tcp_log("timeout %-15d ", cfg->timeout);
+                    FWLOG_INFO("timeout %-15d ", cfg->timeout);
                 } else if (strstr(key, "max_connections") != NULL) {
                     cfg->max_conn = atoi(value);
-                    tcp_log("max_conn %-15d ", cfg->max_conn);
+                    FWLOG_INFO("max_conn %-15d ", cfg->max_conn);
                 }else if (strstr(key, "map_entry_id") != NULL) {
                     if(atoi(value)<MAP_ENTRY_NUM)
                         cfg->map_entry_id = atoi(value);
                     else
-                        tcp_log("error: set map_entry_id, this map_entry_id is null !!!");
-                    tcp_log("map_entry_id %-15d ", cfg->map_entry_id);
+                        FWLOG_ERROR("error: set map_entry_id, this map_entry_id is null !!!");
+                    FWLOG_INFO("map_entry_id %-15d ", cfg->map_entry_id);
                 }else if (strstr(key, "dev_id") != NULL) {
                     cfg->dev_id = strtoul(value, NULL, 0);
-                    tcp_log("dev_id 0x%-12x ", cfg->dev_id);
+                    FWLOG_INFO("dev_id 0x%-12x ", cfg->dev_id);
                 }else if (strstr(key, "proc_head_index") != NULL) {
                     if(atoi(value)<(PTOTOCOL_NUM+1))
                         cfg->proc_head_index = atoi(value);
                     else
-                        tcp_log("error: set proc_head_index, this proc_head_index is null !!!");
-                    tcp_log("proc_head_index 0x%-15d ", cfg->proc_head_index);
+                        FWLOG_ERROR("error: set proc_head_index, this proc_head_index is null !!!");
+                    FWLOG_INFO("proc_head_index 0x%-15d ", cfg->proc_head_index);
                 } else if (strstr(key, "net_port") != NULL) {
                     if (strstr(value, "udp") != NULL) {
                         cfg->net_port = NETMODE_UDP;
                     } else {
                         cfg->net_port = NETMODE_TCP; // 默认TCP
                     }
-                    tcp_log("net_port %-15s ", value);
+                    FWLOG_INFO("net_port %-15s ", value);
 
                 }               
             }
@@ -292,7 +294,7 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
 int tcp_create_server(PortConfig *cfg) {
 // 创建服务器套接字
 
-    tcp_log("创建TCP服务器套接字...");
+    FWLOG_INFO("创建TCP服务器套接字...");
     struct sockaddr_in server_addr = {0};
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(cfg->port);
@@ -303,14 +305,14 @@ int tcp_create_server(PortConfig *cfg) {
     } else {
         server_addr.sin_addr.s_addr = inet_addr(cfg->bind_ip);
         if (server_addr.sin_addr.s_addr == INADDR_NONE) {
-            tcp_log("无效的绑定IP地址: %s", cfg->bind_ip);
+            FWLOG_ERROR("无效的绑定IP地址: %s", cfg->bind_ip);
             return -1;
         }
     }
 
     int server_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (server_fd == -1) {
-        tcp_log("创建TCP套接字失败 (ip: %s ,端口 %d): %s", inet_ntoa(server_addr.sin_addr), cfg->port, strerror(errno));
+        FWLOG_ERROR("创建TCP套接字失败 (ip: %s ,端口 %d): %s", inet_ntoa(server_addr.sin_addr), cfg->port, strerror(errno));
         return -1;
     }
 
@@ -318,13 +320,13 @@ int tcp_create_server(PortConfig *cfg) {
     setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
     
     if (bind(server_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) == -1) {
-        tcp_log("绑定失败 (ip: %s ,端口 %d): %s", inet_ntoa(server_addr.sin_addr), cfg->port, strerror(errno));
+        FWLOG_ERROR("绑定失败 (ip: %s ,端口 %d): %s", inet_ntoa(server_addr.sin_addr), cfg->port, strerror(errno));
         close(server_fd);
         return -1;
     }
 
     if (listen(server_fd, 1) == -1) { // 只接受一个连接
-        tcp_log("监听失败 (ip: %s ,端口 %d): %s", inet_ntoa(server_addr.sin_addr),  cfg->port, strerror(errno));
+        FWLOG_ERROR("监听失败 (ip: %s ,端口 %d): %s", inet_ntoa(server_addr.sin_addr),  cfg->port, strerror(errno));
         close(server_fd);
         return -1;
     }
@@ -337,7 +339,7 @@ int tcp_create_server(PortConfig *cfg) {
     cfg->conn.port = cfg->port;
     cfg->conn.timeout = cfg->timeout;
     cfg->conn.last_activity = time(NULL);
-    tcp_log("TCP服务器启动, 监听端口 %s:%d (fd=%d)", inet_ntoa(server_addr.sin_addr), cfg->port, server_fd);
+    FWLOG_INFO("TCP服务器启动, 监听端口 %s:%d (fd=%d)", inet_ntoa(server_addr.sin_addr), cfg->port, server_fd);
     pthread_mutex_unlock(&cfg->lock);
 
     return server_fd;
@@ -352,7 +354,7 @@ int tcp_create_client(PortConfig *cfg) {
     
     int client_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (client_fd == -1) {
-        tcp_log("创建TCP套接字失败 (目标 %s:%d): %s", 
+        FWLOG_ERROR("创建TCP套接字失败 (目标 %s:%d): %s", 
                 cfg->remote_ip, cfg->remote_port, strerror(errno));
         return -1;
     }
@@ -386,10 +388,10 @@ int tcp_create_client(PortConfig *cfg) {
     cfg->conn.last_activity = time(NULL);
     
     if (cfg->conn.state == SOCKET_STATE_CONNECTED) {
-        tcp_log("已连接到 %s:%d (端口 %d, fd=%d)", 
+        FWLOG_INFO("已连接到 %s:%d (端口 %d, fd=%d)", 
                 cfg->remote_ip, cfg->remote_port, cfg->port, client_fd);
     } else {
-        tcp_log("正在连接 %s:%d (端口 %d, fd=%d)", 
+        FWLOG_INFO("正在连接 %s:%d (端口 %d, fd=%d)", 
                 cfg->remote_ip, cfg->remote_port, cfg->port, client_fd);
     }
     pthread_mutex_unlock(&cfg->lock);
@@ -487,7 +489,7 @@ int tcp_accept_connection(PortConfig *cfg) {
     int client_fd = accept(cfg->listen_fd, (struct sockaddr *)&client_addr, &addr_len);
     if (client_fd < 0) {
         if (errno != EAGAIN && errno != EWOULDBLOCK) {
-            tcp_log("接受连接失败 (端口 %d): %s", cfg->port, strerror(errno));
+            FWLOG_ERROR("接受连接失败 (端口 %d): %s", cfg->port, strerror(errno));
         }
         return -1;
     }
@@ -504,7 +506,7 @@ int tcp_accept_connection(PortConfig *cfg) {
     cfg->conn.last_activity = time(NULL);
     pthread_mutex_unlock(&cfg->lock);
     
-    tcp_log("新TCP客户端连接: %s:%d (端口 %d, fd=%d)", 
+    FWLOG_INFO("新TCP客户端连接: %s:%d (端口 %d, fd=%d)", 
             inet_ntoa(client_addr.sin_addr), 
             ntohs(client_addr.sin_port), 
             cfg->port, client_fd);
@@ -519,7 +521,7 @@ void *tcp_server_thread(void *arg)
     PortConfig *cfg = pthreadArg->portConfig;
     network::NetServer *netServer = pthreadArg->netServer;
 
-    printf("TCP服务器线程启动 (端口 %s:%d) ...\n", cfg->bind_ip, cfg->port);
+    FWLOG_INFO("TCP服务器线程启动 (端口 %s:%d) ...", cfg->bind_ip, cfg->port);
 
     std::vector<uint8_t> rxbuf;
     rxbuf.reserve(64 * 1024);
@@ -572,7 +574,7 @@ void *tcp_server_thread(void *arg)
                     if (tcp_send_all(current_fd,
                                     (char*)out.payload.data(),
                                     out_len) < 0) {
-                        tcp_log("转发给上位机失败 (fd=%d)", current_fd);
+                        FWLOG_ERROR("转发给上位机失败 (fd=%d)", current_fd);
                         break;
                     }
                 }
@@ -591,7 +593,7 @@ void *tcp_server_thread(void *arg)
 
                 int rx_len = tcp_recv_append(current_fd, rxbuf);
                 if (rx_len == 0 || rx_len < 0) {
-                    tcp_log("上位机断开/错误 (port=%d fd=%d)", cfg->port, current_fd);
+                    FWLOG_ERROR("上位机断开/错误 (port=%d fd=%d)", cfg->port, current_fd);
                     pthread_mutex_lock(&cfg->lock);
                     close(current_fd);
                     cfg->conn.fd = -1;
@@ -636,7 +638,7 @@ void *tcp_client_thread(void *arg)
     PortConfig *cfg = pthreadArg->portConfig;
     network::NetServer *netServer = pthreadArg->netServer;
 
-    printf("TCP客户端线程启动 (连接 %s:%d 本地port=%d dev=0x%x) ...\n",
+    FWLOG_INFO("TCP客户端线程启动 (连接 %s:%d 本地port=%d dev=0x%x) ...",
            cfg->remote_ip, cfg->remote_port, cfg->port, cfg->dev_id);
 
     std::vector<uint8_t> rxbuf;
@@ -675,10 +677,10 @@ void *tcp_client_thread(void *arg)
                 pthread_mutex_lock(&cfg->lock);
                 cfg->conn.state = SOCKET_STATE_CONNECTED;
                 pthread_mutex_unlock(&cfg->lock);
-                tcp_log("设备连接成功 %s:%d (fd=%d dev=0x%x)",
+                FWLOG_INFO("设备连接成功 %s:%d (fd=%d dev=0x%x)",
                         cfg->remote_ip, cfg->remote_port, current_fd, cfg->dev_id);
             } else {
-                tcp_log("设备连接失败 %s:%d (fd=%d): %s",
+                FWLOG_ERROR("设备连接失败 %s:%d (fd=%d): %s",
                         cfg->remote_ip, cfg->remote_port, current_fd, strerror(error));
                 pthread_mutex_lock(&cfg->lock);
                 close(current_fd);
@@ -721,7 +723,7 @@ void *tcp_client_thread(void *arg)
             
                 int rx_len = tcp_recv_append(current_fd, rxbuf);
                 if (rx_len == 0 || rx_len < 0) {
-                    tcp_log("设备断开/接收错误 dev=0x%x fd=%d", cfg->dev_id, current_fd);
+                    FWLOG_ERROR("设备断开/接收错误 dev=0x%x fd=%d", cfg->dev_id, current_fd);
                     pthread_mutex_lock(&cfg->lock);
                     close(current_fd);
                     cfg->conn.fd   = -1;
@@ -775,7 +777,7 @@ next_loop:
 ////////////////////////////////////////////////////////
 // 创建UDP服务器
 int udp_create_server(PortConfig *cfg) {
-    tcp_log("创建UDP服务器套接字...");
+    FWLOG_INFO("创建UDP服务器套接字...");
     struct sockaddr_in server_addr = {0};
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(cfg->port);
@@ -786,14 +788,14 @@ int udp_create_server(PortConfig *cfg) {
     } else {
         server_addr.sin_addr.s_addr = inet_addr(cfg->bind_ip);
         if (server_addr.sin_addr.s_addr == INADDR_NONE) {
-            tcp_log("无效的绑定IP地址: %s", cfg->bind_ip);
+            FWLOG_ERROR("无效的绑定IP地址: %s", cfg->bind_ip);
             return -1;
         }
     }
 
     int udp_fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (udp_fd == -1) {
-        tcp_log("创建UDP套接字失败 (ip: %s ,端口 %d): %s", 
+        FWLOG_ERROR("创建UDP套接字失败 (ip: %s ,端口 %d): %s", 
                 inet_ntoa(server_addr.sin_addr), cfg->port, strerror(errno));
         return -1;
     }
@@ -805,7 +807,7 @@ int udp_create_server(PortConfig *cfg) {
     setsockopt(udp_fd, SOL_SOCKET, SO_RCVBUF, &recv_buf_size, sizeof(recv_buf_size));
 
     if (bind(udp_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) == -1) {
-        tcp_log("UDP绑定失败 (ip: %s ,端口 %d): %s", 
+        FWLOG_ERROR("UDP绑定失败 (ip: %s ,端口 %d): %s", 
                 inet_ntoa(server_addr.sin_addr), cfg->port, strerror(errno));
         close(udp_fd);
         return -1;
@@ -823,7 +825,7 @@ int udp_create_server(PortConfig *cfg) {
     cfg->conn.last_activity = time(NULL);
     pthread_mutex_unlock(&cfg->lock);
 
-    tcp_log("UDP服务器启动, 监听端口 %s:%d (fd=%d)", 
+    FWLOG_INFO("UDP服务器启动, 监听端口 %s:%d (fd=%d)", 
             inet_ntoa(server_addr.sin_addr), cfg->port, udp_fd);
     return udp_fd;
 }
@@ -832,7 +834,7 @@ int udp_create_server(PortConfig *cfg) {
 int udp_create_client(PortConfig *cfg) {
     int udp_fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (udp_fd == -1) {
-        tcp_log("创建UDP客户端套接字失败 (端口 %d): %s", cfg->port, strerror(errno));
+        FWLOG_ERROR("创建UDP客户端套接字失败 (端口 %d): %s", cfg->port, strerror(errno));
         return -1;
     }
 
@@ -859,7 +861,7 @@ int udp_create_client(PortConfig *cfg) {
     cfg->conn.last_activity = time(NULL);
     pthread_mutex_unlock(&cfg->lock);
 
-    tcp_log("UDP客户端启动, 本地端口 %d, 目标 %s:%d (fd=%d)", 
+    FWLOG_INFO("UDP客户端启动, 本地端口 %d, 目标 %s:%d (fd=%d)", 
             cfg->port, cfg->remote_ip, cfg->remote_port, udp_fd);
     return udp_fd;
 }
@@ -882,7 +884,7 @@ void *udp_server_thread(void *arg) {
     network::NetServer *netServer = pthreadArg->netServer;
 
     time_t last_heartbeat = 0;
-    printf("UDP服务器线程启动 (端口 %s:%d) ...\n", cfg->bind_ip, cfg->port);
+    FWLOG_INFO("UDP服务器线程启动 (端口 %s:%d) ...", cfg->bind_ip, cfg->port);
     struct sockaddr_in client_addr;
     char * common_buffer = (char*)malloc(BUFFER_SIZE);
 
@@ -898,10 +900,10 @@ void *udp_server_thread(void *arg) {
         int resp_head_len = 0, resp_data = 0, resp_head_val = 0;
 
         if (current_fd == -1) {
-            tcp_log("UDP服务器套接字无效, 尝试重新创建 (端口 %d)", cfg->port);
+            FWLOG_ERROR("UDP服务器套接字无效, 尝试重新创建 (端口 %d)", cfg->port);
             pthread_mutex_lock(&cfg->lock);
             if (udp_create_server(cfg) < 0) {
-                tcp_log("重新创建UDP服务器失败 (端口 %d)", cfg->port);
+                FWLOG_ERROR("重新创建UDP服务器失败 (端口 %d)", cfg->port);
             }
             pthread_mutex_unlock(&cfg->lock);
 
@@ -923,16 +925,16 @@ void *udp_server_thread(void *arg) {
         
         if (received > 0) {
             recv_buf[received] = '\0';
-            tcp_log("UDP服务器收到数据 from %s:%d: %s (端口 %s:%d, fd=%d) len: %d", 
+            FWLOG_INFO("UDP服务器收到数据 from %s:%d: %s (端口 %s:%d, fd=%d) len: %d", 
                     inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port),
                     recv_buf, cfg->bind_ip, cfg->port, current_fd, received);
             
             /* 帧头的处理 0数据正常不用process处理, 1数据正常且process处理,-1数据头解析不正常*/
             resp_head_val = (cfg->proc_head_index>=0 && cfg->proc_head_index<=PTOTOCOL_NUM)?Frame_head_proc_[cfg->proc_head_index](recv_buf, received, &resp_head_len):Frame_head_proc_[0](recv_buf, received, &resp_head_len);
-            tcp_log("resp_head_val: %d, resp_head_len: %d", resp_head_val, resp_head_len);
+            FWLOG_INFO("resp_head_val: %d, resp_head_len: %d", resp_head_val, resp_head_len);
             if((-1>=resp_head_val) || (resp_head_len<0))
             {
-                tcp_log("UDP服务器帧头解析错误 (端口 %s:%d, fd=%d): %s", 
+                FWLOG_ERROR("UDP服务器帧头解析错误 (端口 %s:%d, fd=%d): %s", 
                         cfg->bind_ip, cfg->port, current_fd, strerror(errno));                
             }
             else if(0 == resp_head_val)
@@ -950,10 +952,10 @@ void *udp_server_thread(void *arg) {
                     memcpy(msg, &recv_buf, sizeof(char)*cfg->head_len);//注意resp_head_len<0的可能性
                     resp_head_val = Frame_vaild_proc_(msg, received,*cfg);
 
-                    tcp_log("UDP服务器收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
+                    FWLOG_INFO("UDP服务器收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
                 }
                 else if((received < 0) || (-1 == resp_head_val)){
-                    tcp_log("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
+                    FWLOG_ERROR("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
                         cfg->bind_ip, cfg->port, current_fd, strerror(errno));
   
                 }
@@ -966,14 +968,14 @@ void *udp_server_thread(void *arg) {
                 { 
                     memcpy(msg, &recv_buf, sizeof(char)*received);//注意resp_head_len<0的可能性
                     resp_head_val = (cfg->proc_head_index>=0 && cfg->proc_head_index<=PTOTOCOL_NUM)?Frame_vaild_proc_[cfg->proc_head_index](msg, received, *cfg):Frame_vaild_proc_[0](msg, received, *cfg);
-                    tcp_log("UDP服务器收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
+                    FWLOG_INFO("UDP服务器收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
                     if(-1 == resp_head_val){
-                        tcp_log("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
+                        FWLOG_ERROR("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
                             cfg->bind_ip, cfg->port, current_fd, strerror(errno));
                     }
                 }
                 else{
-                    tcp_log("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
+                    FWLOG_ERROR("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
                         cfg->bind_ip, cfg->port, current_fd, strerror(errno));
   
                 }
@@ -989,7 +991,7 @@ void *udp_server_thread(void *arg) {
             // udp_sendto(current_fd, response, strlen(response), &client_addr);
         } else if (received < 0) {
             if (errno != EAGAIN && errno != EWOULDBLOCK) {
-                tcp_log("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
+                FWLOG_ERROR("UDP服务器接收错误 (端口 %s:%d, fd=%d): %s", 
                         cfg->bind_ip, cfg->port, current_fd, strerror(errno));
             }
         }
@@ -1009,7 +1011,7 @@ void *udp_client_thread(void *arg) {
     PortConfig *cfg = pthreadArg->portConfig;
     network::NetServer *netServer = pthreadArg->netServer;
 
-    printf("UDP客户端线程启动 (端口 %d -> %s:%d) ...\n", 
+    FWLOG_INFO("UDP客户端线程启动 (端口 %d -> %s:%d) ...", 
            cfg->port, cfg->remote_ip, cfg->remote_port);
     
     time_t last_message_time = 0;
@@ -1029,10 +1031,10 @@ void *udp_client_thread(void *arg) {
         // printf("udp client...%d\r\n", current_fd);
 
         if (current_fd == -1) {
-            tcp_log("UDP客户端套接字无效, 尝试重新创建 (端口 %d)", cfg->port);
+            FWLOG_ERROR("UDP客户端套接字无效, 尝试重新创建 (端口 %d)", cfg->port);
             pthread_mutex_lock(&cfg->lock);
             if (udp_create_client(cfg) < 0) {
-                tcp_log("重新创建UDP客户端失败 (端口 %d)", cfg->port);
+                FWLOG_ERROR("重新创建UDP客户端失败 (端口 %d)", cfg->port);
             }
             pthread_mutex_unlock(&cfg->lock);
 
@@ -1056,15 +1058,15 @@ void *udp_client_thread(void *arg) {
 
         if (received > 0) {
             recv_buf[received] = '\0';
-            tcp_log("UDP客户端收到数据 from %s:%d: %s (本地端口 %d, fd=%d) len: %d", 
+            FWLOG_INFO("UDP客户端收到数据 from %s:%d: %s (本地端口 %d, fd=%d) len: %d", 
                     inet_ntoa(src_addr.sin_addr), ntohs(src_addr.sin_port),
                     recv_buf, cfg->port, current_fd, received);
              /* 帧头的处理 0数据正常不用process处理, 1数据正常且process处理,-1数据头解析不正常*/
             resp_head_val = (cfg->proc_head_index>=0 && cfg->proc_head_index<=PTOTOCOL_NUM)?Frame_head_proc_[cfg->proc_head_index](recv_buf, received, &resp_head_len):Frame_head_proc_[0](recv_buf, received, &resp_head_len);
-            tcp_log("resp_head_val: %d, resp_head_len: %d", resp_head_val, resp_head_len);
+            FWLOG_INFO("resp_head_val: %d, resp_head_len: %d", resp_head_val, resp_head_len);
             if((-1>=resp_head_val) || (resp_head_len<0))
             {
-                tcp_log("UDP客户端接收错误 (端口 %d, fd=%d): %s", cfg->port, current_fd, strerror(errno));
+                FWLOG_ERROR("UDP客户端接收错误 (端口 %d, fd=%d): %s", cfg->port, current_fd, strerror(errno));
             }
             else if(0 == resp_head_val)
             {
@@ -1081,10 +1083,10 @@ void *udp_client_thread(void *arg) {
                     memcpy(msg, &recv_buf, sizeof(char)*cfg->head_len);//注意resp_head_len<0的可能性
                     resp_head_val = Frame_vaild_proc_(msg, received,*cfg);
 
-                    tcp_log("UDP客户端收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
+                    FWLOG_INFO("UDP客户端收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
                 }
                 else if((received < 0) || (-1 == resp_head_val)){
-                    tcp_log("UDP客户端接收错误 (端口 %d, fd=%d): %s", cfg->port, current_fd, strerror(errno));
+                    FWLOG_ERROR("UDP客户端接收错误 (端口 %d, fd=%d): %s", cfg->port, current_fd, strerror(errno));
                 }
             }
             #else
@@ -1095,14 +1097,14 @@ void *udp_client_thread(void *arg) {
                 { 
                     memcpy(msg, &recv_buf, sizeof(char)*received);//注意resp_head_len<0的可能性
                     resp_head_val = (cfg->proc_head_index>=0 && cfg->proc_head_index<=PTOTOCOL_NUM)?Frame_vaild_proc_[cfg->proc_head_index](msg, received, *cfg):Frame_vaild_proc_[0](msg, received, *cfg);
-                    tcp_log("UDP客户端收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
+                    FWLOG_INFO("UDP客户端收到数据: %s (端口 %s:%d, fd=%d) len: %d", msg, cfg->bind_ip, cfg->port, current_fd, received);
                     if(-1 == resp_head_val){
-                        tcp_log("UDP客户端接收错误 (端口 %d, fd=%d): %s", \
+                        FWLOG_ERROR("UDP客户端接收错误 (端口 %d, fd=%d): %s", \
                             cfg->port, current_fd, strerror(errno));
                     }
                 }
                 else{
-                    tcp_log("UDP客户端接收错误 (端口 %d, fd=%d): %s", \
+                    FWLOG_ERROR("UDP客户端接收错误 (端口 %d, fd=%d): %s", \
                         cfg->port, current_fd, strerror(errno));
                 }
             }
@@ -1113,7 +1115,7 @@ void *udp_client_thread(void *arg) {
             pthread_mutex_unlock(&cfg->lock);
         } else if (received < 0) {
             if (errno != EAGAIN && errno != EWOULDBLOCK) {
-                tcp_log("UDP客户端接收错误 (端口 %d, fd=%d): %s", cfg->port, current_fd, strerror(errno));
+                FWLOG_ERROR("UDP客户端接收错误 (端口 %d, fd=%d): %s", cfg->port, current_fd, strerror(errno));
             }
         }
         
@@ -1126,7 +1128,7 @@ void *udp_client_thread(void *arg) {
             
             if (udp_sendto(current_fd, message, strlen(message), &server_addr) > 0) {
                 last_message_time = now;
-                tcp_log("UDP客户端发送消息: %s", message);
+                FWLOG_ERROR("UDP客户端发送消息: %s", message);
             }
         }
         
@@ -1181,7 +1183,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
     
     // 解析配置文件
     if (tcp_parse_config(config_file, &manager->configs, &manager->config_count, index) != 0) {
-        tcp_log("使用默认配置");
+        FWLOG_INFO("使用默认配置");
         
         // 默认配置
         manager->config_count = 2;
@@ -1232,7 +1234,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
             if (!cfg2->is_server) continue;
 
             if (strcmp(cfg1->bind_ip, cfg2->bind_ip) == 0 && cfg1->port == cfg2->port) {
-                tcp_log("全局配置冲突: 端口 %d 已被服务器 %s 占用", cfg1->port, cfg1->bind_ip);
+                FWLOG_INFO("全局配置冲突: 端口 %d 已被服务器 %s 占用", cfg1->port, cfg1->bind_ip);
                 // 可以选择标记冲突配置或退出初始化
                 cfg2->has_conflict = 1; // 标记冲突配置
                 cfg2->port_id = cfg1->port_id;
@@ -1252,7 +1254,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
     // 创建套接字并启动线程
     for (int i = 0; i < manager->config_count; i++) {
         PortConfig *cfg = &manager->configs[i];
-        tcp_log("remote ip:%;index:%d", cfg->map_entry_id, index);
+        FWLOG_INFO("remote ip:%;index:%d", cfg->map_entry_id, index);
         if (cfg->map_entry_id != index) continue;
 
         if(cfg->has_conflict == 1 && cfg->net_port == NETMODE_TCP)
@@ -1290,9 +1292,8 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
         PthreadArgType_t *pthreadArg = new PthreadArgType_t;
         pthreadArg->netServer = manager->net_server;
         pthreadArg->portConfig = cfg;
-        pthreadArg->netServer  = manager->net_server;
 
-        printf("portConfig: %p ;cfg_addr : %p TCP服务器线程启动 (端口 %s:%d) ...\n",pthreadArg->portConfig,cfg, pthreadArg->portConfig->bind_ip, pthreadArg->portConfig->port);
+        FWLOG_INFO("portConfig: %p ;cfg_addr : %p TCP服务器线程启动 (端口 %s:%d) ...",pthreadArg->portConfig,cfg, pthreadArg->portConfig->bind_ip, pthreadArg->portConfig->port);
 
         if (cfg->is_server) {
             if ((cfg->net_port?udp_create_server(cfg):tcp_create_server(cfg)) >= 0) {
@@ -1335,7 +1336,7 @@ void safe_tcp_close(TcpManager* manager) {
         pthread_mutex_lock(&cfg->lock);
         
         if (cfg->conn.fd != -1) {
-            printf("关闭端口 %d  的连接 (fd = %d) .\r\n", cfg->port, cfg->conn.fd);
+            FWLOG_INFO("关闭端口 %d  的连接 (fd = %d) .", cfg->port, cfg->conn.fd);
             close(cfg->conn.fd);
             cfg->conn.fd = -1;
             cfg->conn.state = SOCKET_STATE_DISCONNECTED;
@@ -1351,9 +1352,9 @@ void tcp_manager_close(TcpManager *manager) {
     // 等待所有线程结束
     for (int i = 0; i < manager->config_count; i++) {
         PortConfig *cfg = &manager->configs[i];
-        printf("close_tcp...\r\n");
+        FWLOG_INFO("close_tcp...");
         pthread_join(cfg->thread_id, NULL);
-        printf("##关闭port %d \r\n", i);
+        FWLOG_INFO("##关闭port %d ", i);
 
         // 关闭连接
         if (cfg->conn.fd != -1) {
@@ -1393,9 +1394,9 @@ void create_config_file(const char *filename) {
     if (file) {
         fputs(config_file_content, file);
         fclose(file);
-        tcp_log("配置文件已创建: %s", filename);
+        FWLOG_INFO("配置文件已创建: %s", filename);
     } else {
-        tcp_log("无法创建配置文件: %s", filename);
+        FWLOG_ERROR("无法创建配置文件: %s", filename);
     }
 }
 
