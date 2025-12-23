@@ -36,7 +36,7 @@ StopFW()
 
 
 # 按名称匹配进程
-MatchingProcess()
+MatchingProcess
 
 # 中止固件
-StopFW()
+StopFW

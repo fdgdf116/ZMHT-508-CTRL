@@ -17,7 +17,7 @@ EvnInit()
     export LD_LIBRARY_PATH="${FW_LIB_DIR}:$LD_LIBRARY_PATH"
 
     # 获取执行权限
-    chmod u+x "${FW_BIN_DIR}/*"
+    chmod u+x ${FW_BIN_DIR}/*
 }
 
 # 启动固件
@@ -28,10 +28,10 @@ StartFW()
 
 
 # 环境初始化
-EvnInit()
+EvnInit
 
 # 启动固件
-StartFW()
+StartFW
 
 
 
