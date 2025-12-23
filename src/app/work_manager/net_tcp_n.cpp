@@ -289,8 +289,8 @@ int tcp_parse_config(const char *filename, PortConfig **configs, int *config_cou
     return 0;
 }
 
-// 创建服务器套接字
 int tcp_create_server(PortConfig *cfg) {
+// 创建服务器套接字
 
     tcp_log("创建TCP服务器套接字...");
     struct sockaddr_in server_addr = {0};
@@ -737,13 +737,15 @@ void *tcp_client_thread(void *arg)
         
                         int frame_len = (int)frame.size();
 
+                        byteswap16_inplace(frame.data(), frame.size());
+
                         // 不解析、不校验，直接打包成 DeviceMsg 给上位机
                         DeviceMsg out;
                         out.payload.assign(frame.begin(), frame.end());
                         out.len = frame_len;
 
                         // 推送到上位机的 dev_id（这里用 USER_DEV_ID）
-                        DeviceMsgQueue::GetInstance()->push(MINE_INDEX, out);
+                        DeviceMsgQueue::GetInstance()->push(SAVE_FLAG, out);
 
 
                         continue;
@@ -1288,6 +1290,9 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
         PthreadArgType_t *pthreadArg = new PthreadArgType_t;
         pthreadArg->netServer = manager->net_server;
         pthreadArg->portConfig = cfg;
+        pthreadArg->netServer  = manager->net_server;
+
+        printf("portConfig: %p ;cfg_addr : %p TCP服务器线程启动 (端口 %s:%d) ...\n",pthreadArg->portConfig,cfg, pthreadArg->portConfig->bind_ip, pthreadArg->portConfig->port);
 
         if (cfg->is_server) {
             if ((cfg->net_port?udp_create_server(cfg):tcp_create_server(cfg)) >= 0) {

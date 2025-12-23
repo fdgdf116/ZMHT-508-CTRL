@@ -488,38 +488,37 @@ void POS_Pos_MSG_Print(char * msg)
 }
 
 int Request_AI_head_proc(char *msg, int recv_len, int *vaild_len){
-    if (!msg || recv_len <= 0 || !vaild_len) {
+    if (!msg || !vaild_len) {
         return -1;
     }
 
+    // 只要求收到“头结构”这么多字节即可
     if (recv_len < (int)sizeof(Request_508_proc)) {
-        printf("UART head too short, len=%d\n", recv_len);
-        return -1;
+        // 头还不够长，让上层继续 recv
+        return 0;
     }
 
-    auto *req = reinterpret_cast<Request_508_proc*>(msg);
-
-    
-    req->cmd_code = ntohs(req->cmd_code);
-    req->count    = ntohs(req->count);
-    req->length   = req->length;     // 1 字节，无需 ntohs
-    req->dev_id   = req->dev_id;
-    req->index   = ntohs(req->index); 
+    // 不要直接改 msg，用一个临时变量接出来再 ntohs
+    Request_508_proc head_net;
+    memcpy(&head_net, msg, sizeof(head_net));
+ 
+    uint16_t cmd_code = head_net.cmd_code;
+    uint16_t count    = head_net.count;
+    uint8_t  length   = head_net.length;
+    uint8_t  dev_id   = head_net.dev_id;
+    uint16_t index    = head_net.index;
 
     // 检查帧头是否为 EB90
-    if (req->cmd_code != 0xEB90) {
-        printf("Request_User_head_proc: invalid cmd_code=0x%04X\n", req->cmd_code);
-        return -1;
+    if (cmd_code != 0xEB90) {
+        if(cmd_code != 0xEBA0){
+            printf("Request_AI_head_proc: invalid cmd_code=0x%04X\n", cmd_code);
+            return -1;
+        }
     }
 
-
-    // 指令长度 = 从设备ID到校验和这一整段
-    if (req->length == 0) {
-        *vaild_len = 0;
-    } else {
-        *vaild_len = req->length +2 -recv_len;
-    }
-    return *vaild_len;
+ 
+    *vaild_len = (int)length + 2 - recv_len;   // “除帧头外的所有字段长度”
+    return *vaild_len;         // 返回值也用 length，供 tcp_xxx_thread 当 body 长度用
 }
 
 

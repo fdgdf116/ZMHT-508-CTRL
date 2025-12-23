@@ -188,7 +188,7 @@ int NetServer::Init(int map_entry_id) {
     map_entry_id_ = map_entry_id;
     Initialize_Instances();
 
-#if DEBUG_TCP_MODE
+#if DEBUG_TCP_MODE  
     // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, GNSS_HEAD_LEN, POS_head_proc, POS_vaild_proc) != 0) {
     if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, map_entry_id_ ,head_proc_[map_entry_id_]) != 0) {
     // if (tcp_manager_init(&tcp_socket_manager_, TCP_CONFIG_PATH, this, MESSAGE_HEAD_SIZE, Request_head_proc, Request_vaild_proc) != 0) {
@@ -422,7 +422,7 @@ int NetServer::Printf_request_test_ctl(void *arg)
      return 0;
 }
 
-//直接透传
+
 void NetServer::AI_ProcMessage(char *msg_data, int fd, int len){
     int ret = -1;
 
