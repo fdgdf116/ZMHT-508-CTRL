@@ -11,7 +11,7 @@
 #include <cerrno>
 #include <cstring>
 
-#define FW_LOG_ZLOG_ENABLE          (0)     /**< 使用zlog作为固件日志模块开关 */
+#define FW_LOG_ZLOG_ENABLE          (1)     /**< 使用zlog作为固件日志模块开关 */
 
 #if (!FW_LOG_ZLOG_ENABLE)
 #define FWLOG_INFO(format, ...)     fprintf(stdout, "[INFO] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
@@ -26,9 +26,9 @@
 /**
  * @todo 这些参数需要根据实际设备路径来定
  */
-#define FWLOG_ZLOG_CONF_FILE        "/mnt/home/app/config/LogConfig/zlog.conf"  /**< zlog配置文件路径 */
-#define FWLOG_FILE_SAVE_NAME        "fwlog"                                     /**< zlog日志文件名称 */
-#define FWLOG_FILE_SAVE_PATH        "/mnt/home/log"                             /**< zlog日志文件路径 */
+#define FWLOG_ZLOG_CONF_FILE        "../config/OtherConfig/zlog.conf"       /**< zlog配置文件路径 */
+#define FWLOG_FILE_SAVE_NAME        "fwlog"                                 /**< zlog日志文件名称 */
+#define FWLOG_FILE_SAVE_PATH        "./log"                                 /**< zlog日志文件路径 */
 
 /**
  * @brief 日志等级枚举

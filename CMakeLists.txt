@@ -118,5 +118,5 @@ target_include_directories(${TARGETS} PRIVATE
 # 链接库文件
 target_link_libraries(${TARGETS} 
 	pthread
-    # zlog
+    zlog
 )
