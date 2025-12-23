@@ -1285,14 +1285,13 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
 #endif
         /* ******************************************** */
         /* 组合下arg参数 */
-        PthreadArgType_t pthreadArg {
-            .portConfig = cfg,
-            .netServer = manager->net_server
-        };
+        PthreadArgType_t *pthreadArg = new PthreadArgType_t;
+        pthreadArg->netServer = manager->net_server;
+        pthreadArg->portConfig = cfg;
 
         if (cfg->is_server) {
             if ((cfg->net_port?udp_create_server(cfg):tcp_create_server(cfg)) >= 0) {
-                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_server_thread, &pthreadArg):pthread_create(&cfg->thread_id, NULL, tcp_server_thread, &pthreadArg);
+                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_server_thread, pthreadArg):pthread_create(&cfg->thread_id, NULL, tcp_server_thread, pthreadArg);
                 cfg->net_server = server;
                /*  switch(cfg->net_port)
                 {
@@ -1308,7 +1307,7 @@ int tcp_manager_init(TcpManager *manager, const char *config_file, network::NetS
             }
         } else {
             if ((cfg->net_port?udp_create_client(cfg):tcp_create_client(cfg)) >= 0) {
-                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_client_thread, &pthreadArg):pthread_create(&cfg->thread_id, NULL, tcp_client_thread, &pthreadArg);
+                cfg->net_port?pthread_create(&cfg->thread_id, NULL, udp_client_thread, pthreadArg):pthread_create(&cfg->thread_id, NULL, tcp_client_thread, pthreadArg);
                 // pthread_create(&cfg->thread_id, NULL, tcp_client_thread, cfg);
                 cfg->net_server = server;
             }
