@@ -70,6 +70,15 @@ public:
      */
     void FWLogOut(FwLogLevelType_e level, const char *format, ...);
 
+
+    /**
+     * @brief 固件日志十六进制输出
+     * @param [in] level: 日志等级
+     * @param [in] buffer: 数据指针
+     * @param [in] len: 数据长度
+     */
+    void FWLogOutHex(FwLogLevelType_e level, const char *buffer, size_t len);
+
 private:
 
     /**
@@ -90,6 +99,11 @@ private:
 #define FWLOG_WARN(format, ...)     FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_WARN, format, ##__VA_ARGS__)
 #define FWLOG_ERROR(format, ...)    FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_ERROR, format, ##__VA_ARGS__)
 #define FWLOG_DEBUG(format, ...)    FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_DEBUG, format, ##__VA_ARGS__)
+
+#define FWLOG_INFO_HEX(buffer, len)     FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_INFO, buffer, len)
+#define FWLOG_WARN_HEX(buffer, len)     FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_WARN, buffer, len)
+#define FWLOG_ERROR_HEX(buffer, len)    FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_ERROR, buffer, len)
+#define FWLOG_DEBUG_HEX(buffer, len)    FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_DEBUG, buffer, len)
 
 
 #endif

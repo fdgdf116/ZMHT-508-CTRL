@@ -7,6 +7,8 @@
 
 #include <string>
 #include <stdlib.h>
+#include <sstream>
+#include <iomanip>
 
 #include "fw_log.hpp"
 #include "file_operation.hpp"
@@ -88,6 +90,25 @@ void FWLog::FWLogOut(FwLogLevelType_e level, const char *format, ...)
         default:                    vdzlog_info (format, args); break;
     }
     va_end(args);
+}
+
+
+/**
+ * @brief 固件日志十六进制输出
+ * @param [in] level: 日志等级
+ * @param [in] buffer: 数据指针
+ * @param [in] len: 数据长度
+ */
+void FWLog::FWLogOutHex(FwLogLevelType_e level, const char *buffer, size_t len)
+{
+    std::stringstream ss;
+    ss << std::hex << std::setfill('0');
+    
+    for (size_t i = 0; i < len; i++) {
+        ss << std::setw(2) << static_cast<int>(static_cast<uint8_t>(buffer[i])) << " ";
+    }
+    
+    FWLogOut(level, "%s", ss.str().c_str());
 }
 
 /**
