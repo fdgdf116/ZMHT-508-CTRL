@@ -2,7 +2,7 @@
 #define THREAD_HPP_
 
 
-void DestoryThread(std::thread *job) 
+inline void DestoryThread(std::thread *job) 
 {
     if (job->joinable()) {
         job->join();  // 等待线程结束
