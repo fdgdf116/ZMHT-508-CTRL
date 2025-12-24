@@ -11,7 +11,6 @@
 #include "compute_device.hpp"
 
 #include "app_config.h"
-#include "net_main.h"
 
 class ComputeDeviceAI : public ComputeDevice {
 public:
@@ -60,7 +59,7 @@ public:
     int Ctrl(uint8_t cmd, void *argv, int len) override;
 
 private:
-    TcpManager* netManager_;                            /**< 网络管理句柄 */
+
 };
 
 

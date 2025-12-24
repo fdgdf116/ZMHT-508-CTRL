@@ -6,13 +6,10 @@
  */
 
 #include "compute_device_interface.hpp"
-#include "Uart_protocol.h"
 
 #include <thread>
 #include <chrono>
 
-
-#define COMPUTE_DEV_INTERFACE_BAUD                              (115200)    /**< 接口板设备串口波特率 */
 
 /**
  * @brief 构造函数
@@ -49,10 +46,7 @@ int ComputeDeviceInterface::Open()
     do {
 
         FWLOG_INFO("Start init compute device Interface Resources.");
-        InterFace_Protocol::GetInstance()->init(COMPUTE_DEV_INTERFACE_BAUD);
-        
-        // 等待初始化完成
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+     
 
         status = DEVICE_STATUS_NORMAL;
 

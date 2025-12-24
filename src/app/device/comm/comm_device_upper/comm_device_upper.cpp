@@ -21,7 +21,6 @@ CommDeviceUpper::CommDeviceUpper()
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
     
-    netManager_ = nullptr;
 }
 
 /**
@@ -46,30 +45,7 @@ int CommDeviceUpper::Open()
     do {
 
         FWLOG_INFO("Start init comm device upper Resources.");
-        auto network = network::NetServer_User::GetInstance();
-        
-        // 等待初始化完成
-        std::this_thread::sleep_for(std::chrono::seconds(1));
-
-        netManager_ = network->GetTcpManager();
-        if (!netManager_) {
-            FWLOG_ERROR("Upper Server get manager failed!");
-            status = DEVICE_STATUS_ERROR;
-            ret = FW_ERROR;
-            break;
-        }
-
-        for (int i = 0; i < netManager_->config_count; i++) {
-            PortConfig *c = &netManager_->configs[i];
-            FWLOG_INFO("[%d]port = %d: %s mode = %s", c->port_id, c->port, c->net_port?"UDP":"TCP",c->is_server ? "server" : "client");
-            
-            if (!c->is_server) {
-                FWLOG_INFO("Target = %s:%d", c->remote_ip, c->remote_port);
-            }
-            
-            FWLOG_INFO("TimeOut=%d秒, Max connect=%d, map_entry_id=%d, proc_head_index=%d\n", 
-                c->timeout, c->max_conn, c->map_entry_id, c->proc_head_index);
-        }
+      
         status = DEVICE_STATUS_NORMAL;
 
     } while (0);
@@ -86,11 +62,6 @@ int CommDeviceUpper::Close()
 {
     FWLOG_INFO("Start release compute device upper Resources.");
 
-    netManager_->running = false;
-    // 安全关闭TCP连接
-    safe_tcp_close(netManager_);
-    // 调用管理器关闭函数
-    tcp_manager_close(netManager_);
     return 0;
 }
 

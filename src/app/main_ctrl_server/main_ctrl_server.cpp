@@ -6,10 +6,6 @@
  */
 
 #include "main_ctrl_server.hpp"
-#include "util.h"
-#include "devicemsgqueue.h"
-
-#define DEVICE_MSG_QUEUE_DEPTH                      (200)   /**< 消息队列深度 */
 
 /**
  * @brief 构造函数
@@ -38,9 +34,13 @@ int MainCtrlServer::MainCtrlServerStart()
     int ret = FW_SUCCESS;
     
     do {
-        /* 队列初始化 */
-        DeviceMsgQueue::GetInstance()->Init(DEVICE_MSG_QUEUE_DEPTH);
 
+        ret = MainCtrlCreateDevice(DEVICE_COMM, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME);
+        }
+
+#if 0
         /* 设备始化 */
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
         if (ret != FW_SUCCESS) {
@@ -56,14 +56,7 @@ int MainCtrlServer::MainCtrlServerStart()
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME);
         }
-
-        ret = MainCtrlCreateDevice(DEVICE_COMM, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
-        if (ret != FW_SUCCESS) {
-            FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME);
-        }
-
-        /* 协议注册 */
-        register_all_protocols();
+#endif
 
     } while (0);
 
@@ -79,10 +72,14 @@ int MainCtrlServer::MainCtrlServerStart()
  */
 int MainCtrlServer::MainCtrlServerStop()
 {   
+
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
+#if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
-    MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
+#endif
+
     return FW_SUCCESS;
 }
 
