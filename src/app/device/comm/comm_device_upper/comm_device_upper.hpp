@@ -8,9 +8,25 @@
 #ifndef COMM_DEVICE_UPPER_HPP_
 #define COMM_DEVICE_UPPER_HPP_
 
+#include <thread>
+
 #include "comm_device.hpp"
 
 #include "app_config.h"
+#include "mongoose.h"
+
+#define COMM_DEVICE_UPPER_DEBUG_EN                  (1)     /**< 上位机调试打印开关 */
+
+/**
+ * @brief 上位机设备结构体
+ * @note 存放上位机Net相关参数
+ */
+typedef struct UpperDeviceType_t {
+    struct mg_mgr mgr;                      /**< Mongoose 句柄 */
+    struct mg_connection *connect;          /**< Mongoose 连接句柄 */
+    std::string ip;                         /**< 设备IP */
+    std::string port;                       /**< 设备Port */
+}UpperDeviceType_t; 
 
 class CommDeviceUpper : public CommDevice {
 public:
@@ -59,6 +75,27 @@ public:
     int Ctrl(uint8_t cmd, void *argv, int len) override;
 
 private:
+
+    /**
+     * @brief 上位机Mongoose轮询线程
+     */
+    void UpperMongoosePollThread(void);
+
+    /**
+     * @brief 上位机Mongoose事件处理函数
+     * @param [in] c: 连接对象句柄
+     * @param [in] ev: 事件类型
+     * @param [in] ev_data: 事件相关数据
+     * @param [in] fn_data: 用户指针
+     */
+    static void UpperMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+
+
+private:
+    UpperDeviceType_t device_;              /**< 上位机设备结构体 */
+
+    std::thread *UpperMongoosePoll_;        /**< 上位机Mongoose轮询线程句柄 */
+    bool UpperMongoosePollQuite_;           /**< 上位机Mongoose轮询线程退出标志 */
 
 };
 
