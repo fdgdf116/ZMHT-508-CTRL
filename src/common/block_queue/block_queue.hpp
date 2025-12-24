@@ -19,7 +19,7 @@ public:
     void push_back(const T& item);
     void push_front(const T& item); 
     bool wait(T& item);
-    bool wait_for(T& item, int timeout);
+    bool wait_for(T& item, int timeout_ms);
     void clear();
     T front();
     T back();
@@ -108,10 +108,10 @@ bool BlockQueue<T>::wait(T& item) {
 }
  
 template<typename T>
-bool BlockQueue<T>::wait_for(T &item, int timeout) {
+bool BlockQueue<T>::wait_for(T &item, int timeout_ms) {
     unique_lock<std::mutex> locker(mtx_);
     while(deq_.empty()){
-        if(condConsumer_.wait_for(locker, std::chrono::seconds(timeout)) 
+        if(condConsumer_.wait_for(locker, std::chrono::milliseconds(timeout_ms)) 
                 == std::cv_status::timeout){
             return false;
         }
