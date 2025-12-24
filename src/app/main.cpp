@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
             break; 
         }
 #endif  
-        FWLOG_INFO("Arm Software Version : %s \n", ArmSoftwareVersion);
+        FWLOG_INFO("Arm Software Version : %s", ArmSoftwareVersion);
 
         struct sigaction sa;
         sa.sa_handler = SignalHandler;
