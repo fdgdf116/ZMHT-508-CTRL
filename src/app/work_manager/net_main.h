@@ -140,6 +140,15 @@ private:
 	 */
 	int master_508_ctrl_camera(void *arg);
 
+	
+	int Ctrl_Save_RecordStart(void *arg);
+	int Ctrl_Save_RecordStop(void *arg);
+	int Ctrl_Save_DeleteFile(void *arg);
+	int Get_Save_FileList(void *arg);
+	int Ctrl_Save_AIRecordCtrl(void *arg);
+
+	int Save_Resp_transAI(void *arg);
+
 private:
 	Cmd_Frame_Data_t ctrlTelemetryData_;					/**< 主控遥测数据 */
 	NetSocketDeviceParamType_t netSocketDevParam_[3];		/**< 设备网络套接字参数 */

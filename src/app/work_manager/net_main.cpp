@@ -7,6 +7,7 @@
 #include "h_fpga.h"
 #include "fw_log.hpp"
 #include "Uart_protocol.h"
+#include "x_hardware.h"
 
 extern "C"{
 }
@@ -71,7 +72,12 @@ std::map<short, NetServer::NAnswerMapEntry> NetServer::map_entry_[MAP_ENTRY_NUM]
 
     {  
         //存储板
-        { (short)0x0200, {"Cmd_ctl_t", nullptr,  &NetServer::Printf_request_test_ai}},
+        { (short)0x0000, {nullptr, nullptr, &NetServer::Ctrl_Save_RecordStart} },
+        { (short)0x0100, {nullptr, nullptr, &NetServer::Ctrl_Save_RecordStop} },
+        { (short)0x0200, {nullptr, nullptr, &NetServer::Ctrl_Save_DeleteFile} },
+        { (short)0x0300, {nullptr, nullptr, &NetServer::Get_Save_FileList} },
+        { (short)0x0400, {nullptr, nullptr, &NetServer::Printf_request_508_ctrl_board_power} },
+        { (short)0x0600, {nullptr, nullptr, &NetServer::Ctrl_Save_AIRecordCtrl} },
         { (short)0xffff, {nullptr, nullptr, nullptr}}
     },
 
@@ -677,6 +683,377 @@ int NetServer::master_508_ctrl_camera(void *arg)
     return ret;
 }
 
+// 存储板控制, 协议替换转发, 上位机给主控板，主控板用于转发到存储板, eb90->03ccf0ff
+// 通用函数: 发送指定路径下的所有寄存器
+#if /* 上位机给主控板，主控板用于转发到存储板 */1
+int GetRegistersInPath(const std::string& base_path, char * msg_data) {
+
+    HardwareXml* x_hw = HardwareXml::GetInstance();
+    FWLOG_INFO("DEBUG: 获取路径: %s ", base_path.c_str());
+    int sent_count = 0;
+    int ret = 0, num = 100;
+    ret |= x_hw->GetAttributeByInt(base_path.data(), "num", &num);
+    FWLOG_INFO("num: %d", num);
+    if (ret != 0) {
+        FWLOG_ERROR("base_path: %s not find", base_path);
+        return -1;
+    }
+    num = num > 100 ? 100 : num;
+    for (int reg_idx = 1; reg_idx <= num; reg_idx++) {  // 假设最多100个寄存器
+        std::string path = base_path + "/reg_" + std::to_string(reg_idx);
+        
+        unsigned long addr = 0;
+        int val = 0;
+        int delay = 0;
+        std::string name;
+        
+        ret = 0;
+        ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
+        ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+
+        ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
+        ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+
+        if (ret != 0) {
+            // 这个索引不存在，停止遍历
+            if (reg_idx > 1) break;  // 至少找到了1个寄存器
+            // log("reg %d not find\r\n", reg_idx);
+            continue;
+        }
+        *(unsigned long *)(msg_data+(reg_idx-1)*(sizeof(unsigned long)+sizeof(int))) = ntohll(addr);
+        *(unsigned int *)(msg_data+(reg_idx-1)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(val);
+ 
+        // 发送寄存器
+        // write_register(addr, val);
+        
+        FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
+        if (delay > 0) {
+            FWLOG_INFO(" (delay=%dms)", delay);
+            // usleep(delay * 1000);
+        }
+        
+        sent_count++;
+    }
+    
+    // 如果数字索引没找到，尝试获取子节点列表
+    if (sent_count == 0) {
+        std::list<std::string> reg_nodes;
+        if (x_hw->GetChildList((char*)base_path.c_str(), &reg_nodes) == 0) {
+            for (const auto& node : reg_nodes) {
+                std::string path = base_path + "/" + node;
+                
+                unsigned long addr = 0;
+                int val = 0;
+                int delay = 0;
+                std::string name;
+                
+                int ret = 0;
+                ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
+                ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+
+                ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
+                ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+                
+                if (ret == 0) {
+                    // write_register(addr, val);
+                    FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
+                    if (delay > 0) {
+                        FWLOG_INFO(" (delay=%dms)", delay);
+                        // usleep(delay * 1000);
+                    }
+                    
+                    sent_count++;
+                }
+                *(unsigned long *)(msg_data+(sent_count-1)*(sizeof(unsigned long)+sizeof(int))) = ntohll(addr);
+                *(unsigned int *)(msg_data+(sent_count-1)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(val);
+ 
+            }
+        }
+    }
+    
+    FWLOG_INFO("  总计发送: %d 个寄存器", sent_count);
+    return sent_count;
+}
+
+
+int NetServer::Ctrl_Save_RecordStart(void *arg)
+{
+    FWLOG_INFO("---Ctrl_Save_RecordStart---");
+
+    Request_508_proc *msg_ori = (Request_508_proc *)((char *)arg-sizeof(Request_508_proc_));
+    msg_ori->dev_id;
+    /* msg_head fulfill */
+    char * msg;
+    int msg_len = sizeof(Request)+1024*sizeof(char);
+    int reg_cnt = 0;
+    msg = (char *)malloc(msg_len);
+    Request *request = (Request *)msg;
+    request->cmd_code = ntohl(CMD_CODE);
+    request->count = ntohs(0x1);
+    request->index = ntohs(0x400);
+    request->crc = ntohl(0x0);
+
+	int port_id_tar = find_portconfig(GetTcpManager(), SAVE_FLAG, CMD_INDEX);
+	if(port_id_tar == -1)
+	{
+		FWLOG_WARN("Msg trans not find port [0x%x]!!!", SAVE_FLAG);
+		return -2;
+	}
+
+    /* msg_data fulfill */
+    for(int ch = 0; ch < 8; ch++)
+    {
+        reg_cnt = 0;
+        std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
+        reg_cnt = GetRegistersInPath(path, msg+sizeof(Request));
+        request->length = ntohl(reg_cnt*(sizeof(unsigned long)+sizeof(int)));
+        if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, sizeof(Request)+reg_cnt*(sizeof(unsigned long)+sizeof(int))))
+        {
+            FWLOG_ERROR("","Msg trans send failed !!!");
+            return -1;
+        }  
+
+    }
+    reg_cnt = GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0", msg+sizeof(Request));
+    request->length = ntohl(reg_cnt*(sizeof(unsigned long)+sizeof(int)));
+    if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, sizeof(Request)+htonl(request->length)))
+    {
+        FWLOG_ERROR("Msg trans send failed !!!");
+        return -1;
+    }  
+
+    reg_cnt = GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0", msg+sizeof(Request));
+    request->length = ntohl(reg_cnt*(sizeof(unsigned long)+sizeof(int)));
+    if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, sizeof(Request)+htonl(request->length)))
+    {
+        FWLOG_ERROR("Msg trans send failed !!!");
+        return -1;
+    }  
+#if 1
+    /* send */
+    request->index = ntohs(0x200);
+    request->length = ntohl(0x8 + sizeof(char)*strlen(SAVE_RECORD_FILE_PATH));
+    
+    //
+    // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
+    // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)msg_ori+(sizeof(Request_508_proc)));
+    *(unsigned int *)(msg+sizeof(Request)) = ntohl((int)(*((unsigned char *)msg_ori+(sizeof(Request_508_proc)))));
+    *(unsigned int *)(msg+sizeof(Request)+sizeof(int)) = ntohl(0x1);//开启标志
+
+    memcpy((char *)(msg+sizeof(Request)+sizeof(int)+sizeof(int)), SAVE_RECORD_FILE_PATH, sizeof(char)*strlen(SAVE_RECORD_FILE_PATH));
+    // *(char *)(msg+sizeof(Request)+sizeof(int)+sizeof(int)) = SAVE_RECORD_FILE_PATH;//开启标志
+    FWLOG_INFO("#####path: %s, len: %d\n", SAVE_RECORD_FILE_PATH, sizeof(char)*strlen(SAVE_RECORD_FILE_PATH));
+    if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, htonl(request->length)+sizeof(Request)))
+    {
+        FWLOG_ERROR("Msg trans send failed !!!");
+        return -1;
+    }  
+#endif
+
+    free(msg);  
+}
+
+
+int NetServer::Ctrl_Save_RecordStop(void *arg)
+{
+    FWLOG_INFO("---Ctrl_Save_RecordStop---");
+    Request_508_proc *msg_ori = (Request_508_proc *)((char *)arg-sizeof(Request_508_proc_));
+    // msg_ori->dev_id;
+    /* msg_head fulfill */
+    char * msg;
+    int msg_len = sizeof(Request)+1024*sizeof(char);////////
+    int reg_cnt = 0;
+    msg = (char *)malloc(msg_len);
+    Request *request = (Request *)msg;
+    request->cmd_code = ntohl(CMD_CODE);
+    request->count = ntohs(0x1);
+    request->index = ntohs(0x400);
+    request->crc = ntohl(0x0);
+
+	int port_id_tar = find_portconfig(GetTcpManager(), SAVE_FLAG, CMD_INDEX);
+	if(port_id_tar == -1)
+	{
+		FWLOG_WARN("Msg trans not find port [0x%x]!!!", SAVE_FLAG);
+		return -2;
+	}
+
+        // HardwareXml * x_hw = HardwareXml::GetInstance();
+        // /* 1.Init Nvme */
+        // int set_mps = 7;
+        // for(int i=0;i<NCQ_NUM;i++){
+        // unsigned long nvme_addr, xdma_ctrl_addr;int nvme_size, xdma_size;ret=0;
+        // std::string tmp = "/system/hardware/nvme_controler/index_" + std::to_string(i);
+        // ret |= x_hw->GetAttributeByInt64(tmp.data(), "nvme_addr", &nvme_addr);
+		// ret |= x_hw->GetAttributeByInt(tmp.data(), "nvme_size", &nvme_size);
+		// ret |= x_hw->GetAttributeByInt64(tmp.data(), "xdma_ctrl_addr", &xdma_ctrl_addr);
+		// ret |= x_hw->GetAttributeByInt(tmp.data(), "xdma_size", &xdma_size);
+
+
+    reg_cnt = GetRegistersInPath("/system/StopSystem/mod_seq_0/reg_seq_0", msg+sizeof(Request));
+    request->length = ntohl(reg_cnt*(sizeof(unsigned long)+sizeof(int)));     
+    if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, sizeof(Request)+htonl(request->length)))
+    {
+        FWLOG_ERROR("Msg trans send failed !!!");
+        return -1;
+    }  
+#if 1
+    /* send */
+    request->index = ntohs(0x200);
+    request->length = ntohl(0x8);
+
+    // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
+    // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)msg_ori+(sizeof(Request_508_proc)));
+    *(unsigned int *)(msg+sizeof(Request)) = ntohl((int)(*((unsigned char *)msg_ori+(sizeof(Request_508_proc)))));
+    *(unsigned int *)(msg+sizeof(Request)+sizeof(int)) = ntohl(0x0);//停止标志
+
+    if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, sizeof(Request)+htonl(request->length)))
+    {
+        FWLOG_ERROR("Msg trans send failed !!!");
+        return -1;
+    } 
+#endif 
+    free(msg);  
+
+    
+}
+
+
+int NetServer::Ctrl_Save_DeleteFile(void *arg)
+{
+    //换头？
+#if 1
+    FWLOG_INFO("---Ctrl_Save_RecordStop---");
+    Request_508_proc *msg_ori = (Request_508_proc *)((char *)arg-sizeof(Request_508_proc_));
+    // msg_ori->dev_id;
+    /* msg_head fulfill */
+    char * msg;
+    int msg_len = sizeof(Request)+msg_ori->length;
+    msg = (char *)malloc(msg_len);
+    Request *request = (Request *)msg;
+    request->cmd_code = CMD_CODE;
+
+    request->length = ntohl(0x4);
+    request->count = ntohs(0x01);
+    request->index = ntohs(0x301);
+    request->crc = ntohl(0x01);
+
+    /* msg_data fulfill */
+    memcpy(msg+sizeof(Request), msg_ori+(sizeof(Request_508_proc)), msg_len-sizeof(Request));
+    // *(unsigned int *)(msg+sizeof(Request)) = (msg_ori+(sizeof(Request_508_proc)));
+
+    /* send */
+	int port_id_tar = find_portconfig(GetTcpManager(), SAVE_FLAG, CMD_INDEX);
+	if(port_id_tar == -1)
+	{
+		FWLOG_WARN("","Msg trans not find port [0x%x]!!!", SAVE_FLAG);
+		return -2;
+	}	
+	if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, msg_len))
+	{
+		FWLOG_ERROR("Msg trans send failed !!!");
+		return -1;
+	}  
+
+    free(msg);
+#endif 
+}
+
+
+
+int NetServer::Get_Save_FileList(void *arg)
+{
+    /* msg_head fulfill */
+    char * msg;
+    int msg_len = sizeof(Request)+4*sizeof(char);
+    msg = (char *)malloc(msg_len);
+    Request *request = (Request *)msg;
+    request->cmd_code = ntohl(CMD_CODE);
+    request->length = ntohl(0x4);
+    request->count = ntohs(0x01);
+    request->index = ntohs(0x303);
+    request->crc = ntohl(0x01);
+
+    /* msg_data fulfill */
+    *(unsigned int *)(msg+sizeof(Request)) = 0xaa5590eb;
+
+    /* send */
+	int port_id_tar = find_portconfig(GetTcpManager(), SAVE_FLAG, CMD_INDEX);
+	if(port_id_tar == -1)
+	{
+		FWLOG_WARN("Msg trans not find port [0x%x]!!!", SAVE_FLAG);
+		return -2;
+	}	
+	if(-1 == tcp_send(GetTcpManager()->configs[port_id_tar].conn.fd, msg, msg_len))
+	{
+		FWLOG_ERROR("Msg trans send failed !!!");
+		return -1;
+	}  
+
+    free(msg);
+}
+
+
+int NetServer::Ctrl_Save_AIRecordCtrl(void *arg)
+{
+    FWLOG_INFO("---Ctrl_Save_AIRecordCtrl---");
+    char * msg;
+    Request_508_proc * ori_msg;
+    ori_msg = (Request_508_proc *)((char *)arg-sizeof(Request_508_proc_));
+    int msg_len = sizeof(Request)+ori_msg->length;////+ sizeof(char)
+    int ret = 0;
+    msg = (char *)malloc(msg_len);
+    Request *request = (Request *)msg;
+    request->cmd_code = ntohl(CMD_CODE);
+    request->count = ntohs(0x1);
+    request->crc = ntohl(0x0);
+    request->length = ntohl(sizeof(char));
+    *(unsigned char *)(msg+sizeof(Request)) = (*((unsigned char *)ori_msg+(sizeof(Request_508_proc))));
+    // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
+    // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)ori_msg+(sizeof(Request_508_proc)));
+    FWLOG_INFO("msg_len:%d ori: %x ", msg_len, *((char *)ori_msg+(sizeof(Request_508_proc))));
+
+    if((*((char *)ori_msg+(sizeof(Request_508_proc))))==0x00){request->index = ntohs(0x601);}
+    else if((*((char *)ori_msg+(sizeof(Request_508_proc))))==0x01){request->index = ntohs(0x602);}
+
+    ret = Net_Trans_msg(msg, SAVE_FLAG, CMD_INDEX, htonl(request->length)+sizeof(Request));
+	free(msg);
+    return ret;
+}
+#endif
+
+
+//////////////////////////////////////////////////////
+// 存储板回包转发到ai板,03ccf0ff->eb90
+// 通用函数: 发送指定路径下的所有寄存器 0102
+#if /* 存储板回包转发到ai板 */1
+int NetServer::Save_Resp_transAI(void *arg)
+{   //0x0300
+    FWLOG_INFO("---Save_Resp_transAI---");
+    char * msg;
+    Request * ori_msg;
+    ori_msg = (Request *)((char *)arg-sizeof(Request));
+    int msg_len = sizeof(Request_508_proc)+2;
+    int ret = 0;
+    msg = (char *)malloc(msg_len);
+    Request_508_proc *request = (Request_508_proc *)msg;
+    request->cmd_code = ntohs(CMD_508_CODE);
+    request->count = ntohs(0x1);
+    request->index = ntohs(0x300);
+    // request->reserve = 0x0;
+    request->dev_id = AI_FLAG;
+    request->length = ntohl(0x2);
+
+    char resp_data = *((char *)arg+(sizeof(Request)));
+
+
+    *(char *)(msg+sizeof(Request_508_proc)) = resp_data==0x00?0x10:0x00; //回包是0x00则转发ai板下发数据到存储板存储
+    *(char *)(msg+sizeof(Request_508_proc)+1) = 0x1;
+    
+    ret = Net_Trans_msg(msg, RADIO_FLAG, CMD_INDEX, msg_len);//AI_FLAG
+	free(msg);
+    return ret;
+}
+#endif
 
 IMPLEMENT_SINGLETON(NetServer_AI)
 

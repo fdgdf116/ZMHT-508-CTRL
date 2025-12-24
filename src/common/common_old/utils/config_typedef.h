@@ -12,4 +12,6 @@
 
 #define MAX_PORT_NUM                10       //
 
+#define SAVE_RECORD_FILE_PATH       "/run/media/mmcblk0p3/"
+
 #endif
