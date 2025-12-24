@@ -5,6 +5,7 @@ FW_BIN_DIR="${FW_APP_HOME_DIR}/bin"         # 执行文件目录
 FW_CONF_DIR="${FW_APP_HOME_DIR}/config"     # 配置文件目录
 FW_LIB_DIR="${FW_APP_HOME_DIR}/lib"         # 库文件目录
 FW_VER_DIR="${FW_APP_HOME_DIR}/version"     # 版本文件目录
+FW_SCP_DIR="${FW_APP_HOME_DIR}/script"      # 脚本文件目录
 
 # 环境初始化
 EvnInit() 
@@ -23,6 +24,9 @@ EvnInit()
 # 启动固件
 StartFW()
 {
+    # 终止旧程序
+    ${FW_SCP_DIR}/StopFW.sh
+
     ${FW_BIN_DIR}/prj_508_ctrl &
 }
 
