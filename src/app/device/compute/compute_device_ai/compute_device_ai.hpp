@@ -84,6 +84,13 @@ public:
      * @return 参考app_config.h错误码定义
      */
     int Ctrl(uint8_t cmd, void *argv, int len) override;
+
+    /**
+     * @brief 写入协议数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolData(UpperDataProtocolType_t &data);
     
 private:
 

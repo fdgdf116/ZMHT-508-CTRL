@@ -47,19 +47,6 @@ typedef struct UpperDataType_t {
    size_t len;                              /**< 数据长度 */
 }UpperDataType_t;
 
-/**
- * @brief 上位机数据协议结构体
- */
-typedef struct UpperDataProtocolType_t {
-    uint16_t    head;               /**< 协议头 */
-    uint16_t    count;              /**< 帧计数 */
-    uint8_t     len;                /**< 数据长度 */
-    uint8_t     devId;              /**< 设备ID */
-    uint16_t    cmdId;              /**< 指令ID */     
-    uint8_t     checkSum;           /**< 校验 */
-
-    std::vector<uint8_t> frame;     /**< 完整原始数据 */
-}UpperDataProtocolType_t;
 
 
 

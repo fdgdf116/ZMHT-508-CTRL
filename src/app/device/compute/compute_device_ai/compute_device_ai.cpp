@@ -119,6 +119,52 @@ int ComputeDeviceAI::Ctrl(uint8_t cmd, void *argv, int len)
     return 0;
 }
 
+/**
+ * @brief 写入协议数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+        switch (data.cmdId) {
+            case AiDeviceCMDIdType_e::AI_CMD_FPGA: {
+
+                break;
+            }
+
+            case AiDeviceCMDIdType_e::AI_CMD_AI: {
+
+                break;
+            }
+
+            case AiDeviceCMDIdType_e::AI_CMD_START_DETECT:
+            case AiDeviceCMDIdType_e::AI_CMD_IMAGE_TRANS:
+            case AiDeviceCMDIdType_e::AI_CMD_STATUS_GET: {
+                /* 原始数据透传 */
+                if (!mg_send(device_.connect, data.frame.data(), data.frame.size())) {
+                    FWLOG_ERROR("Ai device mg_send failed!");
+                    ret = FW_ERROR;
+                } else {
+                    ret = FW_SUCCESS;
+                }
+                break;
+            }
+
+            default: {
+                FWLOG_ERROR("Invalid cmd Id:%d", data.cmdId);
+                ret = FW_ERROR;
+                break;
+            }
+
+        }
+    } while (0);
+
+    return ret;
+}
+
 
 /**
  * @brief AI板Mongoose轮询线程
