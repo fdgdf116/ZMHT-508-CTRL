@@ -19,7 +19,9 @@
  * @brief 构造函数
  */
 CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
-                                    UpperMongoosePollQuite_(true)
+                                    UpperMongoosePollQuite_(true),
+                                    UpperDataParse_(nullptr),
+                                    UpperDataParseQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "TeleCtrlWgt";
@@ -28,9 +30,24 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
     status = DEVICE_STATUS_UNKNOW;
     
     // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "172.17.250.121";
+    device_.ip = "192.168.245.130";
     device_.port = "9010";
 
+    rawDataQueue_ = std::make_unique<BlockQueue<UpperDataType_t>>(UPPER_RAW_DATA_QUEUE_SIZE);
+    if (!rawDataQueue_) {
+        FWLOG_ERROR("rawDataQueue_ make failed!");
+    }
+
+    rawDataParseVector_ = std::make_unique<std::vector<char>>();
+    if (!rawDataParseVector_) {
+        FWLOG_ERROR("rawDataParseVector_ make failed!");
+    }
+    rawDataParseVector_->reserve(UPPER_RAW_DATA_PARSE_VECTOR_SIZE);
+
+    parseDataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(UPPER_PARSE_DATA_QUEUE_SIZE);
+    if (!parseDataQueue_) {
+        FWLOG_ERROR("parseDataQueue_ make failed!");
+    }
 }
 
 /**
@@ -63,6 +80,16 @@ int CommDeviceUpper::Open()
             UpperMongoosePollQuite_ = false;
         }
 
+        /* 创建上位机数据解析线程 */
+        UpperDataParse_ = new std::thread(std::bind(&CommDeviceUpper::UpperDataParseThread, this));
+        if (!UpperDataParse_) {
+            FWLOG_ERROR("Thread UpperDataParseThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            UpperDataParseQuite_ = false;
+        }
+
         status = DEVICE_STATUS_NORMAL;
 
         FWLOG_INFO("Start init comm device upper Resources success.");
@@ -80,12 +107,14 @@ int CommDeviceUpper::Open()
 int CommDeviceUpper::Close()
 {
 
-    UpperMongoosePollQuite_ = false;
+    UpperMongoosePollQuite_ = true;
+    UpperDataParseQuite_ = true;
     DestoryThread(UpperMongoosePoll_);
+    DestoryThread(UpperDataParse_);
 
     FWLOG_INFO("Start release compute device upper Resources success.");
 
-    return 0;
+    return FW_SUCCESS;
 }
 
 /**
@@ -117,6 +146,19 @@ int CommDeviceUpper::Ctrl(uint8_t cmd, void *argv, int len)
     FWLOG_WARN("No support Ctrl");
     return 0;
 }
+
+/**
+ * @brief 获取协议解析数据
+ * @param [out] data: 解析后的数据
+ * @param [in] time_out: 超时时间
+ * @return 参考app_config.h错误码定义
+ */
+int CommDeviceUpper::GetProtocolData(UpperDataProtocolType_t &data, int time_out)
+{
+    return (parseDataQueue_->wait_for(data, time_out)) ? FW_SUCCESS : FW_ERROR;
+}
+
+
 
 /**
  * @brief 上位机Mongoose轮询线程
@@ -173,13 +215,35 @@ void CommDeviceUpper::UpperMgHandler(struct mg_connection *c, int ev, void *ev_d
         /* 接收数据 */
         struct mg_str *msg = (struct mg_str *)ev_data;
 
-#if COMM_DEVICE_UPPER_DEBUG_EN
-        FWLOG_DEBUG("UpperMgHandler recv remote data:");
-        FWLOG_DEBUG_HEX(msg->ptr, msg->len);
-#endif
+        // 分包数量
+        int packetNum = (msg->len + UPPER_RAW_DATA_BUF_SIZE - 1) / UPPER_RAW_DATA_BUF_SIZE;
 
-        // TODO: 数据入队，后续处理
-        
+        UpperDataType_t data = {0};
+
+        /* 分包入队 */
+        for (int i = 0; i < packetNum; i++) {
+            // 原始数据偏移位置
+            size_t pos = i * UPPER_RAW_DATA_BUF_SIZE;
+
+            if (i == (packetNum - 1)) {
+                // 最后一包长度
+                size_t lastPacketLen = msg->len - pos;
+
+                memcpy(data.rawData, msg->ptr + pos, lastPacketLen);
+                data.len = lastPacketLen;
+            } else {
+
+                memcpy(data.rawData, msg->ptr + pos, UPPER_RAW_DATA_BUF_SIZE);
+                data.len = UPPER_RAW_DATA_BUF_SIZE;
+            }
+
+            if (userPtr->rawDataQueue_) {
+                userPtr->rawDataQueue_->push_back(data);
+            } else {
+                FWLOG_ERROR("UpperMgHandler push back failed, rawDataQueue is nullptr!");
+            }
+        }
+
     } else if (ev == MG_EV_CLOSE) {
         /* 关闭连接 */
         FWLOG_INFO("UpperMgHandler close connect");
@@ -187,4 +251,108 @@ void CommDeviceUpper::UpperMgHandler(struct mg_connection *c, int ev, void *ev_d
         /* 错误事件 */
         FWLOG_ERROR("UpperMgHandler event error:%s", (char *)ev_data);
     }
+}
+
+
+/**
+ * @brief 上位机数据解析线程
+ */
+void CommDeviceUpper::UpperDataParseThread(void)
+{
+    FWLOG_INFO("UpperDataParseThread Enter...");
+
+    UpperDataType_t tmpData = {0};
+    bool ret = false;
+
+    UpperDataProtocolType_t protocolData = {0};
+
+
+    while (!UpperDataParseQuite_)
+    {
+        /* 获取一次原始数据 */
+        if (!rawDataQueue_->wait_for(tmpData, 100)) {
+            continue;
+        } 
+
+
+        /* 原始数据追加写入缓冲 */
+        rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+        FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
+
+
+        while (FindOnePacketData(protocolData.frame))
+        {
+            protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
+            protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
+            protocolData.len = protocolData.frame[4];
+            protocolData.devId = protocolData.frame[5];
+            protocolData.cmdId = (protocolData.frame[6] << 8) | protocolData.frame[7];
+            protocolData.checkSum = protocolData.frame.back();
+
+#if COMM_DEVICE_UPPER_DEBUG_EN
+            FWLOG_INFO("Head    :%04X", protocolData.head);
+            FWLOG_INFO("Count   :%04X", protocolData.count);
+            FWLOG_INFO("Len     :%02X", protocolData.len);
+            FWLOG_INFO("DevId   :%02X", protocolData.devId);
+            FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
+            FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
+            FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+#endif
+
+            parseDataQueue_->push_back(protocolData);
+        }
+    }
+
+    FWLOG_INFO("UpperDataParseThread Enter...");
+}
+
+
+
+/**
+ * @brief 缓冲区中寻找一包完整数据
+ * @param [out] frameOut: 完整帧数据
+ * @return bool
+ * @retval true: 存在完整数据
+ * @retval false: 不存在完整数据
+ */
+bool CommDeviceUpper::FindOnePacketData(std::vector<uint8_t> &frameOut)
+{
+    bool ret = false;
+    char hightBit = 0;
+    char lowBit = 0;
+
+    frameOut.clear();
+ 
+    while (1)
+    {   
+        if (rawDataParseVector_->size() < UPPER_DATA_MIN_LEN) {
+            // 缓冲区字节数量小于最小字节，退出等待下一轮
+            ret = false;
+            break;
+        } 
+
+        uint16_t head = (((uint8_t)rawDataParseVector_->at(0)) << 8) | ((uint8_t)rawDataParseVector_->at(1));
+        if (head != 0xEB90) {
+            // 帧头不正确,踢出一个字节
+            rawDataParseVector_->erase(rawDataParseVector_->begin());
+            continue; 
+        }
+
+        uint8_t len = rawDataParseVector_->at(4);
+
+        if (rawDataParseVector_->size() < (len + 2)) {
+            // 缓冲区字节数量不满足len要求，退出等待下一轮
+            ret = false;
+            break;
+        }
+
+        // 拆出完整一帧
+        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+        ret = true;
+        break;
+
+    }
+
+    return ret;
 }
