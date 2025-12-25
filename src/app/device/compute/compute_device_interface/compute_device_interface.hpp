@@ -11,7 +11,19 @@
 #include "compute_device.hpp"
 
 #include "app_config.h"
+#include "duart.h"
+#include "block_queue.hpp"
 
+#include <thread>
+#include <map>
+
+#define COMPUTE_DEVICE_INTERFACE_DEBUG_EN                       (0)         /**< 接口板调试打印开关 */
+
+#define COMPUTE_DEV_INTERFACE_BAUD                              (115200)    /**< 接口板设备串口波特率 */
+
+#define INTERFACE_PRO_DATA_QUEUE_SIZE                           (10)        /**< 焦面协议数据处理队列深度 */    
+
+typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 
 class ComputeDeviceInterface : public ComputeDevice {
 public:
@@ -59,8 +71,101 @@ public:
      */
     int Ctrl(uint8_t cmd, void *argv, int len) override;
 
+
+    /**
+     * @brief 写入协议数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolData(UpperDataProtocolType_t &data);
+
+private:
+    /**
+     * @brief 接口板线程
+     */
+    void InterfaceThread(void);
+
+    /**
+     * @brief 选择相机
+     * @param [in] index: 相机编号 0-2
+     * @return 参考app_config.h错误码定义
+     */
+    int InterfaceSelectPhoto(int index);
+
+    /**
+     * @brief 命令发送
+     * @return 参考app_config.h错误码定义
+     */
+    int InterfaceCmdSend();
+
+    /**
+     * @brief 开始相机采集回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceStartPhoto(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 相机模式选择回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePhotoModeSelect(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief KB矫正使能回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceKbCalibEnable(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
+     * @brief TDI矫正使能回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceTDICalibEnable(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 矫正开关回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceCalibEnable(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
+     * @brief 图传下传通道图像抽帧比回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
+     * @brief 图传下传通道相机选择回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePhotoChannelSelect(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 外触发行周期选择回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePhotoTriggerCycleSelect(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 外触发行周期固定参数回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData);
+
+
 private:
     
+    std::thread *InterfaceThread_;        /**< 焦面板线程句柄 */
+    bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
+
+    std::unique_ptr<hardware::Duart> duartUnique_;   /**< Duart句柄 */
+
+    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
+
+    std::map<InterfaceCtrlCMDIdType_e, InterfaceCallback> interfaceMap_; /**< 接口板回调函数表 */
 };
 
 

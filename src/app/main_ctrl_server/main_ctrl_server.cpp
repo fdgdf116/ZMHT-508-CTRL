@@ -36,6 +36,7 @@ int MainCtrlServer::MainCtrlServerStart()
     
     do {
 
+        /* 设备始化 */
         ret = MainCtrlCreateDevice(DEVICE_COMM, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME);
@@ -51,16 +52,12 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", MASTER_CTL_BOARD_TYPE_NAME);
         }
 
-
-#if 0
-        /* 设备始化 */
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME);
         }
 
-
-
+#if 0
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME);
@@ -74,7 +71,7 @@ int MainCtrlServer::MainCtrlServerStart()
             break;
         }
 
-        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_, computeDeviceCtrl_);
+        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_, computeDeviceCtrl_, computeDeviceInterface_);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MainCtrlServerStart workManager server start failed!");
             ret = FW_ERROR;
@@ -99,8 +96,8 @@ int MainCtrlServer::MainCtrlServerStop()
     MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, MASTER_CTL_BOARD_TYPE_NAME, this->computeDeviceCtrl_);
-#if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
+#if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
 #endif
 

@@ -42,7 +42,7 @@ WorkManager::~WorkManager()
  * @return int
  * @retval 参考app_config.h中错误码定义
  */
-int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr)
+int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr, DeviceSharedPtr InterfacePtr)
 {
     int ret = FW_SUCCESS;
 
@@ -51,6 +51,7 @@ int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, De
         UpperPtr_ = UpperPtr;
         AiPtr_ = AiPtr;
         CtrlPtr_ = CtrlPtr;
+        InterfacePtr_ = InterfacePtr;
 
 
         /* 创建工作管理接收线程 */
@@ -130,9 +131,15 @@ void WorkManager::WorkManagerRecvThread(void)
         workManagerRecvQuite_ = true;
     }
 
+    if (!InterfacePtr_) {
+        FWLOG_ERROR("Interface device ptr is null, please check Interface open!");
+        workManagerRecvQuite_ = true;
+    }
+
     auto upperDevice = std::dynamic_pointer_cast<CommDeviceUpper>(UpperPtr_);
     auto aiDevice = std::dynamic_pointer_cast<ComputeDeviceAI>(AiPtr_);
     auto ctrlDevice = std::dynamic_pointer_cast<ComputeDeviceCtrl>(CtrlPtr_);
+    auto interfaceDevice = std::dynamic_pointer_cast<ComputeDeviceInterface>(InterfacePtr_);
 
 
     while (!workManagerRecvQuite_)
@@ -158,15 +165,13 @@ void WorkManager::WorkManagerRecvThread(void)
                 break;
             }
 
-            case DeviceIdType_e::DEVICE_ID_IF1_BOARD: {
-                break;
-            }
-
-            case DeviceIdType_e::DEVICE_ID_IF2_BOARD: {
-                break;
-            }
-
+            case DeviceIdType_e::DEVICE_ID_IF1_BOARD:
+            case DeviceIdType_e::DEVICE_ID_IF2_BOARD:
             case DeviceIdType_e::DEVICE_ID_IF3_BOARD: {
+                ret = interfaceDevice->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_ERROR("Interface set protocol data failed!");
+                }
                 break;
             }
 

@@ -80,7 +80,6 @@ int ComputeDeviceCtrl::Open()
         };
 
 
-        /* 创建上位机Mongoose轮询线程 */
         MasterCtrlThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlThread, this));
         if (!MasterCtrlThread_) {
             FWLOG_ERROR("Thread MasterCtrlThread create failed!");

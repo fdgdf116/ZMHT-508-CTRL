@@ -34,7 +34,7 @@ typedef enum DeviceIdType_e {
     DEVICE_ID_SAVE_BOARD  = 0x10,       /**< 存储板 */
     DEVICE_ID_IF1_BOARD  = 0x20,        /**< 焦面板1 */
     DEVICE_ID_IF2_BOARD  = 0x21,        /**< 焦面板2 */
-    DEVICE_ID_IF3_BOARD  = 0x23,        /**< 焦面板3 */
+    DEVICE_ID_IF3_BOARD  = 0x22,        /**< 焦面板3 */
     DEVICE_ID_AI_BOARD   = 0x30,        /**< AI板 */
     DEVICE_ID_UPPER      = 0x40,        /**< 上位机, 实际协议好像没有上位机设备ID，这里只是主控板用于转发标识，不用与实际组包 */
 }DeviceIdType_e;
@@ -77,6 +77,22 @@ typedef enum MasterCtrlCMDIdType_e {
 
     CTRL_CMD_TELEMETRY          = 0x1111,       /**< 获取遥测 */
 }MasterCtrlCMDIdType_e; 
+
+/**
+ * @brief 接口板指令ID枚举
+ */
+typedef enum InterfaceCtrlCMDIdType_e {
+    INTERFACE_CMD_START_PHOTO                   = 0x0000,       /**< 开始相机采集 */
+    INTERFACE_CMD_PHOTO_MODE_SELECT             = 0x0001,       /**< 相机模式选择 */
+    INTERFACE_CMD_PHOTO_KB_CALIB_ENABLE         = 0x0100,       /**< KB矫正使能 */
+    INTERFACE_CMD_PHOTO_TDI_CALIB_ENABLE        = 0x0200,       /**< TDI矫正使能 */
+    INTERFACE_CMD_PHOTO_CALIBE_ENABLE           = 0X0300,       /**< 矫正开关 */
+    INTERFACE_CMD_PHOTO_FRAME_EXT               = 0x0400,       /**< 图传下传通道图像抽帧比 */
+    INTERFACE_CMD_PHOTO_CHANNEL_SELECT          = 0x0401,       /**< 图传下传通道相机选择 */
+    INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
+    INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
+
+}InterfaceCtrlCMDIdType_e;
 
 
 /**

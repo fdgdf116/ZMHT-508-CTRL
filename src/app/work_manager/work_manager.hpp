@@ -16,6 +16,7 @@
 #include "comm_device_upper.hpp"
 #include "compute_device_ai.hpp"
 #include "compute_device_ctrl.hpp"
+#include "compute_device_interface.hpp"
 
 #define RECV_DATA_QUEUE_SIZE                 (10)    /**< 接收数据队列深度 */
 
@@ -39,7 +40,7 @@ public:
      * @return int
      * @retval 参考app_config.h中错误码定义
      */
-    int ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr);
+    int ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr, DeviceSharedPtr InterfacePtr);
 
 
     /**
@@ -83,6 +84,7 @@ private:
     DeviceSharedPtr UpperPtr_;
     DeviceSharedPtr AiPtr_;
     DeviceSharedPtr CtrlPtr_;
+    DeviceSharedPtr InterfacePtr_;
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    recvDataQueue_;    /**< 接收数据队列 */
 
