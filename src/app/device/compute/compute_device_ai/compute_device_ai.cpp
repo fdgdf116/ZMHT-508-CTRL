@@ -13,13 +13,17 @@
 #include <iomanip>
 #include <functional>
 
+#include "work_manager.hpp"
+
 #include "thread.hpp"
 
 /**
  * @brief 构造函数
  */
 ComputeDeviceAI::ComputeDeviceAI() : AiMongoosePoll_(nullptr),
-                                    AiMongoosePollQuite_(true)
+                                    AiMongoosePollQuite_(true),
+                                    AiDataParse_(nullptr),
+                                    AiDataParseQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "AI Board";
@@ -32,6 +36,17 @@ ComputeDeviceAI::ComputeDeviceAI() : AiMongoosePoll_(nullptr),
     device_.ip = "172.17.215.5";
     device_.port = "9010";
     
+    rawDataQueue_ = std::make_unique<BlockQueue<AiDataType_t>>(AI_RAW_DATA_QUEUE_SIZE);
+    if (!rawDataQueue_) {
+        FWLOG_ERROR("rawDataQueue_ make failed!");
+    }
+
+    rawDataParseVector_ = std::make_unique<std::vector<char>>();
+    if (!rawDataParseVector_) {
+        FWLOG_ERROR("rawDataParseVector_ make failed!");
+    }
+    rawDataParseVector_->reserve(AI_RAW_DATA_PARSE_VECTOR_SIZE);
+
 }
 
 /**
@@ -64,6 +79,16 @@ int ComputeDeviceAI::Open()
         } else {
             AiMongoosePollQuite_ = false;
         }
+
+        /* 创建AI板数据解析线程 */
+        AiDataParse_ = new std::thread(std::bind(&ComputeDeviceAI::AiDataParseThread, this));
+        if (!AiDataParse_) {
+            FWLOG_ERROR("Thread AiDataParseThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            AiDataParseQuite_ = false;
+        }
        
       
         status = DEVICE_STATUS_NORMAL;
@@ -83,7 +108,9 @@ int ComputeDeviceAI::Open()
 int ComputeDeviceAI::Close()
 {
     AiMongoosePollQuite_ = true;
+    AiDataParseQuite_ = true;
     DestoryThread(AiMongoosePoll_);
+    DestoryThread(AiDataParse_);
 
     FWLOG_INFO("Start release compute device AI Resources.");
     return FW_SUCCESS;
@@ -144,7 +171,7 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
             case AiDeviceCMDIdType_e::AI_CMD_IMAGE_TRANS:
             case AiDeviceCMDIdType_e::AI_CMD_STATUS_GET: {
                 /* 原始数据透传 */
-                if (!mg_send(device_.connect, data.frame.data(), data.frame.size())) {
+                if (!mg_send(device_.peerConnect, data.frame.data(), data.frame.size())) {
                     FWLOG_ERROR("Ai device mg_send failed!");
                     ret = FW_ERROR;
                 } else {
@@ -268,18 +295,156 @@ void ComputeDeviceAI::AiMgHandler(struct mg_connection *c, int ev, void *ev_data
         /* 设置下连接状态 */
         userPtr->device_.connState = CONN_STATE_CONNECTED;
 
+        /* 设置下对端连接句柄，用与发送 */
+        userPtr->device_.peerConnect = c;
+
     } else if (ev == MG_EV_READ) {
         /* 接收数据 */
         struct mg_str *msg = (struct mg_str *)ev_data;
-        FWLOG_INFO_HEX(msg->ptr, msg->len);
 
+        // 分包数量
+        int packetNum = (msg->len + AI_RAW_DATA_BUF_SIZE - 1) / AI_RAW_DATA_BUF_SIZE;
 
+        AiDataType_t data = {0};
 
-            
+        /* 分包入队 */
+        for (int i = 0; i < packetNum; i++) {
+            // 原始数据偏移位置
+            size_t pos = i * AI_RAW_DATA_BUF_SIZE;
+
+            if (i == (packetNum - 1)) {
+                // 最后一包长度
+                size_t lastPacketLen = msg->len - pos;
+
+                memcpy(data.rawData, msg->ptr + pos, lastPacketLen);
+                data.len = lastPacketLen;
+            } else {
+
+                memcpy(data.rawData, msg->ptr + pos, AI_RAW_DATA_BUF_SIZE);
+                data.len = AI_RAW_DATA_BUF_SIZE;
+            }
+
+            if (userPtr->rawDataQueue_) {
+                userPtr->rawDataQueue_->push_back(data);
+            } else {
+                FWLOG_ERROR("AiMgHandler push back failed, rawDataQueue is nullptr!");
+            }
+        }
 
     } else if (ev == MG_EV_CLOSE) {
         userPtr->device_.connState = CONN_STATE_RECONNECTING;
     } else if (ev == MG_EV_ERROR) {
         userPtr->device_.connState = CONN_STATE_RECONNECTING;
     }
+}
+
+
+/**
+ * @brief AI板数据解析线程
+ */
+void ComputeDeviceAI::AiDataParseThread(void)
+{
+    FWLOG_INFO("AiDataParseThread Enter...");
+
+    AiDataType_t tmpData = {0};
+    bool ret = false;
+
+    UpperDataProtocolType_t protocolData = {0};
+
+
+    while (!AiDataParseQuite_)
+    {
+        /* 获取一次原始数据 */
+        if (!rawDataQueue_->wait_for(tmpData, 100)) {
+            continue;
+        } 
+
+        /* 原始数据追加写入缓冲 */
+        rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+        FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
+
+        while (FindOnePacketData(protocolData.frame))
+        {
+            protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
+            protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
+            protocolData.len = protocolData.frame[4];
+            protocolData.devId = protocolData.frame[5];
+            protocolData.cmdId = (protocolData.frame[6] << 8) | protocolData.frame[7];
+            protocolData.checkSum = protocolData.frame.back();
+
+            /**
+             * @note AI板给的遥测设备ID为主控板，这里将其修改为上位机，用于WorkManagerRecvThread正确转发
+             *      实际这里存在问题，上位机无法识别是谁的遥测数据
+             */
+            if (protocolData.head == UPPER_NET_CMD_HEAD_TEL) {
+                protocolData.devId = DEVICE_ID_UPPER;
+            }
+
+
+#if COMPUTE_DEVICE_AI_DEBUG_EN
+            FWLOG_INFO("Head    :%04X", protocolData.head);
+            FWLOG_INFO("Count   :%04X", protocolData.count);
+            FWLOG_INFO("Len     :%02X", protocolData.len);
+            FWLOG_INFO("DevId   :%02X", protocolData.devId);
+            FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
+            FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
+            FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+#endif
+
+            /* 数据发送到 WorkManager */
+            WorkManager::GetInstance()->SetProtocolData(protocolData);
+        }
+    }
+
+    FWLOG_INFO("AiDataParseThread Enter...");
+}
+
+
+/**
+ * @brief 缓冲区中寻找一包完整数据
+ * @param [out] frameOut: 完整帧数据
+ * @return bool
+ * @retval true: 存在完整数据
+ * @retval false: 不存在完整数据
+ */
+bool ComputeDeviceAI::FindOnePacketData(std::vector<uint8_t> &frameOut)
+{
+    bool ret = false;
+    char hightBit = 0;
+    char lowBit = 0;
+
+    frameOut.clear();
+ 
+    while (1)
+    {   
+        if (rawDataParseVector_->size() < UPPER_DATA_MIN_LEN) {
+            // 缓冲区字节数量小于最小字节，退出等待下一轮
+            ret = false;
+            break;
+        } 
+
+        uint16_t head = (((uint8_t)rawDataParseVector_->at(0)) << 8) | ((uint8_t)rawDataParseVector_->at(1));
+        if (head != UPPER_NET_CMD_HEAD_CTL && head != UPPER_NET_CMD_HEAD_TEL) {
+            // 帧头不正确,踢出一个字节
+            rawDataParseVector_->erase(rawDataParseVector_->begin());
+            continue; 
+        }
+
+        uint8_t len = rawDataParseVector_->at(4);
+
+        if (rawDataParseVector_->size() < (len + 2)) {
+            // 缓冲区字节数量不满足len要求，退出等待下一轮
+            ret = false;
+            break;
+        }
+
+        // 拆出完整一帧
+        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+        ret = true;
+        break;
+
+    }
+
+    return ret;
 }

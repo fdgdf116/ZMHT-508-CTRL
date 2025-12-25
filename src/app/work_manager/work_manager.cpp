@@ -160,16 +160,22 @@ void WorkManager::WorkManagerRecvThread(void)
             }
 
             case DeviceIdType_e::DEVICE_ID_AI_BOARD: {
-                FWLOG_DEBUG("Recv Upper -> AI data");
-                FWLOG_DEBUG_HEX(tmpData.frame.data(), tmpData.frame.size());
-
                 ret = aiDevice->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Upper -> AI set protocol data failed!");
+                    FWLOG_ERROR("AI set protocol data failed!");
                 }
 
                 break;
             }
+
+            case DeviceIdType_e::DEVICE_ID_UPPER: {
+                ret = upperDevice->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_ERROR("Upper set protocol data failed!");
+                }
+
+                break;
+            };
         }
 
 

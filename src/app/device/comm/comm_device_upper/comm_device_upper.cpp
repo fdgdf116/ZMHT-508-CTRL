@@ -143,7 +143,29 @@ int CommDeviceUpper::Ctrl(uint8_t cmd, void *argv, int len)
     return 0;
 }
 
+/**
+ * @brief 写入协议数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
 
+    do {
+        /* 原始数据透传 */
+        if (!mg_send(device_.peerConnect, data.frame.data(), data.frame.size())) {
+            FWLOG_ERROR("Ai device mg_send failed!");
+            ret = FW_ERROR;
+        } else {
+            ret = FW_SUCCESS;
+        }
+        break;
+
+    } while (0);
+
+    return ret;
+}
 
 
 /**
@@ -197,6 +219,10 @@ void CommDeviceUpper::UpperMgHandler(struct mg_connection *c, int ev, void *ev_d
         char remoteAddr[50] = {0};
         mg_straddr(c, remoteAddr, sizeof(remoteAddr));
         FWLOG_INFO("UpperMgHandler new connection accepted! Remote(%s)", remoteAddr);
+
+        /* 设置下对端连接句柄，用于外部线程发送 */
+        userPtr->device_.peerConnect = c;
+
     } else if (ev == MG_EV_READ) {
         /* 接收数据 */
         struct mg_str *msg = (struct mg_str *)ev_data;
@@ -319,7 +345,7 @@ bool CommDeviceUpper::FindOnePacketData(std::vector<uint8_t> &frameOut)
         } 
 
         uint16_t head = (((uint8_t)rawDataParseVector_->at(0)) << 8) | ((uint8_t)rawDataParseVector_->at(1));
-        if (head != 0xEB90) {
+        if (head != UPPER_NET_CMD_HEAD_CTL) {
             // 帧头不正确,踢出一个字节
             rawDataParseVector_->erase(rawDataParseVector_->begin());
             continue; 

@@ -22,6 +22,9 @@
 #define FW_ERROR        (-1)        /**< 通用错误码 */
 
 
+#define UPPER_NET_CMD_HEAD_CTL      (0xEB90)                            /**< 上位机网络协议遥控帧头 */
+#define UPPER_NET_CMD_HEAD_TEL      (0xEBA0)                            /**< 上位机网络协议遥测帧头 */
+
 /**
  * @brief 设备ID枚举
  */
@@ -32,6 +35,7 @@ typedef enum DeviceIdType_e {
     DEVICE_ID_IF2_BOARD  = 0x21,        /**< 焦面板2 */
     DEVICE_ID_IF3_BOARD  = 0x23,        /**< 焦面板3 */
     DEVICE_ID_AI_BOARD   = 0x30,        /**< AI板 */
+    DEVICE_ID_UPPER      = 0x40,        /**< 上位机, 实际协议好像没有上位机设备ID，这里只是主控板用于转发标识，不用与实际组包 */
 }DeviceIdType_e;
 
 /**

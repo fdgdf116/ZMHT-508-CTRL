@@ -19,7 +19,7 @@
 #include "mongoose.h"
 #include "block_queue.hpp"
 
-#define COMM_DEVICE_UPPER_DEBUG_EN                  (1)     /**< 上位机调试打印开关 */
+#define COMM_DEVICE_UPPER_DEBUG_EN                  (0)     /**< 上位机调试打印开关 */
 
 #define UPPER_RAW_DATA_BUF_SIZE                     (1024)  /**< 原始数据buf大小 */
 #define UPPER_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
@@ -34,6 +34,7 @@
 typedef struct UpperDeviceType_t {
     struct mg_mgr mgr;                      /**< Mongoose 句柄 */
     struct mg_connection *connect;          /**< Mongoose 连接句柄 */
+    struct mg_connection *peerConnect;      /**< Mongoose 对端连接句柄 */
     std::string ip;                         /**< 设备IP */
     std::string port;                       /**< 设备Port */
 }UpperDeviceType_t; 
@@ -97,12 +98,11 @@ public:
     int Ctrl(uint8_t cmd, void *argv, int len) override;
 
     /**
-     * @brief 获取协议解析数据
-     * @param [out] data: 解析后的数据
-     * @param [in] time_out: 超时时间
+     * @brief 写入协议数据
+     * @param [in] data: 协议数据
      * @return 参考app_config.h错误码定义
      */
-    int GetProtocolData(UpperDataProtocolType_t &data, int time_out);
+    int SetProtocolData(UpperDataProtocolType_t &data);
 
 private:
 
