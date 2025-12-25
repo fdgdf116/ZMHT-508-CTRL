@@ -11,6 +11,27 @@
 #include "compute_device.hpp"
 
 #include "app_config.h"
+#include "block_queue.hpp"
+
+#include <map>
+#include <functional>
+#include <thread>
+
+#define COMPUTE_DEVICE_CTRL_DEBUG_EN                      (0)     /**<主控板调试打印开关 */
+
+#define MASTER_CTRL_PRO_DATA_QUEUE_SIZE                   (10)    /**< 主控协议数据处理队列深度 */     
+
+
+typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
+
+/**
+ * @brief 主控板遥测数据结构体
+ */
+typedef struct MasterCtrlTelemetryType_t {
+    uint8_t crc_status;                     /**< 遥测校验 */
+    uint8_t photo_power_status;             /**< 相机上下电状态 */
+    uint8_t save_power_status;              /**< 存储板上下电状态 */
+}MasterCtrlTelemetryType_t;
 
 
 class ComputeDeviceCtrl : public ComputeDevice {
@@ -59,8 +80,57 @@ public:
      */
     int Ctrl(uint8_t cmd, void *argv, int len) override;
 
+
+    /**
+     * @brief 写入协议数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolData(UpperDataProtocolType_t &data);
+
 private:
 
+    /**
+     * @brief 主控板线程
+     */
+    void MasterCtrlThread(void);
+
+    /**
+     * @brief 电源控制回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlPower(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
+     * @brief 压缩下穿回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlCompressDown(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
+     * @brief 相机控制回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlCameraCtrl(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 获取遥测回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, void *userData);
+
+private:
+
+    std::thread *MasterCtrlThread_;        /**< 主控板线程句柄 */
+    bool MasterCtrlThreadQuite_;           /**< 主控板线程退出标志 */
+
+    MasterCtrlTelemetryType_t telemetryData;    /**< 主控板遥测数据 */
+
+    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
+
+    std::map<MasterCtrlCMDIdType_e, MasterCtrlCallback> masterCtrlMap_; /**< 主控回调函数表 */
 };
 
 #endif

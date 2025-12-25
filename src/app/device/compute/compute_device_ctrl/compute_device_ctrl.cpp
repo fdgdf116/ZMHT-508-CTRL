@@ -6,7 +6,11 @@
  */
 
 #include "compute_device_ctrl.hpp"
-
+#include "duart.h"
+#include "h_fpga.h"
+#include "thread.hpp"
+#include "util.h"
+#include "work_manager.hpp"
 
 #include <thread>
 #include <chrono>
@@ -15,7 +19,8 @@
 /**
  * @brief 构造函数
  */
-ComputeDeviceCtrl::ComputeDeviceCtrl()
+ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
+                                        MasterCtrlThreadQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "Master Ctrl Board";
@@ -23,6 +28,11 @@ ComputeDeviceCtrl::ComputeDeviceCtrl()
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
     
+    dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(MASTER_CTRL_PRO_DATA_QUEUE_SIZE);
+    if (!dataQueue_) {
+        FWLOG_ERROR("dataQueue_ make failed!");
+    }
+
 }
 
 /**
@@ -46,8 +56,41 @@ int ComputeDeviceCtrl::Open()
 
     do {
 
-        FWLOG_INFO("Start init compute device Master Ctrl Resources.");
-     
+        /* 初始化回调函数表 */
+        masterCtrlMap_ = {
+            { CTRL_CMD_POWER_CAMERA,        &ComputeDeviceCtrl::MasterCtrlPower },
+            { CTRL_CMD_POWER_INTERFACE_1,   &ComputeDeviceCtrl::MasterCtrlPower },
+            { CTRL_CMD_POWER_INTERFACE_2,   &ComputeDeviceCtrl::MasterCtrlPower },
+            { CTRL_CMD_POWER_INTERFACE_3,   &ComputeDeviceCtrl::MasterCtrlPower },
+            { CTRL_CMD_POWER_SAVE,          &ComputeDeviceCtrl::MasterCtrlPower },
+            { CTRL_CMD_POWER_AI,            &ComputeDeviceCtrl::MasterCtrlPower },
+            
+            { CTRL_CMD_COMPRESS_DOWN,       &ComputeDeviceCtrl::MasterCtrlCompressDown },
+            
+            { CTRL_CMD_CAMERA_1,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_2,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_3,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_4,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_5,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_6,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_7,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_CAMERA_8,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+
+            { CTRL_CMD_TELEMETRY,           &ComputeDeviceCtrl::MasterCtrlGetTelemetry }
+        };
+
+
+        /* 创建上位机Mongoose轮询线程 */
+        MasterCtrlThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlThread, this));
+        if (!MasterCtrlThread_) {
+            FWLOG_ERROR("Thread MasterCtrlThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            MasterCtrlThreadQuite_ = false;
+        }
+
+        FWLOG_INFO("Start init compute device Master Ctrl Resources success.");     
 
         status = DEVICE_STATUS_NORMAL;
 
@@ -63,6 +106,9 @@ int ComputeDeviceCtrl::Open()
  */
 int ComputeDeviceCtrl::Close()
 {
+    MasterCtrlThreadQuite_ = true;
+    DestoryThread(MasterCtrlThread_);
+
     FWLOG_INFO("Start release compute device Master Ctrl Resources.");
     return 0;
 }
@@ -95,4 +141,259 @@ int ComputeDeviceCtrl::Ctrl(uint8_t cmd, void *argv, int len)
 {
     FWLOG_WARN("No support Ctrl");
     return 0;
+}
+
+
+/**
+ * @brief 写入协议数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceCtrl::SetProtocolData(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+
+        if (!dataQueue_) {
+            FWLOG_ERROR("The dataQueue_ is nullptr!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        if (dataQueue_->full()) {
+            UpperDataProtocolType_t tmpData;
+            dataQueue_->wait(tmpData);
+            FWLOG_WARN("The dataQueue_ is overflow!");
+        }
+
+        dataQueue_->push_back(data);
+
+    } while (0);
+
+    return ret;
+}
+
+
+/**
+ * @brief 主控板线程
+ */
+void ComputeDeviceCtrl::MasterCtrlThread(void)
+{
+    bool res = false;
+    UpperDataProtocolType_t protocolData = {0};
+
+
+    while (!MasterCtrlThreadQuite_) {   
+
+        /* 等待投递数据 */
+        res = dataQueue_->wait_for(protocolData, 200);
+        if (!res) {
+            continue;
+        }
+
+        /* 根据命令ID执行对应回调函数 */
+        auto it = masterCtrlMap_.find((MasterCtrlCMDIdType_e)protocolData.cmdId);
+        if(it != masterCtrlMap_.end()){
+            MasterCtrlCallback function = it->second;
+            if(function != NULL){
+
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+                FWLOG_INFO("Head    :%04X", protocolData.head);
+                FWLOG_INFO("Count   :%04X", protocolData.count);
+                FWLOG_INFO("Len     :%02X", protocolData.len);
+                FWLOG_INFO("DevId   :%02X", protocolData.devId);
+                FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
+                FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
+                FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+#endif
+
+                function(protocolData, this);
+            } else {
+                FWLOG_ERROR("The %04X cmd callback function is nullptr!", protocolData.cmdId);
+                continue;
+            }
+
+        } else {
+            FWLOG_ERROR("Can't find %04X match callback functin!", protocolData.cmdId);
+            continue;
+        }
+
+    }
+}
+
+
+/**
+ * @brief 电源控制回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *userData)
+{
+
+    int regValue = 0;
+    int regAddr = 0;
+    uint8_t cmd = data.frame.at(8);
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+
+    FWLOG_INFO("The MasterCtrlPower callback enter!");
+
+    do {
+        auto fpgaMan = hardware::FpgaMan::GetInstance();
+        if (!fpgaMan) {
+            FWLOG_ERROR("Get hardware::FpgaMan instance failed!");
+            break;
+        }
+
+        switch(data.cmdId){
+            case CTRL_CMD_POWER_CAMERA: {
+                regValue = (cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0000;   // TODO: 相机控制地址暂时未知，不设置相机
+
+                /* 设置相机上下电状态，用于遥测回复 */
+                computeCtrl->telemetryData.photo_power_status = cmd;
+
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_CMD_POWER_INTERFACE_1: {
+                regValue = (cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0100;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_CMD_POWER_INTERFACE_2: {
+                regValue = (cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0104;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_CMD_POWER_INTERFACE_3: {
+                regValue = (cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0108;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_CMD_POWER_SAVE: {
+                regValue = (cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x0110;
+                fpgaMan->WriteFpga(regAddr, regValue);
+
+                /* 设置存储板上下电状态，用于遥测回复 */
+                computeCtrl->telemetryData.save_power_status = cmd;
+
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+            }
+            case CTRL_CMD_POWER_AI:
+                regValue = (cmd == 0xFF) ? 1 : 0;
+                regAddr = 0x010C;
+                fpgaMan->WriteFpga(regAddr, regValue);
+                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                break;
+
+            default: {
+                FWLOG_ERROR("The %04X type not power ctrl ID!", data.cmdId);
+                break;
+            }
+        }
+    } while (0);
+}
+
+
+/**
+ * @brief 压缩下穿回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The MasterCtrlCompressDown callback enter!");
+}
+
+
+/**
+ * @brief 相机控制回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlCameraCtrl(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The MasterCtrlCameraCtrl callback enter!");
+}
+
+
+/**
+ * @brief 获取遥测回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, void *userData)
+{
+    unsigned char telemetryBuf[256] = {0};
+    UpperDataProtocolType_t telemetryProData = {0};
+    int pos = 0;
+
+    static uint16_t countNum = 0;
+    const uint8_t cmdLen = 10;
+
+    uint8_t crc = 0;
+    int crcOffset = 0;
+
+    const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_TEL);
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+    uint16_t tmp = 0;
+
+    FWLOG_INFO("The MasterCtrlGetTelemetry callback enter!");
+
+    do {
+        MasterCtrlTelemetryType_t telemetry = {
+            .crc_status = 0,
+            .photo_power_status = computeCtrl->telemetryData.photo_power_status,
+            .save_power_status = computeCtrl->telemetryData.save_power_status
+        };
+
+        memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
+
+        memcpy(telemetryBuf + pos, &frameHead, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        
+        tmp = ntohs(countNum);
+        memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        /**
+         * @note CRC计算范围暂不清楚，暂定 数据长度(1) + 设备ID(1) + 指令ID(2) + 数据内容(3)
+         */
+        crcOffset = pos;
+
+        memcpy(telemetryBuf + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &data.devId, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        tmp = ntohs(data.cmdId);
+        memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryBuf + pos, &telemetry.crc_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &telemetry.photo_power_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &telemetry.save_power_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
+        memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        countNum ++;
+
+        telemetryProData.frame.insert(telemetryProData.frame.end(), telemetryBuf, telemetryBuf + pos);
+        telemetryProData.devId = DEVICE_ID_UPPER;
+
+        /* 数据发送到 WorkManager */
+        WorkManager::GetInstance()->SetProtocolData(telemetryProData);
+
+    } while (0);
 }

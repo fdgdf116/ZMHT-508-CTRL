@@ -53,6 +53,31 @@ typedef enum AiDeviceCMDIdType_e {
 
 }AiDeviceCMDIdType_e;
     
+/**
+ * @brief 主控板指令ID枚举
+ */
+typedef enum MasterCtrlCMDIdType_e {
+    CTRL_CMD_POWER_CAMERA       = 0x0000,       /**< 相机电源控制 */
+    CTRL_CMD_POWER_INTERFACE_1  = 0x0001,       /**< 接口板1电源控制 */
+    CTRL_CMD_POWER_INTERFACE_2  = 0x0002,       /**< 接口板2电源控制 */
+    CTRL_CMD_POWER_INTERFACE_3  = 0x0003,       /**< 接口板3电源控制 */
+    CTRL_CMD_POWER_SAVE         = 0x0004,       /**< 存储板电源控制 */
+    CTRL_CMD_POWER_AI           = 0x0005,       /**< AI板电源控制 */
+
+    CTRL_CMD_COMPRESS_DOWN      = 0x0100,       /**< 压缩下传控制 */
+
+    CTRL_CMD_CAMERA_1           = 0x0200,       /**< 相机1控制 */
+    CTRL_CMD_CAMERA_2           = 0x0201,       /**< 相机2控制 */
+    CTRL_CMD_CAMERA_3           = 0x0202,       /**< 相机3控制 */
+    CTRL_CMD_CAMERA_4           = 0x0203,       /**< 相机4控制 */
+    CTRL_CMD_CAMERA_5           = 0x0204,       /**< 相机5控制 */
+    CTRL_CMD_CAMERA_6           = 0x0205,       /**< 相机6控制 */
+    CTRL_CMD_CAMERA_7           = 0x0206,       /**< 相机7控制 */
+    CTRL_CMD_CAMERA_8           = 0x0207,       /**< 相机8控制 */
+
+    CTRL_CMD_TELEMETRY          = 0x1111,       /**< 获取遥测 */
+}MasterCtrlCMDIdType_e; 
+
 
 /**
  * @brief 上位机数据协议结构体

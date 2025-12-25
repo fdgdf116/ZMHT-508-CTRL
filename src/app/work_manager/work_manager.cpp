@@ -42,7 +42,7 @@ WorkManager::~WorkManager()
  * @return int
  * @retval 参考app_config.h中错误码定义
  */
-int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr)
+int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr)
 {
     int ret = FW_SUCCESS;
 
@@ -50,6 +50,7 @@ int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr)
 
         UpperPtr_ = UpperPtr;
         AiPtr_ = AiPtr;
+        CtrlPtr_ = CtrlPtr;
 
 
         /* 创建工作管理接收线程 */
@@ -124,8 +125,14 @@ void WorkManager::WorkManagerRecvThread(void)
         workManagerRecvQuite_ = true;
     }
 
+    if (!CtrlPtr_) {
+        FWLOG_ERROR("Ctrl device ptr is null, please check Ctrl open!");
+        workManagerRecvQuite_ = true;
+    }
+
     auto upperDevice = std::dynamic_pointer_cast<CommDeviceUpper>(UpperPtr_);
     auto aiDevice = std::dynamic_pointer_cast<ComputeDeviceAI>(AiPtr_);
+    auto ctrlDevice = std::dynamic_pointer_cast<ComputeDeviceCtrl>(CtrlPtr_);
 
 
     while (!workManagerRecvQuite_)
@@ -140,6 +147,10 @@ void WorkManager::WorkManagerRecvThread(void)
             // TODO: 调用对应设备的转发接口
 
             case DeviceIdType_e::DEVICE_ID_MASTER_CTRL: {
+                ret = ctrlDevice->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_ERROR("Msater ctrl set protocol data failed!");
+                }
                 break;
             }
 

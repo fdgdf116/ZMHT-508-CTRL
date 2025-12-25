@@ -74,7 +74,7 @@ int MainCtrlServer::MainCtrlServerStart()
             break;
         }
 
-        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_);
+        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_, computeDeviceCtrl_);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MainCtrlServerStart workManager server start failed!");
             ret = FW_ERROR;
