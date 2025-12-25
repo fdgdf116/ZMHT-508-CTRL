@@ -19,12 +19,11 @@
 #include "mongoose.h"
 #include "block_queue.hpp"
 
-#define COMM_DEVICE_UPPER_DEBUG_EN                  (0)     /**< 上位机调试打印开关 */
+#define COMM_DEVICE_UPPER_DEBUG_EN                  (1)     /**< 上位机调试打印开关 */
 
 #define UPPER_RAW_DATA_BUF_SIZE                     (1024)  /**< 原始数据buf大小 */
 #define UPPER_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
 #define UPPER_RAW_DATA_PARSE_VECTOR_SIZE            (1024)  /**< 原始数据解析向量深度 */
-#define UPPER_PARSE_DATA_QUEUE_SIZE                 (10)    /**< 解析后数据队列深度 */
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
@@ -146,7 +145,6 @@ private:
 
     std::unique_ptr<BlockQueue<UpperDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
-    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    parseDataQueue_;    /**< 解析后数据队列 */
 };
 
 

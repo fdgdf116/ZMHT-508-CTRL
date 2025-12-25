@@ -14,6 +14,7 @@
 #include <functional>
 
 #include "thread.hpp"
+#include "work_manager.hpp"
 
 /**
  * @brief 构造函数
@@ -43,11 +44,6 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
         FWLOG_ERROR("rawDataParseVector_ make failed!");
     }
     rawDataParseVector_->reserve(UPPER_RAW_DATA_PARSE_VECTOR_SIZE);
-
-    parseDataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(UPPER_PARSE_DATA_QUEUE_SIZE);
-    if (!parseDataQueue_) {
-        FWLOG_ERROR("parseDataQueue_ make failed!");
-    }
 }
 
 /**
@@ -147,16 +143,6 @@ int CommDeviceUpper::Ctrl(uint8_t cmd, void *argv, int len)
     return 0;
 }
 
-/**
- * @brief 获取协议解析数据
- * @param [out] data: 解析后的数据
- * @param [in] time_out: 超时时间
- * @return 参考app_config.h错误码定义
- */
-int CommDeviceUpper::GetProtocolData(UpperDataProtocolType_t &data, int time_out)
-{
-    return (parseDataQueue_->wait_for(data, time_out)) ? FW_SUCCESS : FW_ERROR;
-}
 
 
 
@@ -299,7 +285,8 @@ void CommDeviceUpper::UpperDataParseThread(void)
             FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
 #endif
 
-            parseDataQueue_->push_back(protocolData);
+            /* 数据发送到 WorkManager */
+            WorkManager::GetInstance()->SetProtocolData(protocolData);
         }
     }
 

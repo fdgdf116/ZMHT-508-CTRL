@@ -6,6 +6,7 @@
  */
 
 #include "main_ctrl_server.hpp"
+#include "work_manager.hpp"
 
 /**
  * @brief 构造函数
@@ -40,6 +41,12 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", UPPER_COMM_TYPE_NAME);
         }
 
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", AI_BOARD_TYPE_NAME);
+        }
+
+
 #if 0
         /* 设备始化 */
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
@@ -47,16 +54,27 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME);
         }
 
-        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
-        if (ret != FW_SUCCESS) {
-            FWLOG_WARN("Main ctrl create %s failed!", AI_BOARD_TYPE_NAME);
-        }
+
 
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME);
         }
 #endif
+
+        auto workManager = WorkManager::GetInstance();
+        if (!workManager) {
+            FWLOG_ERROR("MainCtrlServerStart get WorkManager instance failed!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("MainCtrlServerStart workManager server start failed!");
+            ret = FW_ERROR;
+            break;
+        }
 
     } while (0);
 
@@ -74,11 +92,14 @@ int MainCtrlServer::MainCtrlServerStop()
 {   
 
     MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
 #if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
-    MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
 #endif
+
+    auto workManager = WorkManager::GetInstance();
+    workManager->ServerStop();
 
     return FW_SUCCESS;
 }

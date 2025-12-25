@@ -51,6 +51,7 @@ typedef enum AiDeviceCMDIdType_e {
 
 /**
  * @brief 上位机数据协议结构体
+ * @note EB90帧头格式
  */
 typedef struct UpperDataProtocolType_t {
     uint16_t    head;               /**< 协议头 */
