@@ -11,7 +11,7 @@
 #include <cerrno>
 #include <cstring>
 
-#define FW_LOG_ZLOG_ENABLE          (1)     /**< 使用zlog作为固件日志模块开关 */
+#define FW_LOG_ZLOG_ENABLE          (0)     /**< 使用zlog作为固件日志模块开关 */
 
 #if (!FW_LOG_ZLOG_ENABLE)
 #define FWLOG_INFO(format, ...)     fprintf(stdout, "[INFO] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
