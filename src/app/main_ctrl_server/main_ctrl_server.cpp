@@ -46,6 +46,11 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", AI_BOARD_TYPE_NAME);
         }
 
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, MASTER_CTL_BOARD_TYPE_NAME, this->computeDeviceCtrl_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", MASTER_CTL_BOARD_TYPE_NAME);
+        }
+
 
 #if 0
         /* 设备始化 */
@@ -93,6 +98,7 @@ int MainCtrlServer::MainCtrlServerStop()
 
     MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, MASTER_CTL_BOARD_TYPE_NAME, this->computeDeviceCtrl_);
 #if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);

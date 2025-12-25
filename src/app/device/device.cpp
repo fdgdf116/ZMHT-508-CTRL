@@ -5,6 +5,7 @@
 #include "compute_device_interface.hpp"
 #include "comm_device_upper.hpp"
 #include "sensor_device_geosun.hpp"
+#include "compute_device_ctrl.hpp"
 
 
 /**
@@ -27,6 +28,8 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
                     device = std::make_shared<ComputeDeviceSave>();
                 } else if (name == INTERFACE_BOARD_TYPE_NAME){
                     device = std::make_shared<ComputeDeviceInterface>();
+                } else if (name == MASTER_CTL_BOARD_TYPE_NAME) {
+                    device = std::make_shared<ComputeDeviceCtrl>();
                 } else {
                     ;
                 }

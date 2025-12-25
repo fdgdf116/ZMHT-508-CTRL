@@ -62,7 +62,7 @@ int ComputeDeviceInterface::Open()
  */
 int ComputeDeviceInterface::Close()
 {
-    FWLOG_INFO("Start release compute device Save Resources.");
+    FWLOG_INFO("Start release compute device Interface Resources.");
     return 0;
 }
 

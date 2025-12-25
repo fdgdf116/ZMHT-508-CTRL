@@ -14,6 +14,7 @@
 #define AI_BOARD_TYPE_NAME                      "AI_Board"              /**< AI板类型名称 */
 #define SAVE_BOARD_TYPE_NAME                    "Save_Board"            /**< 存储板类型名称 */
 #define INTERFACE_BOARD_TYPE_NAME               "Interface_Board"       /**< 接口板类型名称 */
+#define MASTER_CTL_BOARD_TYPE_NAME              "Master_Ctrl_board"     /**< 主控板类型名称 */
 #define UPPER_COMM_TYPE_NAME                    "Upper_Comm"            /**< 上位机通信类型名称 */
 #define GEOSUN_POS_TYPE_NAME                    "Geosun_Pos"            /**< 际上惯导类型名称 */
 
