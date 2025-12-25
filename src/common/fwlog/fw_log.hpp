@@ -18,6 +18,39 @@
 #define FWLOG_WARN(format, ...)     fprintf(stdout, "[WARN] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
 #define FWLOG_ERROR(format, ...)    fprintf(stdout, "[ERROR] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
 #define FWLOG_DEBUG(format, ...)    fprintf(stdout, "[DEBUG] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
+
+#define FWLOG_INFO_HEX(buffer, len)     do { \
+    fprintf(stdout, "[INFO] %s:%d HEX[%zu]: ", __func__, __LINE__, (size_t)(len)); \
+    for (size_t i = 0; i < (size_t)(len); i++) { \
+        fprintf(stdout, "%02X ", ((const unsigned char*)(buffer))[i]); \
+    } \
+    fprintf(stdout, "\n"); \
+} while(0)
+
+#define FWLOG_WARN_HEX(buffer, len)     do { \
+    fprintf(stdout, "[WARN] %s:%d HEX[%zu]: ", __func__, __LINE__, (size_t)(len)); \
+    for (size_t i = 0; i < (size_t)(len); i++) { \
+        fprintf(stdout, "%02X ", ((const unsigned char*)(buffer))[i]); \
+    } \
+    fprintf(stdout, "\n"); \
+} while(0)
+
+#define FWLOG_ERROR_HEX(buffer, len)    do { \
+    fprintf(stdout, "[ERROR] %s:%d HEX[%zu]: ", __func__, __LINE__, (size_t)(len)); \
+    for (size_t i = 0; i < (size_t)(len); i++) { \
+        fprintf(stdout, "%02X ", ((const unsigned char*)(buffer))[i]); \
+    } \
+    fprintf(stdout, "\n"); \
+} while(0)
+
+#define FWLOG_DEBUG_HEX(buffer, len)    do { \
+    fprintf(stdout, "[DEBUG] %s:%d HEX[%zu]: ", __func__, __LINE__, (size_t)(len)); \
+    for (size_t i = 0; i < (size_t)(len); i++) { \
+        fprintf(stdout, "%02X ", ((const unsigned char*)(buffer))[i]); \
+    } \
+    fprintf(stdout, "\n"); \
+} while(0)
+
 #else
 
 #include "zlog/zlog.h"
