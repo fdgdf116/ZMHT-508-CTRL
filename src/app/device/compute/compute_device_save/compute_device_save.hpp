@@ -26,6 +26,11 @@
 #define SAVE_PRO_DATA_QUEUE_SIZE                   (10)    /**< 存储板协议数据投递队列深度 */ 
 
 
+#define SAVE_INTERNAL_CMD_HEAD                     (0x03CCF0FF)    /**< 存储板命令帧头 */
+
+#define SAVE_RECORD_FILE_PATH                       "/run/media/mmcblk0p3/"
+
+
 typedef std::function<void(UpperDataProtocolType_t &, void*)> SaveCallback;  /**< 存储板命令处理回调函数 */
 
 /**
@@ -49,6 +54,19 @@ typedef struct SaveDataType_t {
    size_t len;                                /**< 数据长度 */
 }SaveDataType_t;
 
+
+/**
+ * @brief 存储板请求结构体
+ */
+typedef struct SaveRequestType_t {//
+	int cmd_code;                   /**< 命令同步字 */
+	int length;                     /**< 命令数据长度 */
+	unsigned short count;           /**< 命令计数器 */
+	unsigned short index;           /**< 命令类型 */
+	unsigned int crc;               /**< 校验和 */ 
+	unsigned short ori_index;       /**< ? */
+	unsigned short des_index;       /**< ? */
+}SaveRequestType_t;
 
 
 class ComputeDeviceSave : public ComputeDevice {
@@ -159,6 +177,17 @@ private:
      * @param [in] data: 协议数据
      */
     static void SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
+     * @brief 获取XML路径下所有寄存器
+     * @note 参考陈佳豪输出存储板代码
+     * @param [in] base_path: XML路径字符串
+     * @param [out] msg_data: 存储获取到的寄存器信息
+     * @return int > 0 成功， < 0 失败
+     */
+    int GetRegistersInPath(const std::string& base_path, char * msg_data);
+
 
 private:
     SaveDeviceType_t device_;               /**< 存储板设备结构体 */

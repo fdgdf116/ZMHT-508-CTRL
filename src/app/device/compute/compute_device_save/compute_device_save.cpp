@@ -14,6 +14,9 @@
 #include <functional>
 
 #include "thread.hpp"
+#include "x_hardware.h"
+#include "net_tools.hpp"
+#include "work_manager.hpp"
 
 /**
  * @brief 构造函数
@@ -354,6 +357,7 @@ void ComputeDeviceSave::SaveDataParseThread(void)
     FWLOG_INFO("SaveDataParseThread Enter...");
 
     SaveDataType_t tmpData = {0};
+    UpperDataProtocolType_t protocolData = {0};
 
     while (!SaveDataParseQuite_) {
 
@@ -366,6 +370,9 @@ void ComputeDeviceSave::SaveDataParseThread(void)
 
 
 
+
+        /* 数据发送到 WorkManager */
+        WorkManager::GetInstance()->SetProtocolData(protocolData);
 
     }
 
@@ -427,6 +434,83 @@ void ComputeDeviceSave::SaveSubmitProcThread(void)
  */
 void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The SaveRecordStart callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+    int msgLen = sizeof(SaveRequestType_t) + (1024 * sizeof(char));
+    char * msg = nullptr;
+    int regCnt = 0;
+
+    uint8_t payload = data.frame.at(8);
+    
+
+    do {
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        request->cmd_code   = ntohl(SAVE_INTERNAL_CMD_HEAD);
+        request->count      = ntohs(0x0001);
+        request->index      = ntohs(0x0400);
+        request->crc        = ntohl(0x00000000);
+
+        for(int ch = 0; ch < 8; ch++)
+        {
+            regCnt = 0;
+            std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
+            regCnt = computeSave->GetRegistersInPath(path, msg + sizeof(SaveRequestType_t));
+            request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
+            if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + regCnt * (sizeof(unsigned long) + sizeof(int)))) {
+                FWLOG_ERROR("Save device mg_send failed!");
+                goto RET_FREE;
+            }
+        }
+
+        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0", msg + sizeof(SaveRequestType_t));
+        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
+        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+
+
+        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0", msg + sizeof(SaveRequestType_t));
+        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
+        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+
+#if 1
+        /* send */
+        request->index = ntohs(0x0200);
+        request->length = ntohl(0x8 + sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
+    
+
+        // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
+        // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)msg_ori+(sizeof(Request_508_proc)));
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = ntohl((int)payload);
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t) + sizeof(int)) = ntohl(0x1);//开启标志
+
+        memcpy((char *)(msg + sizeof(SaveRequestType_t) + sizeof(int) + sizeof(int)), SAVE_RECORD_FILE_PATH, sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
+        // *(char *)(msg+sizeof(Request)+sizeof(int)+sizeof(int)) = SAVE_RECORD_FILE_PATH;//开启标志
+        FWLOG_INFO("memcpy path: %s, len: %ld", SAVE_RECORD_FILE_PATH, sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
+        if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+#endif
+
+    } while (0);
+
+RET_FREE:
+
+    if (msg) {
+        free(msg);
+    }
 
 }
 
@@ -437,6 +521,69 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
  */
 void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The SaveRecordStop callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+    int msgLen = sizeof(SaveRequestType_t) + (1024 * sizeof(char));
+    char * msg = nullptr;
+    int regCnt = 0;
+    uint8_t payload = data.frame.at(8);
+
+    do {
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        request->cmd_code = ntohl(SAVE_INTERNAL_CMD_HEAD);
+        request->count  = ntohs(0x0001);
+        request->index  = ntohs(0x0400);
+        request->crc    = ntohl(0x00000000);
+
+        // HardwareXml * x_hw = HardwareXml::GetInstance();
+        // /* 1.Init Nvme */
+        // int set_mps = 7;
+        // for(int i=0;i<NCQ_NUM;i++){
+        // unsigned long nvme_addr, xdma_ctrl_addr;int nvme_size, xdma_size;ret=0;
+        // std::string tmp = "/system/hardware/nvme_controler/index_" + std::to_string(i);
+        // ret |= x_hw->GetAttributeByInt64(tmp.data(), "nvme_addr", &nvme_addr);
+		// ret |= x_hw->GetAttributeByInt(tmp.data(), "nvme_size", &nvme_size);
+		// ret |= x_hw->GetAttributeByInt64(tmp.data(), "xdma_ctrl_addr", &xdma_ctrl_addr);
+		// ret |= x_hw->GetAttributeByInt(tmp.data(), "xdma_size", &xdma_size);
+
+        regCnt = computeSave->GetRegistersInPath("/system/StopSystem/mod_seq_0/reg_seq_0", msg + sizeof(SaveRequestType_t));
+        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
+        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+
+#if 1
+        /* send */
+        request->index = ntohs(0x0200);
+        request->length = ntohl(0x00000008);
+
+        // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
+        // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)msg_ori+(sizeof(Request_508_proc)));
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = ntohl((int)payload);
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t) + sizeof(int)) = ntohl(0x0);//停止标志
+
+        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
+        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+#endif 
+
+    } while (0);
+
+RET_FREE:
+    if (msg) {
+        free(msg);
+    }
+  
 
 }
 
@@ -446,6 +593,46 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
  */
 void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The SaveDeleteFile callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+    char * msg = nullptr;
+    int regCnt = 0;
+    int msgLen = sizeof(SaveRequestType_t) + data.len;
+
+    do {
+       //换头？
+#if 1
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        request->cmd_code = SAVE_INTERNAL_CMD_HEAD;
+        request->length = ntohl(0x4);
+        request->count = ntohs(0x01);
+        request->index = ntohs(0x301);
+        request->crc = ntohl(0x01);
+
+        /* msg_data fulfill */
+        memcpy(msg + sizeof(SaveRequestType_t), data.frame.data() + 8, msgLen - sizeof(SaveRequestType_t) - 7);
+        // *(unsigned int *)(msg+sizeof(Request)) = (msg_ori+(sizeof(Request_508_proc)));
+
+        if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+#endif 
+
+    } while (0);
+
+RET_FREE:
+    if (msg) {
+        free(msg);
+    }
+
 
 }
 
@@ -455,6 +642,42 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
  */
 void ComputeDeviceSave::SaveGetFileList(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The SaveGetFileList callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+    char * msg = nullptr;
+    int regCnt = 0;
+    int msgLen = sizeof(SaveRequestType_t) + 4 * sizeof(char);
+
+    do {
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        request->cmd_code = ntohl(SAVE_INTERNAL_CMD_HEAD);
+        request->length = ntohl(0x4);
+        request->count = ntohs(0x01);
+        request->index = ntohs(0x303);
+        request->crc = ntohl(0x01);
+
+        /* msg_data fulfill */
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = 0xaa5590eb;
+
+        if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+        
+    } while (0);
+
+RET_FREE:
+    if (msg) {
+        free(msg);
+    }
+
 
 }
 
@@ -465,6 +688,154 @@ void ComputeDeviceSave::SaveGetFileList(UpperDataProtocolType_t &data, void *use
 void ComputeDeviceSave::SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *userData)
 {
 
+    FWLOG_INFO("The SaveAiRecordCtrl callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+    char * msg = nullptr;
+    int regCnt = 0;
+    int msgLen = sizeof(SaveRequestType_t) + data.len;
+    uint8_t payload = data.frame.at(8);
+
+    do {
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        request->cmd_code = ntohl(SAVE_INTERNAL_CMD_HEAD);
+        request->count = ntohs(0x1);
+        request->crc = ntohl(0x0);
+        request->length = ntohl(sizeof(char));
+
+        *(unsigned char *)(msg + sizeof(SaveRequestType_t)) = payload;
+
+        // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
+        // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)ori_msg+(sizeof(Request_508_proc)));
+        FWLOG_INFO("msg_len:%d ori: %02X ", msgLen, payload);
+
+        if(payload == 0x00) {
+            request->index = ntohs(0x601);
+        } else if(payload == 0x01) {
+            request->index = ntohs(0x602);
+        }
+
+        if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+    } while (0);
+
+RET_FREE:
+    if (msg) {
+        free(msg);
+    }
+
+ 
+}
+
+/**
+ * @brief 获取XML路径下所有寄存器
+ * @note 参考陈佳豪输出存储板代码
+ * @param [in] base_path: XML路径字符串
+ * @param [out] msg_data: 存储获取到的寄存器信息
+ * @return int > 0 成功， < 0 失败
+ */
+int ComputeDeviceSave::GetRegistersInPath(const std::string& base_path, char * msg_data)
+{
+    HardwareXml* x_hw = HardwareXml::GetInstance();
+    if (!x_hw) {
+        FWLOG_ERROR("Get hardware xml instance failed!");
+        return -1;
+    }
+    FWLOG_INFO("Get xml path: %s", base_path.c_str());
+
+    int sent_count = 0;
+    int ret = 0, num = 100;
+    ret |= x_hw->GetAttributeByInt(base_path.data(), "num", &num);
+
+    FWLOG_INFO("Get num: %d", num);
+    if (ret != 0) {
+        FWLOG_ERROR("base_path: %s not find", base_path.c_str());
+        return -1;
+    }
+
+    num = num > 100 ? 100 : num;
+    for (int reg_idx = 1; reg_idx <= num; reg_idx++) {  // 假设最多100个寄存器
+        std::string path = base_path + "/reg_" + std::to_string(reg_idx);
+        
+        unsigned long addr = 0;
+        int val = 0;
+        int delay = 0;
+        std::string name;
+        
+        ret = 0;
+        ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
+        ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+
+        ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
+        ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+
+        if (ret != 0) {
+            // 这个索引不存在，停止遍历
+            if (reg_idx > 1) break;  // 至少找到了1个寄存器
+            // log("reg %d not find\r\n", reg_idx);
+            continue;
+        }
+        *(unsigned long *)(msg_data+(reg_idx-1)*(sizeof(unsigned long)+sizeof(int))) = ntohll(addr);
+        *(unsigned int *)(msg_data+(reg_idx-1)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(val);
+ 
+        // 发送寄存器
+        // write_register(addr, val);
+        
+        FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
+        if (delay > 0) {
+            FWLOG_INFO(" (delay=%dms)", delay);
+            // usleep(delay * 1000);
+        }
+        
+        sent_count++;
+    }
+    
+    // 如果数字索引没找到，尝试获取子节点列表
+    if (sent_count == 0) {
+        std::list<std::string> reg_nodes;
+        if (x_hw->GetChildList((char*)base_path.c_str(), &reg_nodes) == 0) {
+            for (const auto& node : reg_nodes) {
+                std::string path = base_path + "/" + node;
+                
+                unsigned long addr = 0;
+                int val = 0;
+                int delay = 0;
+                std::string name;
+                
+                int ret = 0;
+                ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
+                ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+
+                ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
+                ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+                
+                if (ret == 0) {
+                    // write_register(addr, val);
+                    FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
+                    if (delay > 0) {
+                        FWLOG_INFO(" (delay=%dms)", delay);
+                        // usleep(delay * 1000);
+                    }
+                    
+                    sent_count++;
+                }
+                *(unsigned long *)(msg_data+(sent_count-1)*(sizeof(unsigned long)+sizeof(int))) = ntohll(addr);
+                *(unsigned int *)(msg_data+(sent_count-1)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(val);
+ 
+            }
+        }
+    }
+    
+    FWLOG_INFO("Send Total %d regusters", sent_count);
+    return sent_count;
 }
 
 
