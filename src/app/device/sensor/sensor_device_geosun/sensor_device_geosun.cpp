@@ -18,7 +18,9 @@
  * @brief 构造函数
  */
 SensorDeviceGeosun::SensorDeviceGeosun() : GeosunMongoosePoll_(nullptr), 
-                                        GeosunMongoosePollQuite_(true)
+                                        GeosunMongoosePollQuite_(true),
+                                        GeosunDataParse_(nullptr),
+                                        GeosunDataParseQuite_(true)
 {
     manufacturer = "Geosun";
     model = "gSpin310";
@@ -29,6 +31,19 @@ SensorDeviceGeosun::SensorDeviceGeosun() : GeosunMongoosePoll_(nullptr),
     // TODO: 暂时写死，后面使用配置文件方式或宏定义
     device_.ip = "0.0.0.0";
     device_.port = "8080";
+
+
+    rawDataQueue_ = std::make_unique<BlockQueue<GeosunDataType_t>>(GEOSUN_RAW_DATA_QUEUE_SIZE);
+    if (!rawDataQueue_) {
+        FWLOG_ERROR("rawDataQueue_ make failed!");
+    }
+
+
+    rawDataParseVector_ = std::make_unique<std::vector<char>>();
+    if (!rawDataParseVector_) {
+        FWLOG_ERROR("rawDataParseVector_ make failed!");
+    }
+    rawDataParseVector_->reserve(GEOSUN_RAW_DATA_PARSE_VECTOR_SIZE);
 
 }
 
@@ -63,6 +78,18 @@ int SensorDeviceGeosun::Open()
             GeosunMongoosePollQuite_ = false;
         }
 
+
+        /* 创建Geosun数据解析线程 */
+        GeosunDataParse_ = new std::thread(std::bind(&SensorDeviceGeosun::GeosunDataParseThread, this));
+        if (!GeosunDataParse_) {
+            FWLOG_ERROR("Thread GeosunDataParseThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            GeosunDataParseQuite_ = false;
+        }
+
+
         FWLOG_INFO("Start init comm device geosun Resources success.");
 
     } while (0);
@@ -77,7 +104,9 @@ int SensorDeviceGeosun::Open()
 int SensorDeviceGeosun::Close()  
 { 
     GeosunMongoosePollQuite_ = true;
+    GeosunDataParseQuite_ = true;
     DestoryThread(GeosunMongoosePoll_);
+    DestoryThread(GeosunDataParse_);
     FWLOG_INFO("Start release compute device geosun Resources success.");
     return FW_SUCCESS;
 }
@@ -202,13 +231,13 @@ void SensorDeviceGeosun::GeosunMgHandler(struct mg_connection *c, int ev, void *
                 memcpy(data.rawData, msg->ptr + pos, GEOSUN_RAW_DATA_BUF_SIZE);
                 data.len = GEOSUN_RAW_DATA_BUF_SIZE;
             }
-#if 0
+
             if (userPtr->rawDataQueue_) {
                 userPtr->rawDataQueue_->push_back(data);
             } else {
-                FWLOG_ERROR("UpperMgHandler push back failed, rawDataQueue is nullptr!");
+                FWLOG_ERROR("GeosunMgHandler push back failed, rawDataQueue is nullptr!");
             }
-#endif
+
         }
 
     } else if (ev == MG_EV_CLOSE) {
@@ -219,6 +248,107 @@ void SensorDeviceGeosun::GeosunMgHandler(struct mg_connection *c, int ev, void *
         FWLOG_ERROR("GeosunMgHandler event error:%s", (char *)ev_data);
     }
 }
+
+
+/**
+ * @brief Geosun 数据解析线程
+ */
+void SensorDeviceGeosun::GeosunDataParseThread(void)
+{
+
+    FWLOG_INFO("GeosunDataParseThread Enter...");
+
+    GeosunDataType_t rawTmpData = {0};
+
+    std::vector<uint8_t> frameData;
+
+    while (!GeosunDataParseQuite_) {
+        /* 获取一次原始数据 */
+        if (!rawDataQueue_->wait_for(rawTmpData, 100)) {
+            continue;
+        } 
+
+        /* 原始数据追加写入缓冲 */
+        rawDataParseVector_->insert(rawDataParseVector_->end(), rawTmpData.rawData, rawTmpData.rawData + rawTmpData.len);
+
+        while (FindOnePacketData(frameData))
+        {
+            uint16_t mesType = (((uint8_t)frameData.at(2)) << 8) | ((uint8_t)frameData.at(3));
+
+            switch ((GeosunMessageType_e)mesType) {
+                // TODO: 确定下需要哪些数据在解析
+                case GEOSUN_MES_TYPE_GNSS_RAW:
+                case GEOSUN_MES_TYPE_WS_RAW:
+                case GEOSUN_MES_TYPE_GNSS_FORMAT:
+                case GEOSUN_MES_TYPE_IMU_FORMAT:
+                case GEOSUN_MES_TYPE_WS_FORAMT:
+                case GEOSUN_MES_TYPE_POS_RES:
+                default: break;
+                
+
+            }
+        }
+
+
+    }
+
+    FWLOG_INFO("GeosunDataParseThread Exit...");
+}
+
+
+
+/**
+ * @brief 缓冲区中寻找一包完整数据
+ * @param [out] frameOut: 完整帧数据
+ * @return bool
+ * @retval true: 存在完整数据
+ * @retval false: 不存在完整数据
+ */
+bool SensorDeviceGeosun::FindOnePacketData(std::vector<uint8_t> &frameOut)
+{
+#define GEOSUN_DATA_MIN_LEN                     (6)     /**<  GEOSUN 数据最小长度,目的寻找出帧头和数据长度字段 */
+    bool ret = false;
+    char hightBit = 0;
+    char lowBit = 0;
+
+    frameOut.clear();
+ 
+    while (1)
+    {   
+
+        if (rawDataParseVector_->size() < GEOSUN_DATA_MIN_LEN) {
+            // 缓冲区字节数量小于最小字节，退出等待下一轮
+            ret = false;
+            break;
+        } 
+
+        uint16_t head = (((uint8_t)rawDataParseVector_->at(0)) << 8) | ((uint8_t)rawDataParseVector_->at(1));
+        if (head != GEOSUN_DATA_HEAD) {
+            // 帧头不正确,踢出一个字节
+            rawDataParseVector_->erase(rawDataParseVector_->begin());
+            continue; 
+        }
+
+        uint8_t len = (((uint8_t)rawDataParseVector_->at(4)) << 8) | ((uint8_t)rawDataParseVector_->at(5));
+
+        if (rawDataParseVector_->size() < (len + 6)) {
+            // 缓冲区字节数量不满足len要求，退出等待下一轮
+            ret = false;
+            break;
+        }
+
+        // 拆出完整一帧
+        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 6);
+        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 6);
+        ret = true;
+        break;
+
+    }
+
+    return ret;
+}
+
+
 
 
 

@@ -57,6 +57,11 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME);
         }
 
+        ret = MainCtrlCreateDevice(DEVICE_SENOR, GEOSUN_POS_TYPE_NAME, this->sensorDeviceGeosun_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", GEOSUN_POS_TYPE_NAME);
+        }
+
 #if 0
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
         if (ret != FW_SUCCESS) {
@@ -97,6 +102,7 @@ int MainCtrlServer::MainCtrlServerStop()
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, MASTER_CTL_BOARD_TYPE_NAME, this->computeDeviceCtrl_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
+    MainCtrlDestoryDevice(DEVICE_SENOR, GEOSUN_POS_TYPE_NAME, this->sensorDeviceGeosun_);
 #if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
 #endif

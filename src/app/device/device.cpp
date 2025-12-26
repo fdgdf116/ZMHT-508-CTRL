@@ -39,7 +39,7 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
             case DEVICE_SENOR:
             {
                 if (name == GEOSUN_POS_TYPE_NAME) {
-                    ;//device = std::make_shared<ComputeDeviceAI>();
+                    device = std::make_shared<SensorDeviceGeosun>();
                 } else {
                     ;
                 }
