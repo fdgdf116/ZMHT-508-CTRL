@@ -42,7 +42,7 @@ WorkManager::~WorkManager()
  * @return int
  * @retval 参考app_config.h中错误码定义
  */
-int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr, DeviceSharedPtr InterfacePtr)
+int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr, DeviceSharedPtr InterfacePtr, DeviceSharedPtr SavePtr)
 {
     int ret = FW_SUCCESS;
 
@@ -52,6 +52,7 @@ int WorkManager::ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, De
         AiPtr_ = AiPtr;
         CtrlPtr_ = CtrlPtr;
         InterfacePtr_ = InterfacePtr;
+        SavePtr_ = SavePtr;
 
 
         /* 创建工作管理接收线程 */
@@ -136,10 +137,17 @@ void WorkManager::WorkManagerRecvThread(void)
         workManagerRecvQuite_ = true;
     }
 
+    if (!SavePtr_) {
+        FWLOG_ERROR("Save device ptr is null, please check Save open!");
+        workManagerRecvQuite_ = true;
+    }
+
+
     auto upperDevice = std::dynamic_pointer_cast<CommDeviceUpper>(UpperPtr_);
     auto aiDevice = std::dynamic_pointer_cast<ComputeDeviceAI>(AiPtr_);
     auto ctrlDevice = std::dynamic_pointer_cast<ComputeDeviceCtrl>(CtrlPtr_);
     auto interfaceDevice = std::dynamic_pointer_cast<ComputeDeviceInterface>(InterfacePtr_);
+    auto saveDevice = std::dynamic_pointer_cast<ComputeDeviceSave>(SavePtr_);
 
 
     while (!workManagerRecvQuite_)
@@ -151,8 +159,7 @@ void WorkManager::WorkManagerRecvThread(void)
 
         switch (tmpData.devId) {
 
-            // TODO: 调用对应设备的转发接口
-
+            /* 调用对应设备的转发接口 */
             case DeviceIdType_e::DEVICE_ID_MASTER_CTRL: {
                 ret = ctrlDevice->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
@@ -162,6 +169,10 @@ void WorkManager::WorkManagerRecvThread(void)
             }
 
             case DeviceIdType_e::DEVICE_ID_SAVE_BOARD: {
+                ret = saveDevice->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_ERROR("Save set protocol data failed!");
+                }
                 break;
             }
 
@@ -191,7 +202,7 @@ void WorkManager::WorkManagerRecvThread(void)
                 }
 
                 break;
-            };
+            }
         }
 
 

@@ -86,13 +86,28 @@ typedef enum InterfaceCtrlCMDIdType_e {
     INTERFACE_CMD_PHOTO_MODE_SELECT             = 0x0001,       /**< 相机模式选择 */
     INTERFACE_CMD_PHOTO_KB_CALIB_ENABLE         = 0x0100,       /**< KB矫正使能 */
     INTERFACE_CMD_PHOTO_TDI_CALIB_ENABLE        = 0x0200,       /**< TDI矫正使能 */
-    INTERFACE_CMD_PHOTO_CALIBE_ENABLE           = 0X0300,       /**< 矫正开关 */
+    INTERFACE_CMD_PHOTO_CALIBE_ENABLE           = 0x0300,       /**< 矫正开关 */
     INTERFACE_CMD_PHOTO_FRAME_EXT               = 0x0400,       /**< 图传下传通道图像抽帧比 */
     INTERFACE_CMD_PHOTO_CHANNEL_SELECT          = 0x0401,       /**< 图传下传通道相机选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
 
 }InterfaceCtrlCMDIdType_e;
+
+/**
+ * @brief 存储板指令ID枚举
+ */
+typedef enum SaveCtrlCMDIdType_e {
+    SAVE_CMD_RECORD_START   = 0x0000,       /**< 开始记录 */
+    SAVE_CMD_RECORD_STOP    = 0x0100,       /**< 停止记录 */
+    SAVE_CMD_DELETE_FILE    = 0x0200,       /**< 删除文件 */
+    SAVE_CMD_GET_FILE_LIST  = 0x0300,       /**< 获取文件列表 */
+
+    SAVE_CMD_UNKNOW_CMD     = 0x0400,       /**< 未知命令，暂时保留此ID */
+
+    SAVE_CMD_AI_RECORD_CTRL = 0x0600,       /**< AI板记录控制 */
+}SaveCtrlCMDIdType_e;
+
 
 
 /**

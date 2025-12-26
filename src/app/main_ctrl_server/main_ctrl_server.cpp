@@ -62,12 +62,10 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", GEOSUN_POS_TYPE_NAME);
         }
 
-#if 0
         ret = MainCtrlCreateDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", SAVE_BOARD_TYPE_NAME);
         }
-#endif
 
         auto workManager = WorkManager::GetInstance();
         if (!workManager) {
@@ -76,7 +74,7 @@ int MainCtrlServer::MainCtrlServerStart()
             break;
         }
 
-        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_, computeDeviceCtrl_, computeDeviceInterface_);
+        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_, computeDeviceCtrl_, computeDeviceInterface_, computeDeviceSave_);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MainCtrlServerStart workManager server start failed!");
             ret = FW_ERROR;
@@ -103,9 +101,7 @@ int MainCtrlServer::MainCtrlServerStop()
     MainCtrlDestoryDevice(DEVICE_COMPUTE, MASTER_CTL_BOARD_TYPE_NAME, this->computeDeviceCtrl_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
     MainCtrlDestoryDevice(DEVICE_SENOR, GEOSUN_POS_TYPE_NAME, this->sensorDeviceGeosun_);
-#if 0
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
-#endif
 
     auto workManager = WorkManager::GetInstance();
     workManager->ServerStop();
