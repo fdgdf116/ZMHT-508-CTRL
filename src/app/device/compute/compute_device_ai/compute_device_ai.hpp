@@ -22,15 +22,6 @@
 #define AI_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
 #define AI_RAW_DATA_PARSE_VECTOR_SIZE            (1024)  /**< 原始数据解析向量深度 */
 
-/**
- * @brief 连接状态枚举
- */
-typedef enum ConnStateType_e {
-    CONN_STATE_DISCONNECTED,                /**< 断开连接 */
-    CONN_STATE_CONNECTING,                  /**< 连接中 */
-    CONN_STATE_CONNECTED,                   /**< 已连接 */
-    CONN_STATE_RECONNECTING,                /**< 重新连接 */
-}ConnStateType_e;
 
 /**
  * @brief AI板设备结构体

@@ -16,6 +16,7 @@
 
 #include <thread>
 #include <map>
+#include <functional>
 
 #define COMPUTE_DEVICE_INTERFACE_DEBUG_EN                       (0)         /**< 接口板调试打印开关 */
 
