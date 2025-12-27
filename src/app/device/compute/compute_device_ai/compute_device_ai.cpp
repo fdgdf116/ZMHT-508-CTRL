@@ -158,11 +158,13 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
     do {
         switch (data.cmdId) {
             case AiDeviceCMDIdType_e::AI_CMD_FPGA: {
+                FWLOG_WARN("This %04X command id is not supported!", data.cmdId);
 
                 break;
             }
 
             case AiDeviceCMDIdType_e::AI_CMD_AI: {
+                FWLOG_WARN("This %04X command id is not supported!", data.cmdId);
 
                 break;
             }
