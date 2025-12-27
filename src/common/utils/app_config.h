@@ -19,6 +19,8 @@
 #define GEOSUN_POS_TYPE_NAME                    "Geosun_Pos"            /**< 际上惯导类型名称 */
 
 
+#define HOST_NET_INTERFACE_NAME                 "eth0"                  /**< 主机网卡名称 */
+
 #define FW_SUCCESS      (0)         /**< 操作成功 */
 #define FW_ERROR        (-1)        /**< 通用错误码 */
 

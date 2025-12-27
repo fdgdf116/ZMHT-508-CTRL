@@ -15,6 +15,7 @@
 
 #include "thread.hpp"
 #include "work_manager.hpp"
+#include "net_tools.hpp"
 
 /**
  * @brief 构造函数
@@ -29,10 +30,6 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
     version = "";
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
-    
-    // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "192.168.245.130";
-    device_.port = "9010";
 
     rawDataQueue_ = std::make_unique<BlockQueue<UpperDataType_t>>(UPPER_RAW_DATA_QUEUE_SIZE);
     if (!rawDataQueue_) {
@@ -66,6 +63,19 @@ int CommDeviceUpper::Open()
     int ret = FW_SUCCESS;
     
     do {
+
+        /* 获取主机IP，用于创建TCP server */
+        std::string hostIp = "";
+        ret = GetIpAddrForInterface(HOST_NET_INTERFACE_NAME, hostIp);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Get host ip failed, from %s interface!", HOST_NET_INTERFACE_NAME);
+            ret = FW_ERROR;
+            break;
+        } else {
+            device_.ip = hostIp;
+            device_.port = UPPER_DEVICE_NET_PORT;
+        }
+
         /* 创建上位机Mongoose轮询线程 */
         UpperMongoosePoll_ = new std::thread(std::bind(&CommDeviceUpper::UpperMongoosePollThread, this));
         if (!UpperMongoosePoll_) {

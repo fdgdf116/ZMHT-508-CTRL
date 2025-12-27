@@ -27,6 +27,9 @@
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
+//TODO: 暂时写死，后面使用配置文件方式或宏定义
+#define UPPER_DEVICE_NET_PORT                       "9010"  /**< 上位机设备网络端口 */
+
 /**
  * @brief 上位机设备结构体
  * @note 存放上位机Net相关参数

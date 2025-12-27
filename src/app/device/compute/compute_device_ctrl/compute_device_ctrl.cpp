@@ -388,6 +388,7 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
         countNum ++;
 
+        telemetryProData.frame.clear();
         telemetryProData.frame.insert(telemetryProData.frame.end(), telemetryBuf, telemetryBuf + pos);
         telemetryProData.devId = DEVICE_ID_UPPER;
 
