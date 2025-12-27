@@ -10,8 +10,10 @@
 
 #include <cerrno>
 #include <cstring>
+#include <sstream>
+#include <iomanip>
 
-#define FW_LOG_ZLOG_ENABLE          (0)     /**< 使用zlog作为固件日志模块开关 */
+#define FW_LOG_ZLOG_ENABLE          (1)     /**< 使用zlog作为固件日志模块开关 */
 
 #if (!FW_LOG_ZLOG_ENABLE)
 #define FWLOG_INFO(format, ...)     fprintf(stdout, "[INFO] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
@@ -96,22 +98,6 @@ public:
     bool FWLogInit();
 
 
-    /**
-     * @brief 固件日志输出
-     * @param [in] level: 日志等级
-     * @param [in] format: 格式化字符串r
-     */
-    void FWLogOut(FwLogLevelType_e level, const char *format, ...);
-
-
-    /**
-     * @brief 固件日志十六进制输出
-     * @param [in] level: 日志等级
-     * @param [in] buffer: 数据指针
-     * @param [in] len: 数据长度
-     */
-    void FWLogOutHex(FwLogLevelType_e level, const char *buffer, size_t len);
-
 private:
 
     /**
@@ -127,16 +113,55 @@ private:
     DECLARE_SINGLETON(FWLog)
 };
 
+#define FWLOG_INFO(format, ...)     dzlog_info(format, ##__VA_ARGS__) 
+#define FWLOG_WARN(format, ...)     dzlog_warn(format, ##__VA_ARGS__)
+#define FWLOG_ERROR(format, ...)    dzlog_error(format, ##__VA_ARGS__)
+#define FWLOG_DEBUG(format, ...)    dzlog_debug(format, ##__VA_ARGS__)
 
-#define FWLOG_INFO(format, ...)     FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_INFO, format, ##__VA_ARGS__)
-#define FWLOG_WARN(format, ...)     FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_WARN, format, ##__VA_ARGS__)
-#define FWLOG_ERROR(format, ...)    FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_ERROR, format, ##__VA_ARGS__)
-#define FWLOG_DEBUG(format, ...)    FWLog::GetInstance()->FWLogOut(FW_LOG_LEVEL_DEBUG, format, ##__VA_ARGS__)
 
-#define FWLOG_INFO_HEX(buffer, len)     FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_INFO, buffer, len)
-#define FWLOG_WARN_HEX(buffer, len)     FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_WARN, buffer, len)
-#define FWLOG_ERROR_HEX(buffer, len)    FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_ERROR, buffer, len)
-#define FWLOG_DEBUG_HEX(buffer, len)    FWLog::GetInstance()->FWLogOutHex(FW_LOG_LEVEL_DEBUG, buffer, len)
+#define FWLOG_INFO_HEX(buffer, len) \
+    do { \
+        std::stringstream ss; \
+        ss << std::hex << std::setfill('0'); \
+        for (size_t i = 0; i < (size_t)(len); ++i) { \
+            ss << std::setw(2) << static_cast<int>(static_cast<uint8_t>((buffer)[i])) << " "; \
+            if (((i + 1) % 16) == 0) ss << "\n"; \
+        } \
+        dzlog_info("%s", ss.str().c_str()); \
+    } while(0)
+
+#define FWLOG_WARN_HEX(buffer, len) \
+    do { \
+        std::stringstream ss; \
+        ss << std::hex << std::setfill('0'); \
+        for (size_t i = 0; i < (size_t)(len); ++i) { \
+            ss << std::setw(2) << static_cast<int>(static_cast<uint8_t>((buffer)[i])) << " "; \
+            if (((i + 1) % 16) == 0) ss << "\n"; \
+        } \
+        dzlog_warn("%s", ss.str().c_str()); \
+    } while(0)
+
+#define FWLOG_ERROR_HEX(buffer, len) \
+    do { \
+        std::stringstream ss; \
+        ss << std::hex << std::setfill('0'); \
+        for (size_t i = 0; i < (size_t)(len); ++i) { \
+            ss << std::setw(2) << static_cast<int>(static_cast<uint8_t>((buffer)[i])) << " "; \
+            if (((i + 1) % 16) == 0) ss << "\n"; \
+        } \
+        dzlog_error("%s", ss.str().c_str()); \
+    } while(0)
+
+#define FWLOG_DEBUG_HEX(buffer, len) \
+    do { \
+        std::stringstream ss; \
+        ss << std::hex << std::setfill('0'); \
+        for (size_t i = 0; i < (size_t)(len); ++i) { \
+            ss << std::setw(2) << static_cast<int>(static_cast<uint8_t>((buffer)[i])) << " "; \
+            if (((i + 1) % 16) == 0) ss << "\n"; \
+        } \
+        dzlog_debug("%s", ss.str().c_str()); \
+    } while(0)
 
 
 #endif
