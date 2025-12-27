@@ -334,6 +334,9 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
     int pos = 0;
 
     static uint16_t countNum = 0;
+    /**
+     * @note 遥测数据总长12字节,去除头2个字节,因此len长度应该是10
+     */
     const uint8_t cmdLen = 10;
 
     uint8_t crc = 0;
@@ -358,14 +361,14 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         memcpy(telemetryBuf + pos, &frameHead, sizeof(uint16_t));
         pos += sizeof(uint16_t);
         
+        /**
+         * @note CRC计算范围暂不清楚，暂定 除去帧头所有字节计算
+         */
+        crcOffset = pos;
+
         tmp = ntohs(countNum);
         memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
         pos += sizeof(uint16_t);
-
-        /**
-         * @note CRC计算范围暂不清楚，暂定 数据长度(1) + 设备ID(1) + 指令ID(2) + 数据内容(3)
-         */
-        crcOffset = pos;
 
         memcpy(telemetryBuf + pos, &cmdLen, sizeof(uint8_t));
         pos += sizeof(uint8_t);
@@ -390,6 +393,11 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
         telemetryProData.frame.clear();
         telemetryProData.frame.insert(telemetryProData.frame.end(), telemetryBuf, telemetryBuf + pos);
+
+        /**
+         * @note 这里修改telemetryProData的设备ID为上位机，用于WorkManagerRecvThread能够正确转发
+         *       实际telemetryProData.frame原始数据内设备ID依然是主控板ID
+         */
         telemetryProData.devId = DEVICE_ID_UPPER;
 
         /* 数据发送到 WorkManager */

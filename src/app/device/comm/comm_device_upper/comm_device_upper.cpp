@@ -363,15 +363,20 @@ bool CommDeviceUpper::FindOnePacketData(std::vector<uint8_t> &frameOut)
 
         uint8_t len = rawDataParseVector_->at(4);
 
-        if (rawDataParseVector_->size() < (len + 2)) {
+        /**
+         * @note: len表示除去帧头的所有字节长度, 因此len + 2表示一帧完整数据应该的长度
+         */
+        size_t completeFrameLen = len + 2;
+
+        if (rawDataParseVector_->size() < completeFrameLen) {
             // 缓冲区字节数量不满足len要求，退出等待下一轮
             ret = false;
             break;
         }
 
         // 拆出完整一帧
-        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
-        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + completeFrameLen);
+        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + completeFrameLen);
         ret = true;
         break;
 
