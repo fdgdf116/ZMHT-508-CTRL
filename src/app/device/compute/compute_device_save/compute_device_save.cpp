@@ -43,6 +43,12 @@ ComputeDeviceSave::ComputeDeviceSave() : SaveMongoosePoll_(nullptr),
         FWLOG_ERROR("rawDataQueue_ make failed!");
     }
 
+    rawDataParseVector_ = std::make_unique<std::vector<char>>();
+    if (!rawDataParseVector_) {
+        FWLOG_ERROR("rawDataParseVector_ make failed!");
+    }
+    rawDataParseVector_->reserve(SAVE_RAW_DATA_PARSE_VECTOR_SIZE);
+
     dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(SAVE_PRO_DATA_QUEUE_SIZE);
     if (!dataQueue_) {
         FWLOG_ERROR("dataQueue_ make failed!");
@@ -358,6 +364,7 @@ void ComputeDeviceSave::SaveDataParseThread(void)
 
     SaveDataType_t tmpData = {0};
     UpperDataProtocolType_t protocolData = {0};
+    SaveRespondProtocolType_t saveRespond = {0};
 
     while (!SaveDataParseQuite_) {
 
@@ -366,17 +373,98 @@ void ComputeDeviceSave::SaveDataParseThread(void)
             continue;
         } 
 
-        // TODO: 数据解析  存储板过来的数据协议和上位机是不一样的，需要转换
 
+        /* 原始数据追加写入缓冲 */
+        rawDataQueue_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+        FWLOG_DEBUG_HEX(rawDataQueue_->data(), rawDataQueue_->size());
 
+        /* 解析出一包存储板的回复数据 */
+        while (FindOnePacketData(saveRespond.frame))
+        {
 
+            saveRespond.head = (saveRespond.frame[0] << 24) | (saveRespond.frame[1] << 16) | \
+                                (saveRespond.frame[2] << 8) | saveRespond.frame[3];
+            saveRespond.len = (saveRespond.frame[4] << 24) | (saveRespond.frame[5] << 16) | \
+                                (saveRespond.frame[6] << 8) | saveRespond.frame[7];
+            saveRespond.count = (saveRespond.frame[8] << 8) | saveRespond.frame[9];
+            saveRespond.cmdId = (saveRespond.frame[10] << 8) | saveRespond.frame[11];
+            saveRespond.checkSum = (saveRespond.frame[12] << 24) | (saveRespond.frame[13] << 16) | \
+                                (saveRespond.frame[14] << 8) | saveRespond.frame[15]; 
 
-        /* 数据发送到 WorkManager */
-        WorkManager::GetInstance()->SetProtocolData(protocolData);
+#if COMPUTE_DEVICE_SAVE_DEBUG_EN
+            FWLOG_INFO("Head    :%04X", saveRespond.head);
+            FWLOG_INFO("Len     :%04X", saveRespond.len);
+            FWLOG_INFO("Count   :%02X", saveRespond.count);
+            FWLOG_INFO("CmdId   :%02X", saveRespond.cmdId);
+            FWLOG_INFO("CheckSum:%04X", saveRespond.checkSum);
+            FWLOG_INFO_HEX((char *)saveRespond.frame.data(), saveRespond.frame.size());
+#endif
+            
+            // TODO: 暂不清楚收到的数据如何处理，是否需要协议转换，直接转发给上位机，还是根据命令ID转发
+
+            // /* 数据发送到 WorkManager */
+            // WorkManager::GetInstance()->SetProtocolData(protocolData);
+        }
 
     }
 
     FWLOG_INFO("SaveDataParseThread Exit...");
+}
+
+
+
+/**
+ * @brief 缓冲区中寻找一包完整数据
+ * @param [out] frameOut: 完整帧数据
+ * @return bool
+ * @retval true: 存在完整数据
+ * @retval false: 不存在完整数据
+ */
+bool ComputeDeviceSave::FindOnePacketData(std::vector<uint8_t> &frameOut)
+{
+    bool ret = false;
+
+    frameOut.clear();
+ 
+    while (1)
+    {   
+        if (rawDataParseVector_->size() < SAVE_DATA_MIN_LEN) {
+            // 缓冲区字节数量小于最小字节，退出等待下一轮
+            ret = false;
+            break;
+        } 
+
+        uint32_t head = ((uint8_t)rawDataParseVector_->at(0) << 24) | ((uint8_t)rawDataParseVector_->at(1) << 16) | \
+                        ((uint8_t)rawDataParseVector_->at(2) << 8) | (uint8_t)rawDataParseVector_->at(3);
+        if (head != SAVE_INTERNAL_CMD_HEAD && head != SAVE_INTERNAL_RECV_HEAD) {
+            // 帧头不正确,踢出一个字节
+            rawDataParseVector_->erase(rawDataParseVector_->begin());
+            continue; 
+        }
+
+        uint32_t len = ((uint8_t)rawDataParseVector_->at(4) << 24) | ((uint8_t)rawDataParseVector_->at(5) << 16) | \
+                        ((uint8_t)rawDataParseVector_->at(6) << 8) | (uint8_t)rawDataParseVector_->at(7);
+
+        /**
+         * @note: len表示除去帧头的所有字节长度, 因此len + 4表示一帧完整数据应该的长度
+         */
+        size_t completeFrameLen = len + 4;
+
+        if (rawDataParseVector_->size() < completeFrameLen) {
+            // 缓冲区字节数量不满足len要求，退出等待下一轮
+            ret = false;
+            break;
+        }
+
+        // 拆出完整一帧
+        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + completeFrameLen);
+        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + completeFrameLen);
+        ret = true;
+        break;
+
+    }
+
+    return ret;
 }
 
 

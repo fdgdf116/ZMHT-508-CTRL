@@ -22,11 +22,15 @@
 
 #define SAVE_RAW_DATA_BUF_SIZE                     (1024)  /**< 原始数据buf大小 */
 #define SAVE_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
+#define SAVE_RAW_DATA_PARSE_VECTOR_SIZE            (1024)  /**< 原始数据解析向量深度 */
 
 #define SAVE_PRO_DATA_QUEUE_SIZE                   (10)    /**< 存储板协议数据投递队列深度 */ 
 
+#define SAVE_DATA_MIN_LEN                          (16)    /**< 存储板数据最小长度 */
+
 
 #define SAVE_INTERNAL_CMD_HEAD                     (0x03CCF0FF)    /**< 存储板命令帧头 */
+#define SAVE_INTERNAL_RECV_HEAD                    (0x05CCF0FF)    /**< 存储板回复帧头 */
 
 #define SAVE_RECORD_FILE_PATH                       "/run/media/mmcblk0p3/"
 
@@ -67,6 +71,31 @@ typedef struct SaveRequestType_t {//
 	unsigned short ori_index;       /**< ? */
 	unsigned short des_index;       /**< ? */
 }SaveRequestType_t;
+
+
+/**
+ * @brief 存储板回复协议数据
+ */
+typedef struct SaveRespondProtocolType_t {
+    uint32_t head;                              /**< 帧头 */
+    uint32_t len;                               /**< 数据长度, 除去帧头、长度、计数、命令ID、校验的长度 */
+    uint16_t count;                             /**< 帧计数 */
+    uint16_t cmdId;                             /**< 命令ID */
+    uint32_t checkSum;                          /**< 校验和 */
+
+    std::vector<char> fram;                     /**< 原始数据 */
+}SaveRespondProtocolType_t;
+
+/**
+ * @brief 存储板内部协议命令ID枚举
+ */
+typedef enum SaveInternalCMDIdType_e {
+
+    SAVE_INT_CMD_CREATE_FILE_DIR = 0x0501,      /**< EMMC创建文件或目录 */
+    SAVE_INT_CMD_DELETE_FILE_DIR = 0x0502,      /**< EMMC删除文件或目录 */
+    SAVE_INT_CMD_RENAME_FILE_DIR = 0x0503,      /**< EMMC重命名文件或目录 */
+    SAVE_INT_CMD_GET_FILE_LIST   = 0x0504,      /**< EMMC获取文件列表 */
+}SaveInternalCMDIdType_e;
 
 
 class ComputeDeviceSave : public ComputeDevice {
@@ -144,6 +173,16 @@ private:
     void SaveDataParseThread(void);
 
     /**
+     * @brief 缓冲区中寻找一包完整数据
+     * @param [out] frameOut: 完整帧数据
+     * @return bool
+     * @retval true: 存在完整数据
+     * @retval false: 不存在完整数据
+     */
+    bool FindOnePacketData(std::vector<uint8_t> &frameOut);
+
+
+    /**
      * @brief 存储板投递数据处理线程
      */
     void SaveSubmitProcThread(void);
@@ -202,6 +241,7 @@ private:
     bool SaveSubmitProcQuite_;              /**< 存储板投递数据处理线程退出标志 */   
 
     std::unique_ptr<BlockQueue<SaveDataType_t>>       rawDataQueue_;   /**< 原始数据队列 */
+    std::unique_ptr<std::vector<char>>         rawDataParseVector_;    /**< 原始数据解析向量 */
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
 
 
