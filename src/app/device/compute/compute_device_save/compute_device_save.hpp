@@ -83,7 +83,7 @@ typedef struct SaveRespondProtocolType_t {
     uint16_t cmdId;                             /**< 命令ID */
     uint32_t checkSum;                          /**< 校验和 */
 
-    std::vector<char> fram;                     /**< 原始数据 */
+    std::vector<uint8_t> fram;                     /**< 原始数据 */
 }SaveRespondProtocolType_t;
 
 /**
@@ -91,10 +91,21 @@ typedef struct SaveRespondProtocolType_t {
  */
 typedef enum SaveInternalCMDIdType_e {
 
-    SAVE_INT_CMD_CREATE_FILE_DIR = 0x0501,      /**< EMMC创建文件或目录 */
-    SAVE_INT_CMD_DELETE_FILE_DIR = 0x0502,      /**< EMMC删除文件或目录 */
-    SAVE_INT_CMD_RENAME_FILE_DIR = 0x0503,      /**< EMMC重命名文件或目录 */
-    SAVE_INT_CMD_GET_FILE_LIST   = 0x0504,      /**< EMMC获取文件列表 */
+    SAVE_INT_CMD_WRITE_PLAN_OP  = 0x0200,       /**< 写盘操作 */
+
+    SAVE_INT_CMD_DELETE_FILE_DIR = 0x0301,      /**< 删除文件或目录 */
+    SAVE_INF_CMD_GET_FILE_LIST   = 0x0303,      /**< 获取文件列表 */
+
+    SAVE_INT_CMD_WRITE_FPGA_REG = 0x0400,       /**< 写FPGA寄存器 */
+    SAVE_INT_CMD_READ_FPGA_REG  = 0x0401,       /**< 读FPGA寄存器 */
+
+    SAVE_INT_CMD_EMMC_CREATE_FILE_DIR = 0x0501,      /**< EMMC创建文件或目录 */
+    SAVE_INT_CMD_EMMC_DELETE_FILE_DIR = 0x0502,      /**< EMMC删除文件或目录 */
+    SAVE_INT_CMD_EMMC_RENAME_FILE_DIR = 0x0503,      /**< EMMC重命名文件或目录 */
+    SAVE_INT_CMD_EMMC_GET_FILE_LIST   = 0x0504,      /**< EMMC获取文件列表 */
+
+    SAVE_INT_CMD_AI_CTRL_START   = 0x0601,      /**< AI板控制开始传输 */
+    SAVE_INT_CMD_AI_CTRL_STOP    = 0x0602,      /**< AI板控制停止传输 */
 }SaveInternalCMDIdType_e;
 
 
@@ -180,6 +191,23 @@ private:
      * @retval false: 不存在完整数据
      */
     bool FindOnePacketData(std::vector<uint8_t> &frameOut);
+
+
+    /**
+     * @brief 构建获取文件列表命令协议数据
+     * @param [out] proData: 构建后的协议数据
+     * @param [in] saveRespon: 解析后的存储板回复数据
+     * @return 参考app_config.h错误码定义
+     */
+    int MakeGetFileListProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon);
+
+    /**
+     * @brief 构建AI控制命令协议数据
+     * @param [out] proData: 构建后的协议数据
+     * @param [in] saveRespon: 解析后的存储板回复数据
+     * @return 参考app_config.h错误码定义
+     */
+    int MakeAiCtrlProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon);
 
 
     /**

@@ -17,6 +17,7 @@
 #include "x_hardware.h"
 #include "net_tools.hpp"
 #include "work_manager.hpp"
+#include "util.h"
 
 /**
  * @brief 构造函数
@@ -366,6 +367,8 @@ void ComputeDeviceSave::SaveDataParseThread(void)
     UpperDataProtocolType_t protocolData = {0};
     SaveRespondProtocolType_t saveRespond = {0};
 
+    int ret = FW_SUCCESS;
+
     while (!SaveDataParseQuite_) {
 
         /* 获取一次原始数据 */
@@ -375,35 +378,65 @@ void ComputeDeviceSave::SaveDataParseThread(void)
 
 
         /* 原始数据追加写入缓冲 */
-        rawDataQueue_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
-        FWLOG_DEBUG_HEX(rawDataQueue_->data(), rawDataQueue_->size());
+        rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+        FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
 
         /* 解析出一包存储板的回复数据 */
-        while (FindOnePacketData(saveRespond.frame))
+        while (FindOnePacketData(saveRespond.fram))
         {
 
-            saveRespond.head = (saveRespond.frame[0] << 24) | (saveRespond.frame[1] << 16) | \
-                                (saveRespond.frame[2] << 8) | saveRespond.frame[3];
-            saveRespond.len = (saveRespond.frame[4] << 24) | (saveRespond.frame[5] << 16) | \
-                                (saveRespond.frame[6] << 8) | saveRespond.frame[7];
-            saveRespond.count = (saveRespond.frame[8] << 8) | saveRespond.frame[9];
-            saveRespond.cmdId = (saveRespond.frame[10] << 8) | saveRespond.frame[11];
-            saveRespond.checkSum = (saveRespond.frame[12] << 24) | (saveRespond.frame[13] << 16) | \
-                                (saveRespond.frame[14] << 8) | saveRespond.frame[15]; 
+            saveRespond.head = (saveRespond.fram[0] << 24) | (saveRespond.fram[1] << 16) | \
+                                (saveRespond.fram[2] << 8) | saveRespond.fram[3];
+            saveRespond.len = (saveRespond.fram[4] << 24) | (saveRespond.fram[5] << 16) | \
+                                (saveRespond.fram[6] << 8) | saveRespond.fram[7];
+            saveRespond.count = (saveRespond.fram[8] << 8) | saveRespond.fram[9];
+            saveRespond.cmdId = (saveRespond.fram[10] << 8) | saveRespond.fram[11];
+            saveRespond.checkSum = (saveRespond.fram[12] << 24) | (saveRespond.fram[13] << 16) | \
+                                (saveRespond.fram[14] << 8) | saveRespond.fram[15]; 
 
 #if COMPUTE_DEVICE_SAVE_DEBUG_EN
-            FWLOG_INFO("Head    :%04X", saveRespond.head);
-            FWLOG_INFO("Len     :%04X", saveRespond.len);
-            FWLOG_INFO("Count   :%02X", saveRespond.count);
-            FWLOG_INFO("CmdId   :%02X", saveRespond.cmdId);
-            FWLOG_INFO("CheckSum:%04X", saveRespond.checkSum);
+            FWLOG_INFO("Head    :%08X", saveRespond.head);
+            FWLOG_INFO("Len     :%08X", saveRespond.len);
+            FWLOG_INFO("Count   :%04X", saveRespond.count);
+            FWLOG_INFO("CmdId   :%04X", saveRespond.cmdId);
+            FWLOG_INFO("CheckSum:%08X", saveRespond.checkSum);
             FWLOG_INFO_HEX((char *)saveRespond.frame.data(), saveRespond.frame.size());
 #endif
             
-            // TODO: 暂不清楚收到的数据如何处理，是否需要协议转换，直接转发给上位机，还是根据命令ID转发
+            switch ((SaveInternalCMDIdType_e)saveRespond.cmdId) {
+                case SAVE_INF_CMD_GET_FILE_LIST: {
+                    ret = MakeGetFileListProtocolData(protocolData, saveRespond);
+                    break;
+                }
 
-            // /* 数据发送到 WorkManager */
-            // WorkManager::GetInstance()->SetProtocolData(protocolData);
+                case SAVE_INT_CMD_AI_CTRL_START: {
+                    ret = MakeAiCtrlProtocolData(protocolData, saveRespond);
+                    break;
+                }
+
+                default: {
+                    FWLOG_INFO("Do not save board respond to the current command:%04X", saveRespond.cmdId);
+                    ret = FW_ERROR;
+                    break;
+                }
+            }
+
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Make protocol data failed!");
+                continue;
+            }
+
+
+#if COMPUTE_DEVICE_SAVE_DEBUG_EN
+            FWLOG_INFO("Head    :%04X", protocolData.head);
+            FWLOG_INFO("Len     :%04X", protocolData.len);
+            FWLOG_INFO("Count   :%02X", protocolData.count);
+            FWLOG_INFO("CmdId   :%02X", protocolData.cmdId);
+            FWLOG_INFO("CheckSum:%04X", protocolData.checkSum);
+            FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+#endif
+            /* 数据发送到 WorkManager */
+            WorkManager::GetInstance()->SetProtocolData(protocolData);
         }
 
     }
@@ -466,6 +499,107 @@ bool ComputeDeviceSave::FindOnePacketData(std::vector<uint8_t> &frameOut)
 
     return ret;
 }
+
+
+/**
+ * @brief 构建获取文件列表命令协议数据
+ * @param [out] proData: 构建后的协议数据
+ * @param [in] saveRespon: 解析后的存储板回复数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceSave::MakeGetFileListProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon)
+{
+    /**
+     * @note 暂不清楚这个数据如何回复给上位机，暂不处理
+     */
+    FWLOG_ERROR("No support make get file list protocol data!");
+    return FW_ERROR;
+}
+
+
+/**
+ * @brief 构建AI控制命令协议数据
+ * @param [out] proData: 构建后的协议数据
+ * @param [in] saveRespon: 解析后的存储板回复数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceSave::MakeAiCtrlProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon)
+{
+    int ret = FW_SUCCESS;
+
+    
+    unsigned char aiTransBuff[256] = {0};
+    int pos = 0;
+    uint16_t tmp = 0;
+
+    uint8_t payload = saveRespon.fram.at(16);
+
+    const uint16_t frameHead = UPPER_NET_CMD_HEAD_TEL;
+    static uint16_t countNum = 0;
+
+    /**
+     * @note AI传输命令数据总长10字节,去除头2个字节,因此len长度应该是8
+     */
+    const uint8_t cmdLen = 8;
+    const uint8_t devId = DEVICE_ID_AI_BOARD;
+    const uint16_t cmdId = AI_CMD_IMAGE_TRANS;
+    uint8_t crc = 0;
+    int crcOffset = 0;
+   
+
+    do {
+
+        memset(aiTransBuff, 0x0, sizeof(aiTransBuff));
+
+        tmp = ntohs(frameHead);
+        memcpy(aiTransBuff + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        /**
+         * @note CRC计算范围暂不清楚，暂定 除去帧头所有字节计算
+         */
+        crcOffset = pos;
+
+        tmp = ntohs(countNum);
+        memcpy(aiTransBuff + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(aiTransBuff + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(aiTransBuff + pos, &devId, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        tmp = ntohs(cmdId);
+        memcpy(aiTransBuff + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        tmp = (payload == 0x00) ? 0x10 : 0x00;
+        memcpy(aiTransBuff + pos, &tmp, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        crc = sum_crc(aiTransBuff + crcOffset, pos - crcOffset);
+        memcpy(aiTransBuff + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+
+        // 填充数据
+        proData.head = frameHead;
+        proData.count = countNum;
+        proData.len = cmdLen;
+        proData.devId = devId;
+        proData.cmdId = cmdId;
+        proData.checkSum = crc;
+        proData.frame.clear();
+        proData.frame.insert(proData.frame.end(), aiTransBuff, aiTransBuff + pos);
+
+        countNum ++;
+
+    } while (0);
+
+    return ret;
+}
+
+
 
 
 
