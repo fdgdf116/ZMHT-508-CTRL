@@ -33,8 +33,8 @@ ComputeDeviceAI::ComputeDeviceAI() : AiMongoosePoll_(nullptr),
     type = DEVICE_COMPUTE;
 
     // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "172.17.215.5";
-    device_.port = "9010";
+    device_.ip = "172.17.250.123";
+    device_.port = "8080";
     
     rawDataQueue_ = std::make_unique<BlockQueue<AiDataType_t>>(AI_RAW_DATA_QUEUE_SIZE);
     if (!rawDataQueue_) {
@@ -350,7 +350,7 @@ void ComputeDeviceAI::AiDataParseThread(void)
 
     AiDataType_t tmpData = {0};
     bool ret = false;
-
+    int mode = -1;
     UpperDataProtocolType_t protocolData = {0};
 
 
@@ -359,27 +359,38 @@ void ComputeDeviceAI::AiDataParseThread(void)
         /* 获取一次原始数据 */
         if (!rawDataQueue_->wait_for(tmpData, 100)) {
             continue;
-        } 
+        }
 
         /* 原始数据追加写入缓冲 */
         rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
         FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
 
-        while (FindOnePacketData(protocolData.frame))
+        while (FindOnePacketData(protocolData.frame, &mode))
         {
-            protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
-            protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
-            protocolData.len = protocolData.frame[4];
-            protocolData.devId = protocolData.frame[5];
-            protocolData.cmdId = (protocolData.frame[6] << 8) | protocolData.frame[7];
-            protocolData.checkSum = protocolData.frame.back();
+            if(mode == 0){
+                protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
+                protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
+                protocolData.len = protocolData.frame[4];
+                protocolData.devId = protocolData.frame[5];
+                protocolData.cmdId = (protocolData.frame[6] << 8) | protocolData.frame[7];
+                protocolData.checkSum = protocolData.frame.back();
+            }else if(mode == 1){
+                protocolData.head = (protocolData.frame[0] << 24) | (protocolData.frame[1] << 16) | \
+                (protocolData.frame[2] << 8) | protocolData.frame[3];
+                protocolData.len = (protocolData.frame[4] << 24) | (protocolData.frame[5] << 16) | \
+                (protocolData.frame[6] << 8) | protocolData.frame[7];
+                protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
+
+            }
+            
 
             /**
-             * @note AI板给的遥测设备ID为自身ID，这里将其修改为上位机，用于WorkManagerRecvThread正确转发
+             * @note AI板给的遥测设备ID为主控板，这里将其修改为上位机，用于WorkManagerRecvThread正确转发
+             *      实际这里存在问题，上位机无法识别是谁的遥测数据
              */
-            if (protocolData.head == UPPER_NET_CMD_HEAD_TEL) {
+            if (protocolData.head == UPPER_NET_CMD_HEAD_TEL || protocolData.head == UPPER_NET_CMD_HEAD_IMAGE) {
                 protocolData.devId = DEVICE_ID_UPPER;
-            }
+            }  
 
 
 #if COMPUTE_DEVICE_AI_DEBUG_EN
@@ -408,12 +419,13 @@ void ComputeDeviceAI::AiDataParseThread(void)
  * @retval true: 存在完整数据
  * @retval false: 不存在完整数据
  */
-bool ComputeDeviceAI::FindOnePacketData(std::vector<uint8_t> &frameOut)
+bool ComputeDeviceAI::FindOnePacketData(std::vector<uint8_t> &frameOut,int *mode_)
 {
     bool ret = false;
     char hightBit = 0;
     char lowBit = 0;
-
+    int mode = -1;
+    uint8_t len = 0;
     frameOut.clear();
  
     while (1)
@@ -422,31 +434,47 @@ bool ComputeDeviceAI::FindOnePacketData(std::vector<uint8_t> &frameOut)
             // 缓冲区字节数量小于最小字节，退出等待下一轮
             ret = false;
             break;
-        } 
+        }
 
         uint16_t head = (((uint8_t)rawDataParseVector_->at(0)) << 8) | ((uint8_t)rawDataParseVector_->at(1));
-        if (head != UPPER_NET_CMD_HEAD_CTL && head != UPPER_NET_CMD_HEAD_TEL) {
+        uint32_t head1 = (((uint8_t)rawDataParseVector_->at(0)) << 24) | (((uint8_t)rawDataParseVector_->at(1)) << 16) | \
+            (((uint8_t)rawDataParseVector_->at(2)) << 8) | (((uint8_t)rawDataParseVector_->at(3)));
+
+        if (head == UPPER_NET_CMD_HEAD_CTL || head == UPPER_NET_CMD_HEAD_TEL) {
             // 帧头不正确,踢出一个字节
+            mode = 0;
+        }else if(head1 == UPPER_NET_CMD_HEAD_IMAGE){
+            mode = 1;
+        }else{
+            mode = -1;
             rawDataParseVector_->erase(rawDataParseVector_->begin());
-            continue; 
+            continue;
         }
+    
+        if(mode == 0){
+            len = rawDataParseVector_->at(4);
 
-        uint8_t len = rawDataParseVector_->at(4);
+            if (rawDataParseVector_->size() < (len + 2)) {
+                // 缓冲区字节数量不满足len要求，退出等待下一轮
+                ret = false;
+                break;
+            }
+            // 拆出完整一帧
+            frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+            rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
+        }else if(mode == 1){
+            len = rawDataParseVector_->at(4);
 
-        /**
-         * @note: len表示除去帧头的所有字节长度, 因此len + 2表示一帧完整数据应该的长度
-         */
-        size_t completeFrameLen = len + 2;
-
-        if (rawDataParseVector_->size() < completeFrameLen) {
-            // 缓冲区字节数量不满足len要求，退出等待下一轮
-            ret = false;
-            break;
+            if (rawDataParseVector_->size() < (len + 4)){
+                // 缓冲区字节数量不满足len要求，退出等待下一轮
+                ret = false;
+                break;
+            }
+            // 拆出完整一帧
+            frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 4);
+            rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 4);
         }
-
-        // 拆出完整一帧
-        frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + completeFrameLen);
-        rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + completeFrameLen);
+        
         ret = true;
         break;
 

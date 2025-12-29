@@ -18,9 +18,9 @@
 
 #define COMPUTE_DEVICE_AI_DEBUG_EN               (0)     /**< AI板调试打印开关 */
 
-#define AI_RAW_DATA_BUF_SIZE                     (1024)  /**< 原始数据buf大小 */
+#define AI_RAW_DATA_BUF_SIZE                     (1024  * 1024)  /**< 原始数据buf大小 */
 #define AI_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
-#define AI_RAW_DATA_PARSE_VECTOR_SIZE            (1024)  /**< 原始数据解析向量深度 */
+#define AI_RAW_DATA_PARSE_VECTOR_SIZE            (1024  * 1024)  /**< 原始数据解析向量深度 */
 
 
 /**
@@ -127,7 +127,14 @@ private:
      * @retval true: 存在完整数据
      * @retval false: 不存在完整数据
      */
-    bool FindOnePacketData(std::vector<uint8_t> &frameOut);
+    bool FindOnePacketData(std::vector<uint8_t> &frameOut,int *mode_);
+
+    /**
+    * return {*}
+    * description: description
+    */    
+    void Image_Upload();
+
 private:
     AIDeviceType_t device_;                 /**< AI板设备结构体 */
 

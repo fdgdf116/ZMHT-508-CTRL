@@ -27,6 +27,7 @@
 
 #define UPPER_NET_CMD_HEAD_CTL      (0xEB90)                            /**< 上位机网络协议遥控帧头 */
 #define UPPER_NET_CMD_HEAD_TEL      (0xEBA0)                            /**< 上位机网络协议遥测帧头 */
+#define UPPER_NET_CMD_HEAD_IMAGE    (0x03CCF0FF)                        
 
 /**
  * @brief 设备ID枚举
