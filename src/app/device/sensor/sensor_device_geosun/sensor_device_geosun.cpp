@@ -9,6 +9,9 @@
 #include "sensor_device_geosun.hpp"
 #include "thread.hpp"
 #include "work_manager.hpp"
+#include "config_manager.hpp"
+#include "net_tools.hpp"
+
 #include <functional>
 #include <sstream>
 
@@ -35,11 +38,6 @@ SensorDeviceGeosun::SensorDeviceGeosun() : GeosunMongoosePoll_(nullptr),
     version = "";
     sn = "";
     type = DEVICE_SENOR;
-
-    // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "0.0.0.0";
-    device_.port = "8080";
-
 
     rawDataQueue_ = std::make_unique<BlockQueue<GeosunDataType_t>>(GEOSUN_RAW_DATA_QUEUE_SIZE);
     if (!rawDataQueue_) {
@@ -74,8 +72,31 @@ SensorDeviceGeosun::~SensorDeviceGeosun()
 int SensorDeviceGeosun::Open() 
 { 
     int ret = FW_SUCCESS;
+    NetConfigType_t netConfig;
     
     do {
+
+        /* 读取配置信息 */
+        ret = ConfigManager::ReadNetConfig(netConfig);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Cannot read net config info!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        /* 获取主机IP，用于创建TCP server */
+        std::string hostIp = "";
+        ret = GetIpAddrForInterface(netConfig.geosun_pos.NIC.c_str(), hostIp);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Get host ip failed, from %s interface!", HOST_NET_INTERFACE_NAME);
+            ret = FW_ERROR;
+            break;
+        } else {
+            device_.ip = hostIp;
+            device_.port = netConfig.geosun_pos.ListenPort;
+        }
+
+
         /* 创建Geosun Mongoose轮询线程 */
         GeosunMongoosePoll_ = new std::thread(std::bind(&SensorDeviceGeosun::GeosunMongoosePollThread, this));
         if (!GeosunMongoosePoll_) {

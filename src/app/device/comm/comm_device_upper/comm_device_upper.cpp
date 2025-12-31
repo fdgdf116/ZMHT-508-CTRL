@@ -17,6 +17,8 @@
 #include "work_manager.hpp"
 #include "net_tools.hpp"
 
+#include "config_manager.hpp"
+
 /**
  * @brief 构造函数
  */
@@ -61,19 +63,28 @@ CommDeviceUpper::~CommDeviceUpper()
 int CommDeviceUpper::Open()
 {
     int ret = FW_SUCCESS;
+    NetConfigType_t netConfig;
     
     do {
 
+        /* 读取配置信息 */
+        ret = ConfigManager::ReadNetConfig(netConfig);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Cannot read net config info!");
+            ret = FW_ERROR;
+            break;
+        }
+
         /* 获取主机IP，用于创建TCP server */
         std::string hostIp = "";
-        ret = GetIpAddrForInterface(HOST_NET_INTERFACE_NAME, hostIp);
+        ret = GetIpAddrForInterface(netConfig.upper.NIC.c_str(), hostIp);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Get host ip failed, from %s interface!", HOST_NET_INTERFACE_NAME);
             ret = FW_ERROR;
             break;
         } else {
             device_.ip = hostIp;
-            device_.port = UPPER_DEVICE_NET_PORT;
+            device_.port = netConfig.upper.ListenPort;
         }
 
         /* 创建上位机Mongoose轮询线程 */

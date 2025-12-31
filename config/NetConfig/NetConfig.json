@@ -1,0 +1,29 @@
+{
+    "Upper": {
+        "TcpServer": {
+            "NIC": "eth0",
+            "ListenPort": "9010"
+        }
+    },
+
+    "AiBoard": {
+        "TcpClient": {
+            "PeerAddr": "172.17.250.121",
+            "PeerPort": "8080"
+        }
+    },
+
+    "SaveBoard": {
+        "TcpClient": {
+            "PeerAddr": "172.17.46.12",
+            "PeerPort": "9009"
+        }
+    },
+
+    "GeosunPos": {
+        "TcpServer": {
+            "NIC": "eth0",
+            "ListenPort": "8080"
+        }
+    }
+}

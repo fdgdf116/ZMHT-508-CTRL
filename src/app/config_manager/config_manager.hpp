@@ -1,0 +1,95 @@
+/**
+ * @file    config_manager.hpp
+ * @brief   配置管理模块
+ * @author  JiePenfei
+ * @copyright ZMVision Technology
+ */
+
+#ifndef CONFIG_MANAGER_HPP_
+#define CONFIG_MANAGER_HPP_
+
+#include "json.hpp"
+#include "app_config.h"
+
+using json = nlohmann::json;
+
+#define CONFIG_MANAGER_DEBUG_EN     (0)     /**< 配置管理模块打印 */
+
+#define NET_CONFIG_FILE_PATH        "../config/NetConfig/NetConfig.json"    /**< 网络配置文件路径 */
+
+/**
+ * @brief 上位机网络配置
+ */
+typedef struct NetConfigUpperType_t {
+    std::string NIC;            /**< 使用网卡名称 */
+    std::string ListenPort;     /**< 监听端口 */
+}NetConfigUpperType_t;
+
+/**
+ * @brief AI板网络配置
+ */
+typedef struct NetConfigAiBoardType_t {
+    std::string PeerAddr;     /**< 对端地址 */
+    std::string PeerPort;     /**< 对端端口 */
+}NetConfigAiBoardType_t;
+
+/**
+ * @brief 存储板网络配置
+ */
+typedef struct NetConfigSaveBoardType_t {
+    std::string PeerAddr;     /**< 对端地址 */
+    std::string PeerPort;     /**< 对端端口 */
+}NetConfigSaveBoardType_t;
+
+/**
+ * @brief 际上惯导网络配置
+ */
+typedef struct NetConfigGeosunPosType_t {
+    std::string NIC;            /**< 使用网卡名称 */
+    std::string ListenPort;     /**< 监听端口 */
+}NetConfigGeosunPosType_t;
+
+/**
+ * @brief 网络配置
+ */
+typedef struct NetConfigType_t {
+    NetConfigUpperType_t        upper;          /**< 上位机 */
+    NetConfigAiBoardType_t      ai_board;       /**< ai板 */
+    NetConfigSaveBoardType_t    save_board;     /**< 存储板 */
+    NetConfigGeosunPosType_t    geosun_pos;     /**< 际上惯导 */
+}NetConfigType_t;
+
+
+class ConfigManager
+{
+public:
+    /**
+     * @brief 构造函数
+     */
+    ConfigManager();
+
+
+    /**
+     * @brief 析构函数
+     */
+    ~ConfigManager();
+
+    /**
+     * @brief 读取网络配置信息
+     * @param [out] config: 读取到的配置信息
+     * @return 参考app_config.h错误码定义
+     */
+    static int ReadNetConfig(NetConfigType_t &config);
+
+    /**
+     * @brief 写入网络配置信息
+     * @param [in] config: 待写入的配置信息
+     * @return 参考app_config.h错误码定义
+     */
+    static int WriteNetConfig(const NetConfigType_t &config);
+
+};
+
+
+
+#endif

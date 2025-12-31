@@ -16,6 +16,7 @@
 #include "work_manager.hpp"
 
 #include "thread.hpp"
+#include "config_manager.hpp"
 
 /**
  * @brief 构造函数
@@ -32,9 +33,6 @@ ComputeDeviceAI::ComputeDeviceAI() : AiMongoosePoll_(nullptr),
     status = DEVICE_STATUS_UNKNOW;
     type = DEVICE_COMPUTE;
 
-    // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "172.17.250.121";
-    device_.port = "8080";
     
     rawDataQueue_ = std::make_unique<BlockQueue<AiDataType_t>>(AI_RAW_DATA_QUEUE_SIZE);
     if (!rawDataQueue_) {
@@ -67,8 +65,20 @@ ComputeDeviceAI::~ComputeDeviceAI()
 int ComputeDeviceAI::Open()
 {
     int ret = FW_SUCCESS;
+    NetConfigType_t netConfig;
 
     do {
+
+        /* 读取配置信息 */
+        ret = ConfigManager::ReadNetConfig(netConfig);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Cannot read net config info!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        device_.ip = netConfig.ai_board.PeerAddr;
+        device_.port = netConfig.ai_board.PeerPort;
 
         /* 创建AI板Mongoose轮询线程 */
         AiMongoosePoll_ = new std::thread(std::bind(&ComputeDeviceAI::AiMongoosePollThread, this));

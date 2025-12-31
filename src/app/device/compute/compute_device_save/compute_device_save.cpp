@@ -13,6 +13,8 @@
 #include <iomanip>
 #include <functional>
 
+#include "config_manager.hpp"
+
 #include "thread.hpp"
 #include "x_hardware.h"
 #include "net_tools.hpp"
@@ -35,9 +37,6 @@ ComputeDeviceSave::ComputeDeviceSave() : SaveMongoosePoll_(nullptr),
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
 
-    // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "172.17.46.12";
-    device_.port = "9009";
 
     rawDataQueue_ = std::make_unique<BlockQueue<SaveDataType_t>>(SAVE_RAW_DATA_QUEUE_SIZE);
     if (!rawDataQueue_) {
@@ -75,6 +74,7 @@ ComputeDeviceSave::~ComputeDeviceSave()
 int ComputeDeviceSave::Open()
 {
     int ret = FW_SUCCESS;
+    NetConfigType_t netConfig;
 
     do {
 
@@ -86,6 +86,19 @@ int ComputeDeviceSave::Open()
             { SAVE_CMD_GET_FILE_LIST,   &ComputeDeviceSave::SaveGetFileList },
             { SAVE_CMD_AI_RECORD_CTRL,  &ComputeDeviceSave::SaveAiRecordCtrl },
         };
+
+
+        /* 读取配置信息 */
+        ret = ConfigManager::ReadNetConfig(netConfig);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Cannot read net config info!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        device_.ip = netConfig.save_board.PeerAddr;
+        device_.port = netConfig.save_board.PeerPort;
+
 
         /* 创建存储板Mongoose轮询线程 */
         SaveMongoosePoll_ = new std::thread(std::bind(&ComputeDeviceSave::SaveMongoosePollThread, this));
