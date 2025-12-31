@@ -118,6 +118,11 @@ typedef enum SaveCtrlCMDIdType_e {
  * @note EB90帧头格式
  */
 typedef struct UpperDataProtocolType_t {
+    /**
+     * @todo 4字节帧头，用于AI切片数据帧头判断，这里和该结构体定义冲突，后续拆分优化
+     */
+    uint32_t    head_;
+
     uint16_t    head;               /**< 协议头 */
     uint16_t    count;              /**< 帧计数 */
     uint8_t     len;                /**< 数据长度 */

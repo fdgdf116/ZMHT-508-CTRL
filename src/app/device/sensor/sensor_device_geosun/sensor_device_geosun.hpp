@@ -25,7 +25,7 @@
 
 #define GEOSUN_DATA_HEAD                            (0xAAAA)    /**< Geosun数据帧头 */
 
-
+#pragma pack(push, 1)
 /**
  * @brief POS设备结构体
  * @note 存放POS设备Net相关参数
@@ -195,6 +195,7 @@ typedef enum GeosunMessageType_e {
     GEOSUN_MES_TYPE_WS_FORAMT       = 0x0105,       /**< WS格式数据 */
     GEOSUN_MES_TYPE_POS_RES         = 0x0208,       /**< POS结果数据 */
 }GeosunMessageType_e;
+#pragma pack(pop)
 
 
 class SensorDeviceGeosun : public SensorDevice {
@@ -274,6 +275,14 @@ private:
     bool FindOnePacketData(std::vector<uint8_t> &frameOut);
 
 
+    void analyse_GNSS(std::vector<uint8_t> frameOut);
+    void analyse_Ws(std::vector<uint8_t> frameOut);
+    void analyse_GNSSFormat(std::vector<uint8_t> frameOut);
+    void analyse_ImuFormat(std::vector<uint8_t> frameOut);
+    void analyse_WsFormat(std::vector<uint8_t> frameOut);
+    void analyse_PosResult(std::vector<uint8_t> frameOut);
+
+
 private:
     GeosunDeviceType_t device_;             /**< POS 设备结构体 */
 
@@ -287,6 +296,13 @@ private:
     std::unique_ptr<BlockQueue<GeosunDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>               rawDataParseVector_;    /**< 原始数据解析向量 */
 
+
+    GeosunGnssRawDataType_t GnssData;
+    GeosunWsRawDataType_t WsData;
+    GeosunGnssFormatDataType_t GnssFormatData;
+    GeosunImuFormatDataType_t ImuFormatData;
+    GeosunWsFormatDataType_t WsFormatData;
+    GeosunPosResultDataType_t PosResultData;
 
 };
 
