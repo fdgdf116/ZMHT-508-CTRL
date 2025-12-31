@@ -7,7 +7,7 @@
 #define DEBUG_X86 0
 
 #ifdef DEBUG_X86
-static const char *frame_conf = "ThoughRegBoard1.xml";
+static const char *frame_conf = "../config/OtherConfig/ThoughRegBoard1.xml";
 #elif DEBUG_X86_REG
 static const char *frame_conf = "../config/OtherConfig/ThoughRegBoard1.xml";	// TODO: 暂时使用相对路径，系统定型后使用绝对路径
 #else

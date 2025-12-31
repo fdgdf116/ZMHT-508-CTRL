@@ -36,8 +36,8 @@ ComputeDeviceSave::ComputeDeviceSave() : SaveMongoosePoll_(nullptr),
     status = DEVICE_STATUS_UNKNOW;
 
     // TODO: 暂时写死，后面使用配置文件方式或宏定义
-    device_.ip = "0.0.0.0";
-    device_.port = "8080";
+    device_.ip = "172.17.46.12";
+    device_.port = "9009";
 
     rawDataQueue_ = std::make_unique<BlockQueue<SaveDataType_t>>(SAVE_RAW_DATA_QUEUE_SIZE);
     if (!rawDataQueue_) {
@@ -349,8 +349,10 @@ void ComputeDeviceSave::SaveMgHandler(struct mg_connection *c, int ev, void *ev_
 
     } else if (ev == MG_EV_CLOSE) {
         userPtr->device_.connState = CONN_STATE_RECONNECTING;
+        userPtr->device_.peerConnect = nullptr;
     } else if (ev == MG_EV_ERROR) {
         userPtr->device_.connState = CONN_STATE_RECONNECTING;
+        userPtr->device_.peerConnect = nullptr;
     }
 }
 
@@ -379,7 +381,9 @@ void ComputeDeviceSave::SaveDataParseThread(void)
 
         /* 原始数据追加写入缓冲 */
         rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+#if COMPUTE_DEVICE_SAVE_DEBUG_EN
         FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
+#endif
 
         /* 解析出一包存储板的回复数据 */
         while (FindOnePacketData(saveRespond.fram))
@@ -400,7 +404,7 @@ void ComputeDeviceSave::SaveDataParseThread(void)
             FWLOG_INFO("Count   :%04X", saveRespond.count);
             FWLOG_INFO("CmdId   :%04X", saveRespond.cmdId);
             FWLOG_INFO("CheckSum:%08X", saveRespond.checkSum);
-            FWLOG_INFO_HEX((char *)saveRespond.frame.data(), saveRespond.frame.size());
+            FWLOG_INFO_HEX((char *)saveRespond.fram.data(), saveRespond.fram.size());
 #endif
             
             switch ((SaveInternalCMDIdType_e)saveRespond.cmdId) {
@@ -414,6 +418,17 @@ void ComputeDeviceSave::SaveDataParseThread(void)
                     break;
                 }
 
+                /* 不对这些回复做处理 */
+                case SAVE_INT_CMD_WRITE_FPGA_REG:
+                case SAVE_INT_CMD_WRITE_PLAN_OP:
+                case SAVE_INT_CMD_DELETE_FILE_DIR:
+                case SAVE_INT_CMD_AI_CTRL_STOP: {
+                    FWLOG_INFO("Recv %02x cmd respond.", saveRespond.cmdId);
+                    ret = FW_ERROR;
+                    break;   
+                }
+
+
                 default: {
                     FWLOG_INFO("Do not save board respond to the current command:%04X", saveRespond.cmdId);
                     ret = FW_ERROR;
@@ -422,7 +437,6 @@ void ComputeDeviceSave::SaveDataParseThread(void)
             }
 
             if (ret != FW_SUCCESS) {
-                FWLOG_ERROR("Make protocol data failed!");
                 continue;
             }
 
@@ -479,9 +493,9 @@ bool ComputeDeviceSave::FindOnePacketData(std::vector<uint8_t> &frameOut)
                         ((uint8_t)rawDataParseVector_->at(6) << 8) | (uint8_t)rawDataParseVector_->at(7);
 
         /**
-         * @note: len表示除去帧头的所有字节长度, 因此len + 4表示一帧完整数据应该的长度
+         * @note: len表示应答数据的长度，因此完整帧长度 = 帧头(4) + 帧长(4) + 包计数(2) + 指令ID(2) + 校验(4) + len
          */
-        size_t completeFrameLen = len + 4;
+        size_t completeFrameLen = 4 + 4 + 2 + 2 + 4 + len;
 
         if (rawDataParseVector_->size() < completeFrameLen) {
             // 缓冲区字节数量不满足len要求，退出等待下一轮
@@ -509,11 +523,22 @@ bool ComputeDeviceSave::FindOnePacketData(std::vector<uint8_t> &frameOut)
  */
 int ComputeDeviceSave::MakeGetFileListProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon)
 {
-    /**
-     * @note 暂不清楚这个数据如何回复给上位机，暂不处理
-     */
-    FWLOG_ERROR("No support make get file list protocol data!");
-    return FW_ERROR;
+    
+    int ret = FW_SUCCESS;
+
+    do {
+
+        /**
+         * @note 原始数据直接发给上位机
+         */
+        proData.devId = DEVICE_ID_UPPER;
+
+        proData.frame.clear();
+        proData.frame.insert(proData.frame.end(), saveRespon.fram.begin(), saveRespon.fram.begin() + saveRespon.fram.size());
+
+    } while (0);
+
+    return ret;
 }
 
 
@@ -534,7 +559,7 @@ int ComputeDeviceSave::MakeAiCtrlProtocolData(UpperDataProtocolType_t &proData, 
 
     uint8_t payload = saveRespon.fram.at(16);
 
-    const uint16_t frameHead = UPPER_NET_CMD_HEAD_TEL;
+    const uint16_t frameHead = UPPER_NET_CMD_HEAD_CTL;
     static uint16_t countNum = 0;
 
     /**
@@ -620,6 +645,12 @@ void ComputeDeviceSave::SaveSubmitProcThread(void)
             continue;
         }
 
+        if (!device_.peerConnect) {
+            FWLOG_ERROR("No connect Save board, Discard this %d command processing!", protocolData.cmdId);
+            continue;
+        } 
+
+
         /* 根据命令ID执行对应回调函数 */
         auto it = saveMap_.find((SaveCtrlCMDIdType_e)protocolData.cmdId);
         if(it != saveMap_.end()){
@@ -663,7 +694,7 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
     char * msg = nullptr;
     int regCnt = 0;
 
-    uint8_t payload = data.frame.at(8);
+    uint8_t payloadChannelId = data.frame.at(8);
     
 
     do {
@@ -714,7 +745,9 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
 
         // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
         // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)msg_ori+(sizeof(Request_508_proc)));
-        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = ntohl((int)payload);
+        
+        FWLOG_INFO("Channel id:%02X", payloadChannelId);
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = ntohl((int)payloadChannelId);
         *(unsigned int *)(msg + sizeof(SaveRequestType_t) + sizeof(int)) = ntohl(0x1);//开启标志
 
         memcpy((char *)(msg + sizeof(SaveRequestType_t) + sizeof(int) + sizeof(int)), SAVE_RECORD_FILE_PATH, sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
@@ -749,7 +782,7 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
     int msgLen = sizeof(SaveRequestType_t) + (1024 * sizeof(char));
     char * msg = nullptr;
     int regCnt = 0;
-    uint8_t payload = data.frame.at(8);
+    uint8_t payloadChannelId = data.frame.at(8);
 
     do {
         msg = (char *)malloc(msgLen);
@@ -789,7 +822,8 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
 
         // *(unsigned int *)(msg+sizeof(Request)) = 0x00;
         // *(unsigned char *)(msg+sizeof(Request)+sizeof(unsigned int)-1) = (*(unsigned char *)msg_ori+(sizeof(Request_508_proc)));
-        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = ntohl((int)payload);
+        FWLOG_INFO("Channel id:%02X", payloadChannelId);
+        *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = ntohl((int)payloadChannelId);
         *(unsigned int *)(msg + sizeof(SaveRequestType_t) + sizeof(int)) = ntohl(0x0);//停止标志
 
         request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
@@ -822,6 +856,10 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
     int regCnt = 0;
     int msgLen = sizeof(SaveRequestType_t) + data.len;
 
+    char payloadDirPath[256] = {0};
+    uint8_t payloadType = data.frame.at(8);
+
+
     do {
        //换头？
 #if 1
@@ -832,14 +870,22 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
         }
 
         SaveRequestType_t *request = (SaveRequestType_t *)msg;
-        request->cmd_code = SAVE_INTERNAL_CMD_HEAD;
+        request->cmd_code = ntohl(SAVE_INTERNAL_CMD_HEAD);
         request->length = ntohl(0x4);
         request->count = ntohs(0x01);
         request->index = ntohs(0x301);
         request->crc = ntohl(0x01);
 
         /* msg_data fulfill */
-        memcpy(msg + sizeof(SaveRequestType_t), data.frame.data() + 8, msgLen - sizeof(SaveRequestType_t) - 7);
+
+        /**
+         * @note 获取删除文件的绝对路径，路径字符串长度 = len(除去帧头的数据长度) - 7(帧计数2 帧长1 设备id1 指令id2 类型1) - 1(校验1)
+         */
+        memcpy(payloadDirPath, data.frame.data() + 9, data.len - 8);
+
+        FWLOG_INFO("Delete %s type", (payloadType == 0xAA) ? "file" : ((payloadType == 0xBB) ? "dir" : "unknow"));
+        FWLOG_INFO("Delete file dir path:%s", payloadDirPath);
+        memcpy(msg + sizeof(SaveRequestType_t), payloadDirPath, strlen(payloadDirPath));
         // *(unsigned int *)(msg+sizeof(Request)) = (msg_ori+(sizeof(Request_508_proc)));
 
         if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {

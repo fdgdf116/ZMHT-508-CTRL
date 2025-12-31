@@ -172,6 +172,13 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
             case AiDeviceCMDIdType_e::AI_CMD_START_DETECT:
             case AiDeviceCMDIdType_e::AI_CMD_IMAGE_TRANS:
             case AiDeviceCMDIdType_e::AI_CMD_STATUS_GET: {
+
+                if (!device_.peerConnect) {
+                    FWLOG_ERROR("No connect Ai board, cannot mg_send msg!");
+                    ret = FW_ERROR;
+                    break;
+                }
+
                 /* 原始数据透传 */
                 if (!mg_send(device_.peerConnect, data.frame.data(), data.frame.size())) {
                     FWLOG_ERROR("Ai device mg_send failed!");
@@ -335,8 +342,10 @@ void ComputeDeviceAI::AiMgHandler(struct mg_connection *c, int ev, void *ev_data
 
     } else if (ev == MG_EV_CLOSE) {
         userPtr->device_.connState = CONN_STATE_RECONNECTING;
+        userPtr->device_.peerConnect = nullptr;
     } else if (ev == MG_EV_ERROR) {
         userPtr->device_.connState = CONN_STATE_RECONNECTING;
+        userPtr->device_.peerConnect = nullptr;
     }
 }
 
@@ -363,7 +372,9 @@ void ComputeDeviceAI::AiDataParseThread(void)
 
         /* 原始数据追加写入缓冲 */
         rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+#if COMPUTE_DEVICE_AI_DEBUG_EN
         FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
+#endif
 
         while (FindOnePacketData(protocolData.frame, &mode))
         {

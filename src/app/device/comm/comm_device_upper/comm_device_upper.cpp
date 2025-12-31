@@ -163,6 +163,13 @@ int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
     int ret = FW_SUCCESS;
 
     do {
+
+        if (!device_.peerConnect) {
+            FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
+            ret = FW_ERROR;
+            break;
+        }
+
         /* 原始数据透传 */
         if (!mg_send(device_.peerConnect, data.frame.data(), data.frame.size())) {
             FWLOG_ERROR("Ai device mg_send failed!");
@@ -299,7 +306,9 @@ void CommDeviceUpper::UpperDataParseThread(void)
 
         /* 原始数据追加写入缓冲 */
         rawDataParseVector_->insert(rawDataParseVector_->end(), tmpData.rawData, tmpData.rawData + tmpData.len);
+#if COMM_DEVICE_UPPER_DEBUG_EN
         FWLOG_DEBUG_HEX(rawDataParseVector_->data(), rawDataParseVector_->size());
+#endif
 
 
         while (FindOnePacketData(protocolData.frame))

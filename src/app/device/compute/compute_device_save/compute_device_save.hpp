@@ -68,8 +68,6 @@ typedef struct SaveRequestType_t {//
 	unsigned short count;           /**< 命令计数器 */
 	unsigned short index;           /**< 命令类型 */
 	unsigned int crc;               /**< 校验和 */ 
-	unsigned short ori_index;       /**< ? */
-	unsigned short des_index;       /**< ? */
 }SaveRequestType_t;
 
 
