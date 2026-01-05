@@ -337,10 +337,14 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
             if(mesType == GEOSUN_MES_TYPE_WS_RAW || mesType == GEOSUN_MES_TYPE_GNSS_FORMAT || mesType == GEOSUN_MES_TYPE_POS_RES){
                 protocolData.frame = needframe;
             }
-            if(protocolData.head == GEOSUN_DATA_HEAD){
-                protocolData.devId = DEVICE_ID_UPPER;
-            }
+ 
+            protocolData.devId = DEVICE_ID_IF1_BOARD;
+            WorkManager::GetInstance()->SetProtocolData(protocolData);
 
+            protocolData.devId = DEVICE_ID_IF2_BOARD;
+            WorkManager::GetInstance()->SetProtocolData(protocolData);
+
+            protocolData.devId = DEVICE_ID_IF3_BOARD;
             WorkManager::GetInstance()->SetProtocolData(protocolData);
             
         }

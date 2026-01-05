@@ -13,10 +13,9 @@
 // TODO: 设备名称暂时放在这里，后续在规划
 #define AI_BOARD_TYPE_NAME                      "AI_Board"              /**< AI板类型名称 */
 #define SAVE_BOARD_TYPE_NAME                    "Save_Board"            /**< 存储板类型名称 */
-#define INTERFACE_BOARD_TYPE_NAME               "Interface_Board"       /**< 接口板类型名称 */  
-#define INTERFACE_BOARD_TYPE_NAME_ONE           "Interface_Board_One"
-#define INTERFACE_BOARD_TYPE_NAME_TWO           "Interface_Board_Two"
-#define INTERFACE_BOARD_TYPE_NAME_THREE         "Interface_Board_Three"
+#define INTERFACE_BOARD_TYPE_NAME_ONE           "Interface_Board_One"   /**< 接口板1类型名称 */  
+#define INTERFACE_BOARD_TYPE_NAME_TWO           "Interface_Board_Two"   /**< 接口板2类型名称 */ 
+#define INTERFACE_BOARD_TYPE_NAME_THREE         "Interface_Board_Three" /**< 接口板3类型名称 */ 
 #define MASTER_CTL_BOARD_TYPE_NAME              "Master_Ctrl_board"     /**< 主控板类型名称 */
 #define UPPER_COMM_TYPE_NAME                    "Upper_Comm"            /**< 上位机通信类型名称 */
 #define GEOSUN_POS_TYPE_NAME                    "Geosun_Pos"            /**< 际上惯导类型名称 */

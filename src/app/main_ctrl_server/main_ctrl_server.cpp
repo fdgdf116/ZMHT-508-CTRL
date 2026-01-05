@@ -52,9 +52,19 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", MASTER_CTL_BOARD_TYPE_NAME);
         }
 
-        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_ONE, this->computeDeviceInterface_);
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_ONE, this->computeDeviceInterface1_);
         if (ret != FW_SUCCESS) {
             FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME_ONE);
+        }
+
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_TWO, this->computeDeviceInterface2_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME_TWO);
+        }
+
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_THREE, this->computeDeviceInterface3_);
+        if (ret != FW_SUCCESS) {
+            FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME_THREE);
         }
 
         ret = MainCtrlCreateDevice(DEVICE_SENOR, GEOSUN_POS_TYPE_NAME, this->sensorDeviceGeosun_);
@@ -74,7 +84,17 @@ int MainCtrlServer::MainCtrlServerStart()
             break;
         }
 
-        ret = workManager->ServerStart(commDeviceUpper_, computeDeviceAI_, computeDeviceCtrl_, computeDeviceInterface_, computeDeviceSave_);
+        DeviceSharedPtrParamType_t param {
+            .UpperPtr = this->commDeviceUpper_,
+            .AiPtr = this->computeDeviceAI_,
+            .CtrlPtr = this->computeDeviceCtrl_,
+            .InterfacePtr1 = this->computeDeviceInterface1_,
+            .InterfacePtr2 = this->computeDeviceInterface2_,
+            .InterfacePtr3 = this->computeDeviceInterface3_,
+            .SavePtr = this->computeDeviceSave_,
+        };
+
+        ret = workManager->ServerStart(param);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MainCtrlServerStart workManager server start failed!");
             ret = FW_ERROR;
@@ -99,7 +119,9 @@ int MainCtrlServer::MainCtrlServerStop()
     MainCtrlDestoryDevice(DEVICE_COMPUTE, UPPER_COMM_TYPE_NAME, this->commDeviceUpper_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, AI_BOARD_TYPE_NAME, this->computeDeviceAI_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, MASTER_CTL_BOARD_TYPE_NAME, this->computeDeviceCtrl_);
-    MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_ONE, this->computeDeviceInterface1_);
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_TWO, this->computeDeviceInterface2_);
+    MainCtrlDestoryDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_THREE, this->computeDeviceInterface3_);
     MainCtrlDestoryDevice(DEVICE_SENOR, GEOSUN_POS_TYPE_NAME, this->sensorDeviceGeosun_);
     MainCtrlDestoryDevice(DEVICE_COMPUTE, SAVE_BOARD_TYPE_NAME, this->computeDeviceSave_);
 

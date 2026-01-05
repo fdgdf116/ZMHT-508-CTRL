@@ -21,6 +21,20 @@
 
 #define RECV_DATA_QUEUE_SIZE                 (10)    /**< 接收数据队列深度 */
 
+/**
+ * @brief 设备指针参数结构体
+ */
+typedef struct DeviceSharedPtrParamType_t {
+    DeviceSharedPtr UpperPtr;               /**< 上位机设备指针 */
+    DeviceSharedPtr AiPtr;                  /**< AI板设备指针 */
+    DeviceSharedPtr CtrlPtr;                /**< 主控板设备指针 */
+    DeviceSharedPtr InterfacePtr1;          /**< 接口板1设备指针 */
+    DeviceSharedPtr InterfacePtr2;          /**< 接口板2设备指针 */
+    DeviceSharedPtr InterfacePtr3;          /**< 接口板3设备指针 */
+    DeviceSharedPtr SavePtr;                /**< 存储板设备指针 */
+}DeviceSharedPtrParamType_t;
+
+
 class WorkManager
 {
 public:
@@ -41,7 +55,7 @@ public:
      * @return int
      * @retval 参考app_config.h中错误码定义
      */
-    int ServerStart(DeviceSharedPtr UpperPtr, DeviceSharedPtr AiPtr, DeviceSharedPtr CtrlPtr, DeviceSharedPtr InterfacePtr, DeviceSharedPtr SavePtr);
+    int ServerStart(DeviceSharedPtrParamType_t param);
 
 
     /**
@@ -82,11 +96,7 @@ private:
     bool workManagerRecvQuite_;     /**< 工作管理接收线程退出标志 */ 
 
 
-    DeviceSharedPtr UpperPtr_;
-    DeviceSharedPtr AiPtr_;
-    DeviceSharedPtr CtrlPtr_;
-    DeviceSharedPtr InterfacePtr_;
-    DeviceSharedPtr SavePtr_;
+    DeviceSharedPtrParamType_t deviceHandle_;   /**< 设备句柄 */
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    recvDataQueue_;    /**< 接收数据队列 */
 
