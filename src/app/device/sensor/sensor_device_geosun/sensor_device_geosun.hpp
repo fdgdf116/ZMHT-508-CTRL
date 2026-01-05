@@ -57,7 +57,7 @@ typedef struct GeosunGnssRawDataType_t {
     uint8_t pBuffer[500];                   /**< GNSS原始数据，不足补零 */
     uint16_t reserve1;                      /**< 保留位 */
     uint16_t reserve2;                      /**< 保留位 */
-    uint16_t reserve3;                      /**< 保留位 */
+    uint16_t reserve3[3];                   /**< 保留位 */
     uint16_t checkSum;                      /**< 校验 */
 }GeosunGnssRawDataType_t;
 
@@ -110,7 +110,7 @@ typedef struct GeosunGnssFormatDataType_t {
     int32_t  week;                          /**< GPST week */
     int32_t  reserve2;                      /**< 保留位 */
     double   weekSecond;                    /**< GPST second */
-    double   BLH;                           /**< 纬经高 */
+    double   BLH[3];                        /**< 纬经高 */
     double   deltaENH[3];                   /**< 东北天位置标准差 */
     double   VENH[3];                       /**< 东北天速度 */
     double   deltaVENH[3];                  /**< 东北天速度标准差 */
@@ -126,7 +126,7 @@ typedef struct GensunGnssFormatNeedDataType_t_ {
     uint16_t head;                          /**< 帧头 0xAAAA */
     uint16_t messageType;                   /**< 消息类型 0x0106 ? 0d106 */
     uint16_t messageLen;                    /**< 消息长度,去除 head messageType messageLen 的总长度*/
-    double   BLH;                           /**< 纬经高 */
+    double   BLH[3];                        /**< 纬经高 */
     double   deltaENH[3];                   /**< 东北天位置标准差 */
     double   VENH[3];                       /**< 东北天速度 */
     double   deltaVENH[3];                  /**< 东北天速度标准差 */
@@ -193,6 +193,10 @@ typedef struct GeosunPosResultDataType_t {
     double   Latitude;                      /**< 纬度 */
     double   Height;                        /**< 高度 */
     double   DeltaENH[3];                   /**< 位置标准差 */
+    double   Ve;				            /**< 东向速度，单位（米/秒）*/
+	double   Vn;				            /**< 北向速度，单位（米/秒）*/
+	double   Vu;				            /**< 天向速度，单位（米/秒） */
+	double   DeltaVENH[3];		            /**< speed standard deviation: m/s */
     double   Pitch;                         /**< 俯仰角 */
     double   Roll;                          /**< 横滚角 */
     double   Yaw;                           /**< 航偏角 */

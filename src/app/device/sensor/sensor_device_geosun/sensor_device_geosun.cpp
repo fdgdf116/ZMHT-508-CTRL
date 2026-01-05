@@ -380,7 +380,7 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_GNSS(std::vector<uint8_t> frame
     FWLOG_INFO("messageType  : 0x%04X", pkt.messageType);
     FWLOG_INFO("messageLen   : %u", pkt.messageLen);
     FWLOG_INFO("dataLen      : %u", pkt.dataLen);
-    FWLOG_INFO("reserve1~3   : %u %u %u", pkt.reserve1, pkt.reserve2, pkt.reserve3);
+    FWLOG_INFO("reserve1~3   : %u %u %u %u %u", pkt.reserve1, pkt.reserve2, pkt.reserve3[0], pkt.reserve3[1], pkt.reserve3[2]);
     FWLOG_INFO("checkSum     : 0x%04X", pkt.checkSum);
 
     // 打印有效原始数据（最多500）
@@ -463,7 +463,7 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_GNSSFormat(std::vector<uint8_t>
     FWLOG_INFO("messageLen   : %u", pkt.messageLen);
     FWLOG_INFO("week         : %d", pkt.week);
     FWLOG_INFO("weekSecond   : %.3f", pkt.weekSecond);
-    FWLOG_INFO("BLH          : %.9f", pkt.BLH);
+    FWLOG_INFO("BLH          : [%.9f %.9f %.9f]", pkt.BLH[0], pkt.BLH[1], pkt.BLH[2]);
     FWLOG_INFO("deltaENH     : [%.3f %.3f %.3f]", pkt.deltaENH[0], pkt.deltaENH[1], pkt.deltaENH[2]);
     FWLOG_INFO("VENH         : [%.3f %.3f %.3f]", pkt.VENH[0], pkt.VENH[1], pkt.VENH[2]);
     FWLOG_INFO("deltaVENH    : [%.3f %.3f %.3f]", pkt.deltaVENH[0], pkt.deltaVENH[1], pkt.deltaVENH[2]);
@@ -480,7 +480,7 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_GNSSFormat(std::vector<uint8_t>
     constexpr size_t raw_quality_off = offsetof(GeosunGnssFormatDataType_t, quality);
     constexpr size_t block_len = raw_quality_off - raw_blh_off;
 
-    static_assert(block_len == sizeof(double) * (1 + 3 + 3 + 3),
+    static_assert(block_len == sizeof(double) * (3 + 3 + 3 + 3),
                   "GNSS block len mismatch");
 
     std::memcpy(reinterpret_cast<uint8_t*>(&GnssFormatData) + offsetof(GensunGnssFormatNeedDataType_t, BLH),
@@ -591,6 +591,8 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_PosResult(std::vector<uint8_t> 
     FWLOG_INFO("Type         : %d", pkt.Type);
     FWLOG_INFO("Lon/Lat/H    : %.9f %.9f %.3f", pkt.Longitude, pkt.Latitude, pkt.Height);
     FWLOG_INFO("DeltaENH     : [%.3f %.3f %.3f]", pkt.DeltaENH[0], pkt.DeltaENH[1], pkt.DeltaENH[2]);
+    FWLOG_INFO("Ve/Vn/Vu     : [%.3f %.3f %.3f]", pkt.Ve, pkt.Vn, pkt.Vu);
+    FWLOG_INFO("DeltaVENH    : [%.3f %.3f %.3f]", pkt.DeltaVENH[0], pkt.DeltaVENH[1], pkt.DeltaVENH[2]);
     FWLOG_INFO("PRY          : Pitch=%.3f Roll=%.3f Yaw=%.3f", pkt.Pitch, pkt.Roll, pkt.Yaw);
     FWLOG_INFO("DeltaPRY     : [%.3f %.3f %.3f]", pkt.DeltaPRY[0], pkt.DeltaPRY[1], pkt.DeltaPRY[2]);
     FWLOG_INFO("NSV1/NSV2    : %u %u", pkt.NSV1, pkt.NSV2);
@@ -607,7 +609,7 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_PosResult(std::vector<uint8_t> 
     constexpr size_t raw_deltapry_off = offsetof(GeosunPosResultDataType_t, DeltaPRY);
     constexpr size_t block_len = raw_deltapry_off - raw_longitude_off;
 
-    static_assert(block_len == sizeof(double) * (1 + 1 + 1 + 3 + 1 + 1 + 1),
+    static_assert(block_len == sizeof(double) * (1 + 1 + 1 + 3 + 1 + 1 + 1 + 3 + 1 + 1 + 1),
                   "Pos block len mismatch");
 
     std::memcpy(reinterpret_cast<uint8_t*>(&PosResultData) + offsetof(GeosunPosResultNeedDataType_t, Longitude),
