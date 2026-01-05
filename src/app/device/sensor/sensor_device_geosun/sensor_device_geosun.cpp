@@ -477,10 +477,10 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_GNSSFormat(std::vector<uint8_t>
     std::memcpy(&GnssFormatData, &pkt, hdr_len);
 
     constexpr size_t raw_blh_off  = offsetof(GeosunGnssFormatDataType_t, BLH);
-    constexpr size_t raw_quality_off = offsetof(GeosunGnssFormatDataType_t, quality);
-    constexpr size_t block_len = raw_quality_off - raw_blh_off;
+    constexpr size_t raw_type_off = offsetof(GeosunGnssFormatDataType_t, type);
+    constexpr size_t block_len = raw_type_off - raw_blh_off;
 
-    static_assert(block_len == sizeof(double) * (3 + 3 + 3 + 3),
+    static_assert(block_len == sizeof(double) * (3 + 3 + 3 + 3) + sizeof(int32_t),
                   "GNSS block len mismatch");
 
     std::memcpy(reinterpret_cast<uint8_t*>(&GnssFormatData) + offsetof(GensunGnssFormatNeedDataType_t, BLH),

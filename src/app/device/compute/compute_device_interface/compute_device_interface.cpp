@@ -500,23 +500,28 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
     GensunGnssFormatNeedDataType_t Gnssdata{};
     std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
 
-    // BLH -> 0x48/0x4C
-    fpga_write_double(computeInterface->duartInterface.get(), 0x48, Gnssdata.BLH);
+    // BLH -> 0x48/0x60
+    fpga_write_double(computeInterface->duartInterface.get(), 0x48, Gnssdata.BLH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x54, Gnssdata.BLH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x5C, Gnssdata.BLH[2]);
 
-    // deltaENH：寄存器表只给了一个 + “_2nd”，所以写前两个(E/N)
-    fpga_write_double(computeInterface->duartInterface.get(), 0x50, Gnssdata.deltaENH[0]); // f8DeltaENH
-    fpga_write_double(computeInterface->duartInterface.get(), 0x84, Gnssdata.deltaENH[1]); // f8DeltaENH_2nd
+    // deltaENH -> 0x64/0x78
+    fpga_write_double(computeInterface->duartInterface.get(), 0x64, Gnssdata.deltaENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x6C, Gnssdata.deltaENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x74, Gnssdata.deltaENH[2]);
 
-    // VENH：寄存器表只有一个 f8VENH，所以写速度模长
-    double vmag = std::sqrt(Gnssdata.VENH[0]*Gnssdata.VENH[0] + Gnssdata.VENH[1]*Gnssdata.VENH[1] + Gnssdata.VENH[2]*Gnssdata.VENH[2]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x58, vmag);
+    // VENH -> 0x7C/0x90
+    fpga_write_double(computeInterface->duartInterface.get(), 0x7C, Gnssdata.VENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x84, Gnssdata.VENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x8C, Gnssdata.VENH[2]);
 
-    // deltaVENH：写标准差模长
-    double dv = std::sqrt(Gnssdata.deltaVENH[0]*Gnssdata.deltaVENH[0] + Gnssdata.deltaVENH[1]*Gnssdata.deltaVENH[1] + Gnssdata.deltaVENH[2]*Gnssdata.deltaVENH[2]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x60, dv);
+    // deltaVENH -> 0x94/0xAC
+    fpga_write_double(computeInterface->duartInterface.get(), 0x94, Gnssdata.deltaVENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x9C, Gnssdata.deltaVENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0xA4, Gnssdata.deltaVENH[2]);
 
-    // quality：你 NeedData 里没有 quality，如果你确实需要写 0x68，固定值 0
-    fpga_write_u32(computeInterface->duartInterface.get(), 0x68, 0);
+    // quality -> 0xB0
+    fpga_write_u32(computeInterface->duartInterface.get(), 0xB0, Gnssdata.quality);
 }
 /**
  * @brief Pos辅助数据发送回调
@@ -536,16 +541,17 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
     std::memcpy(&Posdata, data.frame.data(), sizeof(Posdata));
 
     // Lon/Lat/H
-    fpga_write_double(computeInterface->duartInterface.get(), 0x6C, Posdata.Longitude); // f8Longitude
-    fpga_write_double(computeInterface->duartInterface.get(), 0x74, Posdata.Latitude);  // f8Latitude
-    fpga_write_double(computeInterface->duartInterface.get(), 0x7C, Posdata.Height);    // f8Height
+    fpga_write_double(computeInterface->duartInterface.get(), 0xB4, Posdata.Longitude); // f8Longitude
+    fpga_write_double(computeInterface->duartInterface.get(), 0xBC, Posdata.Latitude);  // f8Latitude
+    fpga_write_double(computeInterface->duartInterface.get(), 0xC4, Posdata.Height);    // f8Height
 
-    // 位置标准差：表里给了 f8DeltaENH + f8DeltaENH_2nd，写 E/N 两个
-    fpga_write_double(computeInterface->duartInterface.get(), 0x50, Posdata.DeltaENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x84, Posdata.DeltaENH[1]);
+    // 位置标准差
+    fpga_write_double(computeInterface->duartInterface.get(), 0xCC, Posdata.DeltaENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0xD4, Posdata.DeltaENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0xDC, Posdata.DeltaENH[2]);
 
     // 姿态角 Pitch/Roll/Yaw
-    fpga_write_double(computeInterface->duartInterface.get(), 0x8C, Posdata.Pitch); // f8Pitch
-    fpga_write_double(computeInterface->duartInterface.get(), 0x94, Posdata.Roll);  // f8Roll
-    fpga_write_double(computeInterface->duartInterface.get(), 0x9C, Posdata.Yaw);   // f8Yaw
+    fpga_write_double(computeInterface->duartInterface.get(), 0xE4, Posdata.Pitch); // f8Pitch
+    fpga_write_double(computeInterface->duartInterface.get(), 0xEC, Posdata.Roll);  // f8Roll
+    fpga_write_double(computeInterface->duartInterface.get(), 0xF4, Posdata.Yaw);   // f8Yaw
 }

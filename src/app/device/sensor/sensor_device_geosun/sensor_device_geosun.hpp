@@ -130,6 +130,7 @@ typedef struct GensunGnssFormatNeedDataType_t_ {
     double   deltaENH[3];                   /**< 东北天位置标准差 */
     double   VENH[3];                       /**< 东北天速度 */
     double   deltaVENH[3];                  /**< 东北天速度标准差 */
+    int32_t  quality;                       /**< 定位质量 */
     uint16_t checkSum;                      /**< 校验 */
 }GensunGnssFormatNeedDataType_t;
 
@@ -219,6 +220,10 @@ typedef struct GeosunPosResultNeedDataType_t_ {
     double   Latitude;                      /**< 纬度 */
     double   Height;                        /**< 高度 */
     double   DeltaENH[3];                   /**< 位置标准差 */
+    double   Ve;				            /**< 东向速度，单位（米/秒）*/
+	double   Vn;				            /**< 北向速度，单位（米/秒）*/
+	double   Vu;				            /**< 天向速度，单位（米/秒） */
+	double   DeltaVENH[3];		            /**< speed standard deviation: m/s */
     double   Pitch;                         /**< 俯仰角 */
     double   Roll;                          /**< 横滚角 */
     double   Yaw;                           /**< 航偏角 */
