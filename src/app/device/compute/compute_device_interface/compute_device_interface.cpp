@@ -107,6 +107,7 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
+            { INTERFACE_CMD_CAMERA_POWER_CTRL,          &ComputeDeviceInterface::InterfaceCameraPowerCtrl}
         };
 
         ret = duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
@@ -554,4 +555,24 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
     fpga_write_double(computeInterface->duartInterface.get(), 0xE4, Posdata.Pitch); // f8Pitch
     fpga_write_double(computeInterface->duartInterface.get(), 0xEC, Posdata.Roll);  // f8Roll
     fpga_write_double(computeInterface->duartInterface.get(), 0xF4, Posdata.Yaw);   // f8Yaw
+}
+
+
+
+/**
+ * @brief 相机电源控制回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData)
+{
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = data.frame.at(8);
+
+    if (cmd == 0xFF) {
+        fpga_write_u8(computeInterface->duartInterface.get(), 0x0124, 0xFF);
+    } else if(cmd == 0x00){
+        fpga_write_u8(computeInterface->duartInterface.get(), 0x0124, 0x00);
+    } else {
+        FWLOG_ERROR("InterfaceCameraPowerCtrl unknow cmd value:%02X", cmd);
+    }
 }

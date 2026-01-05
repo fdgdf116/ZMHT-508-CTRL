@@ -87,6 +87,7 @@ typedef enum MasterCtrlCMDIdType_e {
  * @brief 接口板指令ID枚举
  */
 typedef enum InterfaceCtrlCMDIdType_e {
+    /* 外部命令，由上位机下发 */
     INTERFACE_CMD_START_PHOTO                   = 0x0000,       /**< 开始相机采集 */
     INTERFACE_CMD_PHOTO_MODE_SELECT             = 0x0001,       /**< 相机模式选择 */
     INTERFACE_CMD_PHOTO_KB_CALIB_ENABLE         = 0x0100,       /**< KB矫正使能 */
@@ -96,9 +97,13 @@ typedef enum InterfaceCtrlCMDIdType_e {
     INTERFACE_CMD_PHOTO_CHANNEL_SELECT          = 0x0401,       /**< 图传下传通道相机选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
-    INTERFACE_CMD_MES_WS_RAW_SEND               = 0x0005,
-    INTERFACE_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,
-    INTERFACE_CMD_MES_POS_RES_SEND              = 0x00D0,
+
+    /* 内部命令，用于主控板workmanager内部转发 */
+    INTERFACE_CMD_CAMERA_POWER_CTRL             = 0xF000,       /**< 相机电源控制 */
+
+    INTERFACE_CMD_MES_WS_RAW_SEND               = 0x0005,       /**< POS ws原始数据发送 */
+    INTERFACE_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,       /**< POS gnss格式数据发送 */
+    INTERFACE_CMD_MES_POS_RES_SEND              = 0x00D0,       /**< POS 结果数据发送 */
 }InterfaceCtrlCMDIdType_e;
 
 /**
