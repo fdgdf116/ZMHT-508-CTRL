@@ -107,7 +107,8 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
-            { INTERFACE_CMD_CAMERA_POWER_CTRL,          &ComputeDeviceInterface::InterfaceCameraPowerCtrl}
+            { INTERFACE_CMD_CAMERA_POWER_CTRL,          &ComputeDeviceInterface::InterfaceCameraPowerCtrl},
+            { INTERFACE_CMD_COMPRESS_DOWN,              &ComputeDeviceInterface::InterfaceCompressDown }
         };
 
         ret = duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
@@ -575,4 +576,17 @@ void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &d
     } else {
         FWLOG_ERROR("InterfaceCameraPowerCtrl unknow cmd value:%02X", cmd);
     }
+}
+
+
+/**
+ * @brief 压缩下传回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceCompressDown(UpperDataProtocolType_t &data, void *userData)
+{
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+    // TODO: 暂时不知道写什么，暂定写0xFF
+    fpga_write_u8(computeInterface->duartInterface.get(), 0x010C, 0xFF);
 }

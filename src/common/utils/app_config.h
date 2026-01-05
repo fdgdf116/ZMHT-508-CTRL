@@ -100,6 +100,7 @@ typedef enum InterfaceCtrlCMDIdType_e {
 
     /* 内部命令，用于主控板workmanager内部转发 */
     INTERFACE_CMD_CAMERA_POWER_CTRL             = 0xF000,       /**< 相机电源控制 */
+    INTERFACE_CMD_COMPRESS_DOWN                 = 0xF100,       /**< 压缩下传 */
 
     INTERFACE_CMD_MES_WS_RAW_SEND               = 0x0005,       /**< POS ws原始数据发送 */
     INTERFACE_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,       /**< POS gnss格式数据发送 */

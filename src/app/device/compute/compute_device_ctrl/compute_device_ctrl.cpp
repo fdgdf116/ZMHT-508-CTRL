@@ -320,6 +320,25 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, void *userData)
 {
     FWLOG_INFO("The MasterCtrlCompressDown callback enter!");
+
+    uint8_t cmd = data.frame.at(8);
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+
+    UpperDataProtocolType_t tempData = {0};
+    tempData.frame = data.frame;
+    tempData.cmdId = INTERFACE_CMD_COMPRESS_DOWN;
+    
+    // 将命令转发给三个焦面板
+    // TODO: 这个逻辑不清楚对不对，PL端还没给出怎么用这个地址，暂时这样写
+    tempData.devId = DEVICE_ID_IF1_BOARD;
+    WorkManager::GetInstance()->SetProtocolData(tempData);
+
+    tempData.devId = DEVICE_ID_IF2_BOARD;
+    WorkManager::GetInstance()->SetProtocolData(tempData);
+
+    tempData.devId = DEVICE_ID_IF3_BOARD;
+    WorkManager::GetInstance()->SetProtocolData(tempData);
 }
 
 

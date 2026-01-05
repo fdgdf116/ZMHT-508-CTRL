@@ -168,6 +168,12 @@ private:
      */
     static void InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData);
 
+    /**
+     * @brief 压缩下传回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceCompressDown(UpperDataProtocolType_t &data, void *userData);
+
 private:
     
     int index;
