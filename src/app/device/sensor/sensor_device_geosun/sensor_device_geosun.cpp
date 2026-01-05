@@ -289,10 +289,13 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
 
     GeosunDataType_t rawTmpData = {0};
 
-    //std::vector<uint8_t> frameData;
+    std::vector<uint8_t> frameData;
 
+    // UpperDataProtocolType_t protocolData = {0};
     UpperDataProtocolType_t protocolData = {0};
     while (!GeosunDataParseQuite_) {
+
+        std::vector<uint8_t> needframe;
         /* 获取一次原始数据 */
         if (!rawDataQueue_->wait_for(rawTmpData, 100)) {
             continue;
@@ -301,40 +304,44 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
         /* 原始数据追加写入缓冲 */
         rawDataParseVector_->insert(rawDataParseVector_->end(), rawTmpData.rawData, rawTmpData.rawData + rawTmpData.len);
 
-        while (FindOnePacketData(protocolData.frame))
+        while (FindOnePacketData(frameData))
         {
-            uint16_t mesType = (((uint8_t)protocolData.frame.at(2)) << 8) | ((uint8_t)protocolData.frame.at(3));
+            uint16_t mesType = (((uint8_t)frameData.at(2)) << 8) | ((uint8_t)frameData.at(3));
 
             switch ((GeosunMessageType_e)mesType) {
                 // TODO: 确定下需要哪些数据在解析
                 case GEOSUN_MES_TYPE_GNSS_RAW:
-                    analyse_GNSS(protocolData.frame);
+                    needframe = analyse_GNSS(frameData);
                     break;
                 case GEOSUN_MES_TYPE_WS_RAW:
-                    analyse_Ws(protocolData.frame);
+                    needframe = analyse_Ws(frameData);
                     break;
                 case GEOSUN_MES_TYPE_GNSS_FORMAT:
-                    analyse_GNSSFormat(protocolData.frame);
+                    needframe = analyse_GNSSFormat(frameData);
                     break;
                 case GEOSUN_MES_TYPE_IMU_FORMAT:
-                    analyse_ImuFormat(protocolData.frame);
+                    needframe = analyse_ImuFormat(frameData);
                     break;
                 case GEOSUN_MES_TYPE_WS_FORAMT:
-                    analyse_WsFormat(protocolData.frame); 
+                    needframe = analyse_WsFormat(frameData); 
                     break;
                 case GEOSUN_MES_TYPE_POS_RES:
-                    analyse_PosResult(protocolData.frame);
+                    needframe = analyse_PosResult(frameData);
                     break;
                 default: break;
                 
             }
-            protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
-            protocolData.len = (protocolData.frame[4] << 8) | protocolData.frame[5];
+            protocolData.head = (frameData[0] << 8) | frameData[1];
+            protocolData.cmdId = (frameData[2] << 8) | frameData[3];
+            protocolData.len = (frameData[4] << 8) | frameData[5];
+            if(mesType == GEOSUN_MES_TYPE_WS_RAW || mesType == GEOSUN_MES_TYPE_GNSS_FORMAT || mesType == GEOSUN_MES_TYPE_POS_RES){
+                protocolData.frame = needframe;
+            }
             if(protocolData.head == GEOSUN_DATA_HEAD){
                 protocolData.devId = DEVICE_ID_UPPER;
             }
 
-            //WorkManager::GetInstance()->SetProtocolData(protocolData);
+            WorkManager::GetInstance()->SetProtocolData(protocolData);
             
         }
 
@@ -345,22 +352,22 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
 }
 
 
-void SensorDeviceGeosun::analyse_GNSS(std::vector<uint8_t> frameOut)
+std::vector<uint8_t> SensorDeviceGeosun::analyse_GNSS(std::vector<uint8_t> frameOut)
 {
     const char* TAG = "analyse_GNSS";
 
-    if (!ensure_size(frameOut, sizeof(GeosunGnssRawDataType_t), TAG)) return;
+    if (!ensure_size(frameOut, sizeof(GeosunGnssRawDataType_t), TAG)) return {};
 
     GeosunGnssRawDataType_t pkt{};
     std::memcpy(&pkt, frameOut.data(), sizeof(pkt));
 
     if (pkt.head != GEOSUN_DATA_HEAD) {
         FWLOG_ERROR("%s head mismatch: 0x%04X", TAG, pkt.head);
-        return;
+        return {};
     }
     if (pkt.messageType != GEOSUN_MES_TYPE_GNSS_RAW) {
         FWLOG_ERROR("%s msgType mismatch: 0x%04X", TAG, pkt.messageType);
-        return;
+        return {};
     }
 
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
@@ -380,24 +387,25 @@ void SensorDeviceGeosun::analyse_GNSS(std::vector<uint8_t> frameOut)
 
     // 保存到类成员
     GnssData = pkt;
+    return to_bytes_vec(GnssData);
 }
 
-void SensorDeviceGeosun::analyse_Ws(std::vector<uint8_t> frameOut)
+std::vector<uint8_t> SensorDeviceGeosun::analyse_Ws(std::vector<uint8_t> frameOut)
 {
     const char* TAG = "analyse_Ws";
 
-    if (!ensure_size(frameOut, sizeof(GeosunWsRawDataType_t), TAG)) return;
+    if (!ensure_size(frameOut, sizeof(GeosunWsRawDataType_t), TAG)) return {};
 
     GeosunWsRawDataType_t pkt{};
     std::memcpy(&pkt, frameOut.data(), sizeof(pkt));
 
     if (pkt.head != GEOSUN_DATA_HEAD) {
         FWLOG_ERROR("%s head mismatch: 0x%04X", TAG, pkt.head);
-        return;
+        return {};
     }
     if (pkt.messageType != GEOSUN_MES_TYPE_WS_RAW) {
         FWLOG_ERROR("%s msgType mismatch: 0x%04X", TAG, pkt.messageType);
-        return;
+        return {};
     }
 
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
@@ -416,25 +424,32 @@ void SensorDeviceGeosun::analyse_Ws(std::vector<uint8_t> frameOut)
     FWLOG_INFO("checkSum     : 0x%04X", pkt.checkSum);
 #endif
 
-    WsData = pkt;
+    constexpr size_t prefix_len = offsetof(GeosunWsRawDataType_t, reserve1);
+    static_assert(prefix_len == offsetof(GeosunWsRawNeedDataType_t, checkSum),
+                  "prefix layout mismatch");
+
+    std::memcpy(&WsData, &pkt, prefix_len); // 只拷到 ms
+
+    WsData.checkSum = pkt.checkSum;
+    return to_bytes_vec(WsData);
 }
 
-void SensorDeviceGeosun::analyse_GNSSFormat(std::vector<uint8_t> frameOut)
+std::vector<uint8_t> SensorDeviceGeosun::analyse_GNSSFormat(std::vector<uint8_t> frameOut)
 {
     const char* TAG = "analyse_GNSSFormat";
 
-    if (!ensure_size(frameOut, sizeof(GeosunGnssFormatDataType_t), TAG)) return;
+    if (!ensure_size(frameOut, sizeof(GeosunGnssFormatDataType_t), TAG)) return {};
 
     GeosunGnssFormatDataType_t pkt{};
     std::memcpy(&pkt, frameOut.data(), sizeof(pkt));
 
     if (pkt.head != GEOSUN_DATA_HEAD) {
         FWLOG_ERROR("%s head mismatch: 0x%04X", TAG, pkt.head);
-        return;
+        return {};
     }
     if (pkt.messageType != GEOSUN_MES_TYPE_GNSS_FORMAT) {
         FWLOG_ERROR("%s msgType mismatch: 0x%04X", TAG, pkt.messageType);
-        return;
+        return {};
     }
 
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
@@ -453,25 +468,44 @@ void SensorDeviceGeosun::analyse_GNSSFormat(std::vector<uint8_t> frameOut)
     FWLOG_INFO("checkSum     : 0x%04X", pkt.checkSum);
 #endif
 
-    GnssFormatData = pkt;
+    constexpr size_t hdr_len = offsetof(GensunGnssFormatNeedDataType_t, BLH);
+    static_assert(hdr_len == 6, "NeedData header len unexpected");
+    std::memcpy(&GnssFormatData, &pkt, hdr_len);
+
+    constexpr size_t raw_blh_off  = offsetof(GeosunGnssFormatDataType_t, BLH);
+    constexpr size_t raw_quality_off = offsetof(GeosunGnssFormatDataType_t, quality);
+    constexpr size_t block_len = raw_quality_off - raw_blh_off;
+
+    static_assert(block_len == sizeof(double) * (1 + 3 + 3 + 3),
+                  "GNSS block len mismatch");
+
+    std::memcpy(reinterpret_cast<uint8_t*>(&GnssFormatData) + offsetof(GensunGnssFormatNeedDataType_t, BLH),
+                reinterpret_cast<const uint8_t*>(&pkt) + raw_blh_off,
+                block_len);
+
+    GnssFormatData.checkSum = pkt.checkSum;
+
+    return to_bytes_vec(GnssFormatData);
+
+    
 }
 
-void SensorDeviceGeosun::analyse_ImuFormat(std::vector<uint8_t> frameOut)
+std::vector<uint8_t> SensorDeviceGeosun::analyse_ImuFormat(std::vector<uint8_t> frameOut)
 {
     const char* TAG = "analyse_ImuFormat";
 
-    if (!ensure_size(frameOut, sizeof(GeosunImuFormatDataType_t), TAG)) return;
+    if (!ensure_size(frameOut, sizeof(GeosunImuFormatDataType_t), TAG)) return {};
 
     GeosunImuFormatDataType_t pkt{};
     std::memcpy(&pkt, frameOut.data(), sizeof(pkt));
 
     if (pkt.head != GEOSUN_DATA_HEAD) {
         FWLOG_ERROR("%s head mismatch: 0x%04X", TAG, pkt.head);
-        return;
+        return {};
     }
     if (pkt.messageType != GEOSUN_MES_TYPE_IMU_FORMAT) {
         FWLOG_ERROR("%s msgType mismatch: 0x%04X", TAG, pkt.messageType);
-        return;
+        return {};
     }
 
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
@@ -487,24 +521,25 @@ void SensorDeviceGeosun::analyse_ImuFormat(std::vector<uint8_t> frameOut)
 #endif
 
     ImuFormatData = pkt;
+    return to_bytes_vec(ImuFormatData);
 }
 
-void SensorDeviceGeosun::analyse_WsFormat(std::vector<uint8_t> frameOut)
+std::vector<uint8_t> SensorDeviceGeosun::analyse_WsFormat(std::vector<uint8_t> frameOut)
 {
     const char* TAG = "analyse_WsFormat";
 
-    if (!ensure_size(frameOut, sizeof(GeosunWsFormatDataType_t), TAG)) return;
+    if (!ensure_size(frameOut, sizeof(GeosunWsFormatDataType_t), TAG)) return {};
 
     GeosunWsFormatDataType_t pkt{};
     std::memcpy(&pkt, frameOut.data(), sizeof(pkt));
 
     if (pkt.head != GEOSUN_DATA_HEAD) {
         FWLOG_ERROR("%s head mismatch: 0x%04X", TAG, pkt.head);
-        return;
+        return {};
     }
     if (pkt.messageType != GEOSUN_MES_TYPE_WS_FORAMT) {
         FWLOG_ERROR("%s msgType mismatch: 0x%04X", TAG, pkt.messageType);
-        return;
+        return {};
     }
 
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
@@ -521,24 +556,25 @@ void SensorDeviceGeosun::analyse_WsFormat(std::vector<uint8_t> frameOut)
 #endif
 
     WsFormatData = pkt;
+    return to_bytes_vec(WsFormatData);
 }
 
-void SensorDeviceGeosun::analyse_PosResult(std::vector<uint8_t> frameOut)
+std::vector<uint8_t> SensorDeviceGeosun::analyse_PosResult(std::vector<uint8_t> frameOut)
 {
     const char* TAG = "analyse_PosResult";
 
-    if (!ensure_size(frameOut, sizeof(GeosunPosResultDataType_t), TAG)) return;
+    if (!ensure_size(frameOut, sizeof(GeosunPosResultDataType_t), TAG)) return {};
 
     GeosunPosResultDataType_t pkt{};
     std::memcpy(&pkt, frameOut.data(), sizeof(pkt));
 
     if (pkt.head != GEOSUN_DATA_HEAD) {
         FWLOG_ERROR("%s head mismatch: 0x%04X", TAG, pkt.head);
-        return;
+        return {};
     }
     if (pkt.messageType != GEOSUN_MES_TYPE_POS_RES) {
         FWLOG_ERROR("%s msgType mismatch: 0x%04X", TAG, pkt.messageType);
-        return;
+        return {};
     }
 
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
@@ -558,7 +594,25 @@ void SensorDeviceGeosun::analyse_PosResult(std::vector<uint8_t> frameOut)
     FWLOG_INFO("checkSum     : 0x%04X", pkt.checkSum);
 #endif
 
-    PosResultData = pkt;
+    //PosResultData = pkt;
+    constexpr size_t hdr_len = offsetof(GeosunPosResultNeedDataType_t, Longitude);
+    static_assert(hdr_len == 6, "NeedData header len unexpected");
+    std::memcpy(&PosResultData, &pkt, hdr_len);
+
+    constexpr size_t raw_longitude_off  = offsetof(GeosunPosResultDataType_t, Longitude);
+    constexpr size_t raw_deltapry_off = offsetof(GeosunPosResultDataType_t, DeltaPRY);
+    constexpr size_t block_len = raw_deltapry_off - raw_longitude_off;
+
+    static_assert(block_len == sizeof(double) * (1 + 1 + 1 + 3 + 1 + 1 + 1),
+                  "Pos block len mismatch");
+
+    std::memcpy(reinterpret_cast<uint8_t*>(&PosResultData) + offsetof(GeosunPosResultNeedDataType_t, Longitude),
+                reinterpret_cast<const uint8_t*>(&pkt) + raw_longitude_off,
+                block_len);
+
+    PosResultData.checkSum = pkt.checkSum;
+    return to_bytes_vec(PosResultData);
+
 }
 
 

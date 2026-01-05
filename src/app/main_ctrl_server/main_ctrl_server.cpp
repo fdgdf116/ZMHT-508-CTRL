@@ -52,9 +52,9 @@ int MainCtrlServer::MainCtrlServerStart()
             FWLOG_WARN("Main ctrl create %s failed!", MASTER_CTL_BOARD_TYPE_NAME);
         }
 
-        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME, this->computeDeviceInterface_);
+        ret = MainCtrlCreateDevice(DEVICE_COMPUTE, INTERFACE_BOARD_TYPE_NAME_ONE, this->computeDeviceInterface_);
         if (ret != FW_SUCCESS) {
-            FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME);
+            FWLOG_WARN("Main ctrl create %s failed!", INTERFACE_BOARD_TYPE_NAME_ONE);
         }
 
         ret = MainCtrlCreateDevice(DEVICE_SENOR, GEOSUN_POS_TYPE_NAME, this->sensorDeviceGeosun_);

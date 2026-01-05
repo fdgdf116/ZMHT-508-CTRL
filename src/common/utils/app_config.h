@@ -13,7 +13,10 @@
 // TODO: 设备名称暂时放在这里，后续在规划
 #define AI_BOARD_TYPE_NAME                      "AI_Board"              /**< AI板类型名称 */
 #define SAVE_BOARD_TYPE_NAME                    "Save_Board"            /**< 存储板类型名称 */
-#define INTERFACE_BOARD_TYPE_NAME               "Interface_Board"       /**< 接口板类型名称 */
+#define INTERFACE_BOARD_TYPE_NAME               "Interface_Board"       /**< 接口板类型名称 */  
+#define INTERFACE_BOARD_TYPE_NAME_ONE           "Interface_Board_One"
+#define INTERFACE_BOARD_TYPE_NAME_TWO           "Interface_Board_Two"
+#define INTERFACE_BOARD_TYPE_NAME_THREE         "Interface_Board_Three"
 #define MASTER_CTL_BOARD_TYPE_NAME              "Master_Ctrl_board"     /**< 主控板类型名称 */
 #define UPPER_COMM_TYPE_NAME                    "Upper_Comm"            /**< 上位机通信类型名称 */
 #define GEOSUN_POS_TYPE_NAME                    "Geosun_Pos"            /**< 际上惯导类型名称 */
@@ -94,7 +97,9 @@ typedef enum InterfaceCtrlCMDIdType_e {
     INTERFACE_CMD_PHOTO_CHANNEL_SELECT          = 0x0401,       /**< 图传下传通道相机选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
-
+    INTERFACE_CMD_MES_WS_RAW_SEND               = 0x0005,
+    INTERFACE_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,
+    INTERFACE_CMD_MES_POS_RES_SEND              = 0x00D0,
 }InterfaceCtrlCMDIdType_e;
 
 /**
@@ -133,4 +138,21 @@ typedef struct UpperDataProtocolType_t {
     std::vector<uint8_t> frame;     /**< 完整原始数据 */
 }UpperDataProtocolType_t;
 
+typedef struct PosDataProtocolType_t_ {
+    uint16_t head;
+    uint16_t message_id;
+    uint16_t len;
+    std::vector<uint8_t> frame;
+}PosDataProtocolType_t;
+
+
+template<class T>
+std::vector<uint8_t> to_bytes_vec(const T& obj)
+{
+    static_assert(std::is_trivially_copyable<T>::value,
+                  "T must be trivially copyable.");
+    std::vector<uint8_t> v(sizeof(T));
+    std::memcpy(v.data(), &obj, sizeof(T));
+    return v;
+}
 #endif

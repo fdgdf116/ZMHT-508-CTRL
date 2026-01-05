@@ -1,3 +1,10 @@
+/**
+ * Description: 
+ * Author: james poul
+ * Date: 2025-12-30 22:23:14
+ * LastEditTime: 2026-01-04 00:57:28
+ * LastEditors: james poul
+ */
 #include "device.hpp"
 
 #include "compute_device_ai.hpp"
@@ -26,8 +33,12 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
                     device = std::make_shared<ComputeDeviceAI>();
                 } else if (name == SAVE_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceSave>();
-                } else if (name == INTERFACE_BOARD_TYPE_NAME){
-                    device = std::make_shared<ComputeDeviceInterface>();
+                } else if (name == INTERFACE_BOARD_TYPE_NAME_ONE){
+                    device = std::make_shared<ComputeDeviceInterface>(0,false);
+                } else if( name == INTERFACE_BOARD_TYPE_NAME_TWO){
+                    device = std::make_shared<ComputeDeviceInterface>(2,false);
+                } else if( name == INTERFACE_BOARD_TYPE_NAME_THREE){
+                    device = std::make_shared<ComputeDeviceInterface>(4,false);
                 } else if (name == MASTER_CTL_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceCtrl>();
                 } else {

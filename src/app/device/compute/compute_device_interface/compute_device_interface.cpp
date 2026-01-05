@@ -6,16 +6,44 @@
  */
 
 #include "compute_device_interface.hpp"
-
+#include "sensor_device_geosun.hpp"
 #include <thread>
 #include <chrono>
+#include <cmath>
 #include "thread.hpp"
 
+
+
+/*common*/
+static inline void fpga_write_u32(hardware::Duart* du, uint32_t addr, uint32_t v)
+{
+    du->Write_Reg(addr, v);
+}
+
+static inline void fpga_write_u16(hardware::Duart* du, uint32_t addr, uint16_t v)
+{
+    du->Write_Reg(addr, (uint32_t)v);
+}
+
+static inline void fpga_write_u8(hardware::Duart* du, uint32_t addr, uint8_t v)
+{
+    du->Write_Reg(addr, (uint32_t)v);
+}
+
+static inline void fpga_write_double(hardware::Duart* du, uint32_t addr_low, double d)
+{
+    uint64_t u = 0;
+    std::memcpy(&u, &d, sizeof(d));
+    uint32_t lo = (uint32_t)(u & 0xFFFFFFFFULL);
+    uint32_t hi = (uint32_t)((u >> 32) & 0xFFFFFFFFULL);
+    fpga_write_u32(du, addr_low + 0, lo);   // [31:0]
+    fpga_write_u32(du, addr_low + 4, hi);   // [63:32]
+}
 
 /**
  * @brief 构造函数
  */
-ComputeDeviceInterface::ComputeDeviceInterface() : InterfaceThread_(nullptr),
+ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_) : InterfaceThread_(nullptr),
                                                 InterfaceThreadQuite_(true)
 {
     manufacturer = "ZMVision Technology";
@@ -23,11 +51,19 @@ ComputeDeviceInterface::ComputeDeviceInterface() : InterfaceThread_(nullptr),
     version = "";
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
+    index = index_;
+    isvirtual = isvirtual_;
     
-    duartUnique_ = std::make_unique<hardware::Duart>(0, false);
+    duartUnique_ = std::make_unique<hardware::Duart>(index, isvirtual);
     if (!duartUnique_) {
         FWLOG_ERROR("duartUnique_ make failed!");
     }
+
+    duartInterface = std::make_unique<hardware::Duart>(index+1, isvirtual);
+    if (!duartInterface) {
+        FWLOG_ERROR("duartInterface make failed!");
+    }
+
 
     dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(INTERFACE_PRO_DATA_QUEUE_SIZE);
     if (!dataQueue_) {
@@ -59,15 +95,18 @@ int ComputeDeviceInterface::Open()
 
         /* 初始化回调函数表 */
         interfaceMap_ = {
-            { INTERFACE_CMD_START_PHOTO,            &ComputeDeviceInterface::InterfaceStartPhoto },
-            { INTERFACE_CMD_PHOTO_MODE_SELECT,      &ComputeDeviceInterface::InterfacePhotoModeSelect },
-            { INTERFACE_CMD_PHOTO_KB_CALIB_ENABLE,  &ComputeDeviceInterface::InterfaceKbCalibEnable },
-            { INTERFACE_CMD_PHOTO_TDI_CALIB_ENABLE, &ComputeDeviceInterface::InterfaceTDICalibEnable },
-            { INTERFACE_CMD_PHOTO_CALIBE_ENABLE,    &ComputeDeviceInterface::InterfaceCalibEnable },
-            { INTERFACE_CMD_PHOTO_FRAME_EXT,        &ComputeDeviceInterface::InterfacePhotoFrameExt },
-            { INTERFACE_CMD_PHOTO_CHANNEL_SELECT,   &ComputeDeviceInterface::InterfacePhotoChannelSelect },
+            { INTERFACE_CMD_START_PHOTO,                &ComputeDeviceInterface::InterfaceStartPhoto },
+            { INTERFACE_CMD_PHOTO_MODE_SELECT,          &ComputeDeviceInterface::InterfacePhotoModeSelect },
+            { INTERFACE_CMD_PHOTO_KB_CALIB_ENABLE,      &ComputeDeviceInterface::InterfaceKbCalibEnable },
+            { INTERFACE_CMD_PHOTO_TDI_CALIB_ENABLE,     &ComputeDeviceInterface::InterfaceTDICalibEnable },
+            { INTERFACE_CMD_PHOTO_CALIBE_ENABLE,        &ComputeDeviceInterface::InterfaceCalibEnable },
+            { INTERFACE_CMD_PHOTO_FRAME_EXT,            &ComputeDeviceInterface::InterfacePhotoFrameExt },
+            { INTERFACE_CMD_PHOTO_CHANNEL_SELECT,       &ComputeDeviceInterface::InterfacePhotoChannelSelect },
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT, &ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect },
-            { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED, &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
+            { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED,  &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
+            { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
+            { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
+            { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
         };
 
         ret = duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
@@ -76,6 +115,14 @@ int ComputeDeviceInterface::Open()
             ret = FW_ERROR;
             break;
         }
+
+        ret = duartInterface->Init(COMPUTE_DEV_INTERFACE_BAUD);
+        if (ret != 0) {
+            FWLOG_ERROR("hardware::Duart (duartInterface) Init failed!");
+            ret = FW_ERROR;
+            break;
+        }
+
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
         if (!InterfaceThread_) {
@@ -229,7 +276,7 @@ int ComputeDeviceInterface::InterfaceSelectPhoto(int index)
 
     do {
 
-        ret = duartUnique_->Write_Reg(0x20, index);
+        ret = duartInterface->Write_Reg(0x20, index);
         if (ret < 0) {
             FWLOG_ERROR("Duart write reg addr(0x20) value(%d) failed!", index);
             ret = FW_ERROR;
@@ -291,16 +338,16 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
     do {    
 
         if (cmd == 0x01) {
-           computeInterface->InterfaceSelectPhoto(0);
-           computeInterface->InterfaceCmdSend();
-           usleep(20 * 1000);
+            computeInterface->InterfaceSelectPhoto(0);
+            computeInterface->InterfaceCmdSend();
+            usleep(20 * 1000);
 
             computeInterface->InterfaceSelectPhoto(1);
-           computeInterface->InterfaceCmdSend();
-           usleep(20 * 1000);
+            computeInterface->InterfaceCmdSend();
+            usleep(20 * 1000);
 
-           computeInterface->InterfaceSelectPhoto(2);
-           computeInterface->InterfaceCmdSend();
+            computeInterface->InterfaceSelectPhoto(2);
+            computeInterface->InterfaceCmdSend();
 
         } else {
 
@@ -318,7 +365,20 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
  */
 void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &data, void *userData)
 {
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = data.frame.at(8);
+    do {    
 
+        if (cmd == 0x01) {
+            fpga_write_u8(computeInterface->duartInterface.get(),0xAC,0x02);
+
+        } else if(cmd == 0x00){
+            fpga_write_u8(computeInterface->duartInterface.get(),0xAC,0x01);
+        }
+
+
+
+    } while (0);
 }
 
 /**
@@ -327,7 +387,20 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
  */
 void ComputeDeviceInterface::InterfaceKbCalibEnable(UpperDataProtocolType_t &data, void *userData)
 {
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = data.frame.at(8);
+    do {    
 
+        if (cmd == 0x01) { //开启校正
+            fpga_write_u8(computeInterface->duartInterface.get(),0xB0,0x11);
+
+        } else if(cmd == 0x00){ //关闭校正
+            fpga_write_u8(computeInterface->duartInterface.get(),0xB0,0x22);
+        }
+
+
+
+    } while (0);
 }
 
 /**
@@ -383,4 +456,96 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
 void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData)
 {
 
+}
+
+/**
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data, void *userData)
+{
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    if (!computeInterface || !computeInterface->duartInterface) return;
+
+    if (data.frame.size() < sizeof(GeosunWsRawNeedDataType_t)) {
+        FWLOG_ERROR("InterfaceMesWsRawSend frame too small: %zu", data.frame.size());
+        return;
+    }
+
+    GeosunWsRawNeedDataType_t Wsdata{};
+    std::memcpy(&Wsdata, data.frame.data(), sizeof(Wsdata));
+
+    // 写 FPGA 时间寄存器
+    fpga_write_u16(computeInterface->duartInterface.get(), 0x30, Wsdata.year); // u2Year
+    fpga_write_u8 (computeInterface->duartInterface.get(), 0x34, Wsdata.mon);  // u1Mon
+    fpga_write_u8 (computeInterface->duartInterface.get(), 0x38, Wsdata.day);  // u1Day
+    fpga_write_u8 (computeInterface->duartInterface.get(), 0x3C, Wsdata.hour); // u1Hour
+    fpga_write_u8 (computeInterface->duartInterface.get(), 0x40, Wsdata.min);  // u1Min
+    fpga_write_u16(computeInterface->duartInterface.get(), 0x44, Wsdata.ms);   // u2Ms
+}
+
+/**
+ * @brief Gnss辅助数据发送回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t &data, void *userData)
+{
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    if (!computeInterface || !computeInterface->duartInterface) return;
+
+    if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
+        FWLOG_ERROR("InterfaceMesGnssFormatSend frame too small: %zu", data.frame.size());
+        return;
+    }
+
+    GensunGnssFormatNeedDataType_t Gnssdata{};
+    std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
+
+    // BLH -> 0x48/0x4C
+    fpga_write_double(computeInterface->duartInterface.get(), 0x48, Gnssdata.BLH);
+
+    // deltaENH：寄存器表只给了一个 + “_2nd”，所以写前两个(E/N)
+    fpga_write_double(computeInterface->duartInterface.get(), 0x50, Gnssdata.deltaENH[0]); // f8DeltaENH
+    fpga_write_double(computeInterface->duartInterface.get(), 0x84, Gnssdata.deltaENH[1]); // f8DeltaENH_2nd
+
+    // VENH：寄存器表只有一个 f8VENH，所以写速度模长
+    double vmag = std::sqrt(Gnssdata.VENH[0]*Gnssdata.VENH[0] + Gnssdata.VENH[1]*Gnssdata.VENH[1] + Gnssdata.VENH[2]*Gnssdata.VENH[2]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x58, vmag);
+
+    // deltaVENH：写标准差模长
+    double dv = std::sqrt(Gnssdata.deltaVENH[0]*Gnssdata.deltaVENH[0] + Gnssdata.deltaVENH[1]*Gnssdata.deltaVENH[1] + Gnssdata.deltaVENH[2]*Gnssdata.deltaVENH[2]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x60, dv);
+
+    // quality：你 NeedData 里没有 quality，如果你确实需要写 0x68，固定值 0
+    fpga_write_u32(computeInterface->duartInterface.get(), 0x68, 0);
+}
+/**
+ * @brief Pos辅助数据发送回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &data, void *userData)
+{
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    if (!computeInterface || !computeInterface->duartInterface) return;
+
+    if (data.frame.size() < sizeof(GeosunPosResultNeedDataType_t)) {
+        FWLOG_ERROR("InterfaceMesPosResSend frame too small: %zu", data.frame.size());
+        return;
+    }
+
+    GeosunPosResultNeedDataType_t Posdata{};
+    std::memcpy(&Posdata, data.frame.data(), sizeof(Posdata));
+
+    // Lon/Lat/H
+    fpga_write_double(computeInterface->duartInterface.get(), 0x6C, Posdata.Longitude); // f8Longitude
+    fpga_write_double(computeInterface->duartInterface.get(), 0x74, Posdata.Latitude);  // f8Latitude
+    fpga_write_double(computeInterface->duartInterface.get(), 0x7C, Posdata.Height);    // f8Height
+
+    // 位置标准差：表里给了 f8DeltaENH + f8DeltaENH_2nd，写 E/N 两个
+    fpga_write_double(computeInterface->duartInterface.get(), 0x50, Posdata.DeltaENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), 0x84, Posdata.DeltaENH[1]);
+
+    // 姿态角 Pitch/Roll/Yaw
+    fpga_write_double(computeInterface->duartInterface.get(), 0x8C, Posdata.Pitch); // f8Pitch
+    fpga_write_double(computeInterface->duartInterface.get(), 0x94, Posdata.Roll);  // f8Roll
+    fpga_write_double(computeInterface->duartInterface.get(), 0x9C, Posdata.Yaw);   // f8Yaw
 }

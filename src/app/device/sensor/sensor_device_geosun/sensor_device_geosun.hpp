@@ -85,6 +85,19 @@ typedef struct GeosunWsRawDataType_t {
     uint16_t checkSum;                      /**< 校验 */   
 }GeosunWsRawDataType_t;
 
+typedef struct GeosunWsRawNeedDataType_t_ {
+    uint16_t head;                          /**< 帧头 0xAAAA */
+    uint16_t messageType;                   /**< 消息类型 0x05 */
+    uint16_t messageLen;                    /**< 消息长度,去除 head messageType messageLen 的总长度*/
+    uint16_t year;                          /**< 年 */
+    uint8_t mon;                            /**< 月 */
+    uint8_t day;                            /**< 日 */
+    uint8_t hour;                           /**< 时 */
+    uint8_t min;                            /**< 分 */
+    uint16_t ms;                            /**< 毫秒 */
+    uint16_t checkSum;                      /**< 校验 */
+}GeosunWsRawNeedDataType_t;
+
 
 /**
  * @brief Geosun GNSS格式数据结构体
@@ -108,6 +121,17 @@ typedef struct GeosunGnssFormatDataType_t {
     uint16_t checkSum;                      /**< 校验 */
 }GeosunGnssFormatDataType_t;
 
+
+typedef struct GensunGnssFormatNeedDataType_t_ {
+    uint16_t head;                          /**< 帧头 0xAAAA */
+    uint16_t messageType;                   /**< 消息类型 0x0106 ? 0d106 */
+    uint16_t messageLen;                    /**< 消息长度,去除 head messageType messageLen 的总长度*/
+    double   BLH;                           /**< 纬经高 */
+    double   deltaENH[3];                   /**< 东北天位置标准差 */
+    double   VENH[3];                       /**< 东北天速度 */
+    double   deltaVENH[3];                  /**< 东北天速度标准差 */
+    uint16_t checkSum;                      /**< 校验 */
+}GensunGnssFormatNeedDataType_t;
 
 /**
  * @brief Geosun IMU格式数据结构体
@@ -183,6 +207,19 @@ typedef struct GeosunPosResultDataType_t {
     uint16_t checkSum;                      /**< 校验 */
 }GeosunPosResultDataType_t;
 
+typedef struct GeosunPosResultNeedDataType_t_ {
+    uint16_t head;                          /**< 帧头 0xAAAA */
+    uint16_t messageType;                   /**< 消息类型 0x0208 ? 0d208 */
+    uint16_t messageLen;                    /**< 消息长度,去除 head messageType messageLen 的总长度*/
+    double   Longitude;                     /**< 经度 */
+    double   Latitude;                      /**< 纬度 */
+    double   Height;                        /**< 高度 */
+    double   DeltaENH[3];                   /**< 位置标准差 */
+    double   Pitch;                         /**< 俯仰角 */
+    double   Roll;                          /**< 横滚角 */
+    double   Yaw;                           /**< 航偏角 */
+    uint16_t checkSum;                      /**< 校验 */
+}GeosunPosResultNeedDataType_t;
 /**
  * @brief Geosun 消息类型枚举
  * @todo 需要确认这些值是10进制还是16进制
@@ -190,10 +227,10 @@ typedef struct GeosunPosResultDataType_t {
 typedef enum GeosunMessageType_e {
     GEOSUN_MES_TYPE_GNSS_RAW        = 0x0006,       /**< GNSS原始数据 */
     GEOSUN_MES_TYPE_WS_RAW          = 0x0005,       /**< WS原始数据 */
-    GEOSUN_MES_TYPE_GNSS_FORMAT     = 0x0106,       /**< GNSS格式数据 */
-    GEOSUN_MES_TYPE_IMU_FORMAT      = 0x0107,       /**< IMU格式数据 */
-    GEOSUN_MES_TYPE_WS_FORAMT       = 0x0105,       /**< WS格式数据 */
-    GEOSUN_MES_TYPE_POS_RES         = 0x0208,       /**< POS结果数据 */
+    GEOSUN_MES_TYPE_GNSS_FORMAT     = 0x006A,       /**< GNSS格式数据 */
+    GEOSUN_MES_TYPE_IMU_FORMAT      = 0x006B,       /**< IMU格式数据 */
+    GEOSUN_MES_TYPE_WS_FORAMT       = 0x0069,       /**< WS格式数据 */
+    GEOSUN_MES_TYPE_POS_RES         = 0x00D0,       /**< POS结果数据 */
 }GeosunMessageType_e;
 #pragma pack(pop)
 
@@ -275,12 +312,12 @@ private:
     bool FindOnePacketData(std::vector<uint8_t> &frameOut);
 
 
-    void analyse_GNSS(std::vector<uint8_t> frameOut);
-    void analyse_Ws(std::vector<uint8_t> frameOut);
-    void analyse_GNSSFormat(std::vector<uint8_t> frameOut);
-    void analyse_ImuFormat(std::vector<uint8_t> frameOut);
-    void analyse_WsFormat(std::vector<uint8_t> frameOut);
-    void analyse_PosResult(std::vector<uint8_t> frameOut);
+    std::vector<uint8_t> analyse_GNSS(std::vector<uint8_t> frameOut);
+    std::vector<uint8_t> analyse_Ws(std::vector<uint8_t> frameOut);
+    std::vector<uint8_t> analyse_GNSSFormat(std::vector<uint8_t> frameOut);
+    std::vector<uint8_t> analyse_ImuFormat(std::vector<uint8_t> frameOut);
+    std::vector<uint8_t> analyse_WsFormat(std::vector<uint8_t> frameOut);
+    std::vector<uint8_t> analyse_PosResult(std::vector<uint8_t> frameOut);
 
 
 private:
@@ -298,12 +335,14 @@ private:
 
 
     GeosunGnssRawDataType_t GnssData;
-    GeosunWsRawDataType_t WsData;
-    GeosunGnssFormatDataType_t GnssFormatData;
+    //GeosunWsRawDataType_t WsData;
+    GeosunWsRawNeedDataType_t WsData;
+    //GeosunGnssFormatDataType_t GnssFormatData;
+    GensunGnssFormatNeedDataType_t GnssFormatData;
     GeosunImuFormatDataType_t ImuFormatData;
     GeosunWsFormatDataType_t WsFormatData;
-    GeosunPosResultDataType_t PosResultData;
-
+    //GeosunPosResultDataType_t PosResultData;
+    GeosunPosResultNeedDataType_t PosResultData;
 };
 
 

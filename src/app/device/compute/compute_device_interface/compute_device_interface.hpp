@@ -31,7 +31,7 @@ public:
     /**
      * @brief 构造函数
      */
-    ComputeDeviceInterface();
+    ComputeDeviceInterface(int index_, bool isvirtual_);
 
     /**
      * @brief 析构函数
@@ -156,13 +156,24 @@ private:
      */
     static void InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData);
 
+    static void InterfaceMesWsRawSend(UpperDataProtocolType_t &data, void *userData);
+
+    static void InterfaceMesGnssFormatSend(UpperDataProtocolType_t &data, void *userData);
+
+    static void InterfaceMesPosResSend(UpperDataProtocolType_t &data, void *userData);
+
 
 private:
     
+    int index;
+    bool isvirtual;
+
     std::thread *InterfaceThread_;        /**< 焦面板线程句柄 */
     bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
 
     std::unique_ptr<hardware::Duart> duartUnique_;   /**< Duart句柄 */
+
+    std::unique_ptr<hardware::Duart> duartInterface;
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
 
