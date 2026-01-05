@@ -371,11 +371,13 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
     uint8_t cmd = data.frame.at(8);
     do {    
 
-        if (cmd == 0x01) {
-            fpga_write_u8(computeInterface->duartInterface.get(),0xAC,0x02);
+        if (cmd == 0x01) {  // 01: 面阵图像
+            fpga_write_u8(computeInterface->duartInterface.get(),0x0110,0x02);
 
-        } else if(cmd == 0x00){
-            fpga_write_u8(computeInterface->duartInterface.get(),0xAC,0x01);
+        } else if(cmd == 0x00){ // 00:TDI图像
+            fpga_write_u8(computeInterface->duartInterface.get(),0x0110,0x01);
+        } else {
+            FWLOG_ERROR("InterfacePhotoModeSelect unknow cmd value:%02x", cmd);
         }
 
 
@@ -394,10 +396,12 @@ void ComputeDeviceInterface::InterfaceKbCalibEnable(UpperDataProtocolType_t &dat
     do {    
 
         if (cmd == 0x01) { //开启校正
-            fpga_write_u8(computeInterface->duartInterface.get(),0xB0,0x11);
+            fpga_write_u8(computeInterface->duartInterface.get(),0x0114,0x22);
 
         } else if(cmd == 0x00){ //关闭校正
-            fpga_write_u8(computeInterface->duartInterface.get(),0xB0,0x22);
+            fpga_write_u8(computeInterface->duartInterface.get(),0x0114,0x11);
+        } else {
+            FWLOG_ERROR("InterfaceKbCalibEnable unknow cmd value:%02x", cmd);
         }
 
 
@@ -411,6 +415,16 @@ void ComputeDeviceInterface::InterfaceKbCalibEnable(UpperDataProtocolType_t &dat
  */
 void ComputeDeviceInterface::InterfaceTDICalibEnable(UpperDataProtocolType_t &data, void *userData)
 {
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = data.frame.at(8);
+  
+    if (cmd == 0x01) { //开启校正
+        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x22);
+    } else if(cmd == 0x00){ //关闭校正
+        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x11);
+    } else {
+        FWLOG_ERROR("InterfaceTDICalibEnable unknow cmd value:%02x", cmd);
+    }
 
 }
 
@@ -420,7 +434,16 @@ void ComputeDeviceInterface::InterfaceTDICalibEnable(UpperDataProtocolType_t &da
  */
 void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data, void *userData)
 {
-
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = data.frame.at(8);
+  
+    if (cmd == 0x01) { //KB校正
+        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x22);
+    } else if(cmd == 0x00){ //TDI校正
+        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x11);
+    } else {
+        FWLOG_ERROR("InterfaceCalibEnable unknow cmd value:%02x", cmd);
+    }
 }
 
 /**
