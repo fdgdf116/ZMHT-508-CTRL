@@ -736,21 +736,6 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
             }
         }
 
-        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0", msg + sizeof(SaveRequestType_t));
-        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
-        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            goto RET_FREE;
-        }
-
-
-        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0", msg + sizeof(SaveRequestType_t));
-        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
-        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            goto RET_FREE;
-        }
-
 #if 1
         /* send */
         request->index = ntohs(0x0200);
@@ -772,6 +757,22 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
             goto RET_FREE;
         }
 #endif
+        request->index      = ntohs(0x0400);
+        
+        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0", msg + sizeof(SaveRequestType_t));
+        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
+        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+
+
+        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0", msg + sizeof(SaveRequestType_t));
+        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
+        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
 
     } while (0);
 
