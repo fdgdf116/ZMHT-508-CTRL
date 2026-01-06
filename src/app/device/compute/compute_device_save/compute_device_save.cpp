@@ -85,6 +85,7 @@ int ComputeDeviceSave::Open()
             { SAVE_CMD_DELETE_FILE,     &ComputeDeviceSave::SaveDeleteFile },
             { SAVE_CMD_GET_FILE_LIST,   &ComputeDeviceSave::SaveGetFileList },
             { SAVE_CMD_AI_RECORD_CTRL,  &ComputeDeviceSave::SaveAiRecordCtrl },
+            { SAVE_CMD_STATUS_GET,      &ComputeDeviceSave::SaveGetTelemetry }
         };
 
 
@@ -1015,6 +1016,43 @@ RET_FREE:
 
  
 }
+
+/**
+ * @brief 获取遥测
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The SaveGetTelemetry callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+
+    char * msg = nullptr;
+    int msgLen = sizeof(SaveRequestType_t) + 4 * sizeof(char);
+
+    do {
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        // TODO: 组包
+
+        if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+        
+    } while (0);
+
+RET_FREE:
+    if (msg) {
+        free(msg);
+    }
+}
+
 
 /**
  * @brief 获取XML路径下所有寄存器

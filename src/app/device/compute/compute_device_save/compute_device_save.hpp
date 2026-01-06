@@ -243,6 +243,11 @@ private:
      */
     static void SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *userData);
 
+    /**
+     * @brief 获取遥测
+     * @param [in] data: 协议数据
+     */
+    static void SaveGetTelemetry(UpperDataProtocolType_t &data, void *userData);
 
     /**
      * @brief 获取XML路径下所有寄存器
