@@ -306,7 +306,7 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
 
         while (FindOnePacketData(frameData))
         {
-            uint16_t mesType = (((uint8_t)frameData.at(2)) << 8) | ((uint8_t)frameData.at(3));
+            uint16_t mesType = (((uint8_t)frameData.at(3)) << 8) | ((uint8_t)frameData.at(2));
 
             switch ((GeosunMessageType_e)mesType) {
                 // TODO: 确定下需要哪些数据在解析
@@ -331,9 +331,9 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
                 default: break;
                 
             }
-            protocolData.head = (frameData[0] << 8) | frameData[1];
-            protocolData.cmdId = (frameData[2] << 8) | frameData[3];
-            protocolData.len = (frameData[4] << 8) | frameData[5];
+            protocolData.head = (frameData[1] << 8) | frameData[0];
+            protocolData.cmdId = (frameData[3] << 8) | frameData[2];
+            protocolData.len = (frameData[5] << 8) | frameData[4];
             if(mesType == GEOSUN_MES_TYPE_WS_RAW || mesType == GEOSUN_MES_TYPE_GNSS_FORMAT || mesType == GEOSUN_MES_TYPE_POS_RES){
                 protocolData.frame = needframe;
                 
@@ -648,14 +648,14 @@ bool SensorDeviceGeosun::FindOnePacketData(std::vector<uint8_t> &frameOut)
             break;
         } 
 
-        uint16_t head = (((uint8_t)rawDataParseVector_->at(0)) << 8) | ((uint8_t)rawDataParseVector_->at(1));
+        uint16_t head = (((uint8_t)rawDataParseVector_->at(1)) << 8) | ((uint8_t)rawDataParseVector_->at(0));
         if (head != GEOSUN_DATA_HEAD) {
             // 帧头不正确,踢出一个字节
             rawDataParseVector_->erase(rawDataParseVector_->begin());
             continue; 
         }
 
-        uint8_t len = (((uint8_t)rawDataParseVector_->at(4)) << 8) | ((uint8_t)rawDataParseVector_->at(5));
+        uint8_t len = (((uint8_t)rawDataParseVector_->at(5)) << 8) | ((uint8_t)rawDataParseVector_->at(4));
 
         if (rawDataParseVector_->size() < (len + 6)) {
             // 缓冲区字节数量不满足len要求，退出等待下一轮

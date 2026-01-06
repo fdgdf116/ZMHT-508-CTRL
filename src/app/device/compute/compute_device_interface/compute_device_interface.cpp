@@ -499,6 +499,10 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
     GeosunWsRawNeedDataType_t Wsdata{};
     std::memcpy(&Wsdata, data.frame.data(), sizeof(Wsdata));
 
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+    FWLOG_INFO("InterfaceMesWsRawSend: %d-%d-%d %d:%d:%d", Wsdata.year, Wsdata.mon, Wsdata.day, Wsdata.hour, Wsdata.min, Wsdata.ms);
+#endif
+
     // 写 FPGA 时间寄存器
     fpga_write_u16(computeInterface->duartInterface.get(), 0x30, Wsdata.year); // u2Year
     fpga_write_u8 (computeInterface->duartInterface.get(), 0x34, Wsdata.mon);  // u1Mon
@@ -524,6 +528,16 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 
     GensunGnssFormatNeedDataType_t Gnssdata{};
     std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
+
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+    FWLOG_INFO("InterfaceMesGnssFormatSend:");
+    FWLOG_INFO("BLH      [%.6f %.6f %.6f]", Gnssdata.BLH[0], Gnssdata.BLH[1], Gnssdata.BLH[2]);
+    FWLOG_INFO("deltaENH [%.6f %.6f %.6f]", Gnssdata.deltaENH[0], Gnssdata.deltaENH[1], Gnssdata.deltaENH[2]);
+    FWLOG_INFO("VENH     [%.6f %.6f %.6f]", Gnssdata.VENH[0], Gnssdata.VENH[1], Gnssdata.VENH[2]);
+    FWLOG_INFO("deltaVENH[%.6f %.6f %.6f]", Gnssdata.deltaVENH[0], Gnssdata.deltaVENH[1], Gnssdata.deltaVENH[2]);
+    FWLOG_INFO("quality  [%d]", Gnssdata.quality);
+#endif
 
     // BLH -> 0x48/0x60
     fpga_write_double(computeInterface->duartInterface.get(), 0x48, Gnssdata.BLH[0]);
@@ -564,6 +578,13 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 
     GeosunPosResultNeedDataType_t Posdata{};
     std::memcpy(&Posdata, data.frame.data(), sizeof(Posdata));
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+    FWLOG_INFO("InterfaceMesPosResSend:");
+    FWLOG_INFO("LLH      [%.6f %.6f %.6f]", Posdata.Longitude, Posdata.Latitude, Posdata.Height);
+    FWLOG_INFO("DeltaENH [%.6f %.6f %.6f]", Posdata.DeltaENH[0], Posdata.DeltaENH[1], Posdata.DeltaENH[2]);
+    FWLOG_INFO("PRY      [%.6f %.6f %.6f]", Posdata.Pitch, Posdata.Roll, Posdata.Yaw);
+#endif
 
     // Lon/Lat/H
     fpga_write_double(computeInterface->duartInterface.get(), 0xB4, Posdata.Longitude); // f8Longitude

@@ -17,7 +17,7 @@
 #include <thread>
 
 
-#define SENSOR_DEVICE_GEOSUN_DEBUG_EN               (1)     /**< POS 调试打印开关 */
+#define SENSOR_DEVICE_GEOSUN_DEBUG_EN               (0)     /**< POS 调试打印开关 */
 
 #define GEOSUN_RAW_DATA_BUF_SIZE                    (1024)  /**< 原始数据buf大小 */
 #define GEOSUN_RAW_DATA_QUEUE_SIZE                  (10)    /**< 原始数据队列深度 */
