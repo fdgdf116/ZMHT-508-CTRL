@@ -438,9 +438,9 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
     uint8_t cmd = data.frame.at(8);
   
     if (cmd == 0x01) { //KB校正
-        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x22);
+        fpga_write_u8(computeInterface->duartInterface.get(),0x0120,0x22);
     } else if(cmd == 0x00){ //TDI校正
-        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x11);
+        fpga_write_u8(computeInterface->duartInterface.get(),0x0120,0x11);
     } else {
         FWLOG_ERROR("InterfaceCalibEnable unknow cmd value:%02x", cmd);
     }
