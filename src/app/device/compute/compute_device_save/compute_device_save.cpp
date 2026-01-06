@@ -432,6 +432,11 @@ void ComputeDeviceSave::SaveDataParseThread(void)
                     break;
                 }
 
+                case SAVE_INT_CMD_GET_TELEMETRY: {
+                    ret = MakeSaveTelemetryProtocolData(protocolData, saveRespond);
+                    break;
+                }
+
                 /* 不对这些回复做处理 */
                 case SAVE_INT_CMD_WRITE_FPGA_REG:
                 case SAVE_INT_CMD_WRITE_PLAN_OP:
@@ -639,6 +644,81 @@ int ComputeDeviceSave::MakeAiCtrlProtocolData(UpperDataProtocolType_t &proData, 
 }
 
 
+
+/**
+ * @brief 构建遥测命令协议数据
+ * @param [out] proData: 构建后的协议数据
+ * @param [in] saveRespon: 解析后的存储板回复数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceSave::MakeSaveTelemetryProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon)
+{
+    int ret = FW_SUCCESS;
+
+    unsigned char saveTelemetryBuff[256] = {0};
+    int pos = 0;
+    uint16_t tmp = 0;
+    int crcOffset = 0;
+
+    uint32_t payloadLen = saveRespon.len;
+
+    const uint16_t frameHead = UPPER_NET_CMD_HEAD_TEL;
+    static uint16_t countNum = 0;
+    uint8_t cmdLen = 2 + 2 + 2 + payloadLen + 1;
+    const uint8_t devId = DEVICE_ID_SAVE_BOARD;
+    const uint16_t cmdId = SAVE_CMD_STATUS_GET;
+    uint8_t crc = 0;
+ 
+
+    do {
+
+        memset(saveTelemetryBuff, 0x0, sizeof(saveTelemetryBuff));
+
+        tmp = ntohs(frameHead);
+        memcpy(saveTelemetryBuff + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        /**
+         * @note CRC计算范围暂不清楚，暂定 除去帧头所有字节计算
+         */
+        crcOffset = pos;
+
+        tmp = ntohs(countNum);
+        memcpy(saveTelemetryBuff + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(saveTelemetryBuff + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(saveTelemetryBuff + pos, &devId, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        tmp = ntohs(cmdId);
+        memcpy(saveTelemetryBuff + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(saveTelemetryBuff + pos, saveRespon.fram.data() + 16, payloadLen);
+        pos += sizeof(uint8_t) * payloadLen;
+
+        crc = sum_crc(saveTelemetryBuff + crcOffset, pos - crcOffset);
+        memcpy(saveTelemetryBuff + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        // 填充数据
+        proData.head = frameHead;
+        proData.count = countNum;
+        proData.len = cmdLen;
+        proData.devId = DEVICE_ID_UPPER; // 这里设备ID给到上位机，用与数据转发
+        proData.cmdId = cmdId;
+        proData.checkSum = crc;
+        proData.frame.clear();
+        proData.frame.insert(proData.frame.end(), saveTelemetryBuff, saveTelemetryBuff + pos);
+
+        countNum ++;
+    } while (0);
+
+   
+    return ret;
+}
 
 
 
@@ -1028,30 +1108,42 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
 
     ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
 
-    char * msg = nullptr;
-    int msgLen = sizeof(SaveRequestType_t) + 4 * sizeof(char);
+    uint8_t telemetryData[128] = {0};
+
+    uint32_t head = ntohl(SAVE_INTERNAL_CMD_HEAD);
+    uint32_t len = ntohs(0x02);
+    static uint16_t count = 0;
+    uint16_t index = SAVE_INT_CMD_GET_TELEMETRY;
+    uint32_t crc = ntohl(0x0);
+    uint16_t payload = 0x00;
+
+    int pos = 0;
 
     do {
-        msg = (char *)malloc(msgLen);
-        if (!msg) {
-            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+
+        memset(telemetryData, 0x0, sizeof(telemetryData));
+
+        memcpy(telemetryData + pos, &head, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(telemetryData + pos, &len, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(telemetryData + pos, &count, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryData + pos, &index, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryData + pos, &crc, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(telemetryData + pos, &payload, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        if (!mg_send(computeSave->device_.peerConnect, telemetryData, pos)) {
+            FWLOG_ERROR("Save device mg_send failed!");
             break;
         }
 
-        SaveRequestType_t *request = (SaveRequestType_t *)msg;
-        // TODO: 组包
-
-        if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            goto RET_FREE;
-        }
+        count++;
         
     } while (0);
-
-RET_FREE:
-    if (msg) {
-        free(msg);
-    }
 }
 
 

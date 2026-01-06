@@ -104,6 +104,8 @@ typedef enum SaveInternalCMDIdType_e {
 
     SAVE_INT_CMD_AI_CTRL_START   = 0x0601,      /**< AI板控制开始传输 */
     SAVE_INT_CMD_AI_CTRL_STOP    = 0x0602,      /**< AI板控制停止传输 */
+
+    SAVE_INT_CMD_GET_TELEMETRY   = 0x0700,      /**< 获取遥测数据 */
 }SaveInternalCMDIdType_e;
 
 
@@ -207,6 +209,13 @@ private:
      */
     int MakeAiCtrlProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon);
 
+    /**
+     * @brief 构建遥测命令协议数据
+     * @param [out] proData: 构建后的协议数据
+     * @param [in] saveRespon: 解析后的存储板回复数据
+     * @return 参考app_config.h错误码定义
+     */
+    int MakeSaveTelemetryProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon);
 
     /**
      * @brief 存储板投递数据处理线程
