@@ -34,10 +34,13 @@
  */
 typedef struct UpperDeviceType_t {
     struct mg_mgr mgr;                      /**< Mongoose 句柄 */
-    struct mg_connection *connect;          /**< Mongoose 连接句柄 */
-    struct mg_connection *peerConnect;      /**< Mongoose 对端连接句柄 */
+    struct mg_connection *cmdConnect;       /**< Mongoose 命令连接句柄 */
+    struct mg_connection *cmdPeerConnect;   /**< Mongoose 命令对端连接句柄 */
+    struct mg_connection *dataConnect;      /**< Mongoose 数据连接句柄 */
+    struct mg_connection *dataPeerConnect;  /**< Mongoose 数据对端连接句柄 */
     std::string ip;                         /**< 设备IP */
-    std::string port;                       /**< 设备Port */
+    std::string cmdPort;                    /**< 设备命令Port */
+    std::string dataPort;                   /**< 设备数据Port */
 }UpperDeviceType_t; 
 
 /**
@@ -113,13 +116,23 @@ private:
     void UpperMongoosePollThread(void);
 
     /**
-     * @brief 上位机Mongoose事件处理函数
+     * @brief 上位机Mongoose命令端口事件处理函数
      * @param [in] c: 连接对象句柄
      * @param [in] ev: 事件类型
      * @param [in] ev_data: 事件相关数据
      * @param [in] fn_data: 用户指针
      */
-    static void UpperMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+    static void UpperCmdMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+
+
+    /**
+     * @brief 上位机Mongoose数据端口事件处理函数
+     * @param [in] c: 连接对象句柄
+     * @param [in] ev: 事件类型
+     * @param [in] ev_data: 事件相关数据
+     * @param [in] fn_data: 用户指针
+     */
+    static void UpperDataMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
 
     /**
      * @brief 上位机数据解析线程
