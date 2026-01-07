@@ -112,7 +112,7 @@ void InputInterface::SetOtherReg(int channel){
 }
 
 /*=========================================================================*/
-uint64_t FPGA_REG_PHY_ADDR = 0x82000000;
+uint64_t FPGA_REG_PHY_ADDR = 0xA0010000;
 int DMA_MAP_SIZE = 0x100000;
 static int * s_fpga_addr = 0;
 #define MEM_DEV_NAME  "/dev/mem"
