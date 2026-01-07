@@ -84,7 +84,7 @@ int CommDeviceUpper::Open()
             break;
         } else {
             device_.ip = hostIp;
-            device_.port = netConfig.upper.ListenPort;
+            device_.port = netConfig.upper.ListenCmdPort;
         }
 
         /* 创建上位机Mongoose轮询线程 */

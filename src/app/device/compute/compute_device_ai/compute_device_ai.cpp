@@ -78,7 +78,7 @@ int ComputeDeviceAI::Open()
         }
 
         device_.ip = netConfig.ai_board.PeerAddr;
-        device_.port = netConfig.ai_board.PeerPort;
+        device_.port = netConfig.ai_board.PeerCmdPort;
 
         /* 创建AI板Mongoose轮询线程 */
         AiMongoosePoll_ = new std::thread(std::bind(&ComputeDeviceAI::AiMongoosePollThread, this));

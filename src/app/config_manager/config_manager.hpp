@@ -22,7 +22,8 @@ using json = nlohmann::json;
  */
 typedef struct NetConfigUpperType_t {
     std::string NIC;            /**< 使用网卡名称 */
-    std::string ListenPort;     /**< 监听端口 */
+    std::string ListenCmdPort;  /**< 命令端口 */
+    std::string ListenDataPort; /**< 数据端口 */
 }NetConfigUpperType_t;
 
 /**
@@ -30,7 +31,7 @@ typedef struct NetConfigUpperType_t {
  */
 typedef struct NetConfigAiBoardType_t {
     std::string PeerAddr;     /**< 对端地址 */
-    std::string PeerPort;     /**< 对端端口 */
+    std::string PeerCmdPort;  /**< 命令端口 */
 }NetConfigAiBoardType_t;
 
 /**
@@ -38,7 +39,7 @@ typedef struct NetConfigAiBoardType_t {
  */
 typedef struct NetConfigSaveBoardType_t {
     std::string PeerAddr;     /**< 对端地址 */
-    std::string PeerPort;     /**< 对端端口 */
+    std::string PeerCmdPort;  /**< 命令端口 */
 }NetConfigSaveBoardType_t;
 
 /**
@@ -46,7 +47,7 @@ typedef struct NetConfigSaveBoardType_t {
  */
 typedef struct NetConfigGeosunPosType_t {
     std::string NIC;            /**< 使用网卡名称 */
-    std::string ListenPort;     /**< 监听端口 */
+    std::string ListenDataPort; /**< 数据端口 */
 }NetConfigGeosunPosType_t;
 
 /**
