@@ -97,8 +97,6 @@ int ComputeDeviceInterface::Open()
         interfaceMap_ = {
             { INTERFACE_CMD_START_PHOTO,                &ComputeDeviceInterface::InterfaceStartPhoto },
             { INTERFACE_CMD_PHOTO_MODE_SELECT,          &ComputeDeviceInterface::InterfacePhotoModeSelect },
-            { INTERFACE_CMD_PHOTO_KB_CALIB_ENABLE,      &ComputeDeviceInterface::InterfaceKbCalibEnable },
-            { INTERFACE_CMD_PHOTO_TDI_CALIB_ENABLE,     &ComputeDeviceInterface::InterfaceTDICalibEnable },
             { INTERFACE_CMD_PHOTO_CALIBE_ENABLE,        &ComputeDeviceInterface::InterfaceCalibEnable },
             { INTERFACE_CMD_PHOTO_FRAME_EXT,            &ComputeDeviceInterface::InterfacePhotoFrameExt },
             { INTERFACE_CMD_PHOTO_CHANNEL_SELECT,       &ComputeDeviceInterface::InterfacePhotoChannelSelect },
@@ -108,7 +106,6 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
             { INTERFACE_CMD_CAMERA_POWER_CTRL,          &ComputeDeviceInterface::InterfaceCameraPowerCtrl},
-            { INTERFACE_CMD_COMPRESS_DOWN,              &ComputeDeviceInterface::InterfaceCompressDown }
         };
 
         ret = duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
@@ -372,10 +369,10 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
     do {    
 
         if (cmd == 0x01) {  // 01: 面阵图像
-            fpga_write_u8(computeInterface->duartInterface.get(),0x0110,0x02);
+            fpga_write_u8(computeInterface->duartInterface.get(),0x30,0x02);
 
         } else if(cmd == 0x00){ // 00:TDI图像
-            fpga_write_u8(computeInterface->duartInterface.get(),0x0110,0x01);
+            fpga_write_u8(computeInterface->duartInterface.get(),0x30,0x01);
         } else {
             FWLOG_ERROR("InterfacePhotoModeSelect unknow cmd value:%02x", cmd);
         }
@@ -389,62 +386,28 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
  * @brief KB矫正使能回调
  * @param [in] data: 协议数据
  */
-void ComputeDeviceInterface::InterfaceKbCalibEnable(UpperDataProtocolType_t &data, void *userData)
-{
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = data.frame.at(8);
-    do {    
-
-        if (cmd == 0x01) { //开启校正
-            fpga_write_u8(computeInterface->duartInterface.get(),0x0114,0x22);
-
-        } else if(cmd == 0x00){ //关闭校正
-            fpga_write_u8(computeInterface->duartInterface.get(),0x0114,0x11);
-        } else {
-            FWLOG_ERROR("InterfaceKbCalibEnable unknow cmd value:%02x", cmd);
-        }
-
-
-
-    } while (0);
-}
-
-/**
- * @brief TDI矫正使能回调
- * @param [in] data: 协议数据
- */
-void ComputeDeviceInterface::InterfaceTDICalibEnable(UpperDataProtocolType_t &data, void *userData)
-{
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = data.frame.at(8);
-  
-    if (cmd == 0x01) { //开启校正
-        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x22);
-    } else if(cmd == 0x00){ //关闭校正
-        fpga_write_u8(computeInterface->duartInterface.get(),0x011C,0x11);
-    } else {
-        FWLOG_ERROR("InterfaceTDICalibEnable unknow cmd value:%02x", cmd);
-    }
-
-}
-
-/**
- * @brief 矫正开关回调
- * @param [in] data: 协议数据
- */
 void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data, void *userData)
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
-  
-    if (cmd == 0x01) { //KB校正
-        fpga_write_u8(computeInterface->duartInterface.get(),0x0120,0x22);
-    } else if(cmd == 0x00){ //TDI校正
-        fpga_write_u8(computeInterface->duartInterface.get(),0x0120,0x11);
-    } else {
-        FWLOG_ERROR("InterfaceCalibEnable unknow cmd value:%02x", cmd);
-    }
+
+    do {    
+
+        if (cmd == 0x01) { // TDI矫正
+            fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x11);
+
+        } else if (cmd == 0x02) { // KB矫正
+            fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x22);
+
+        } else if(cmd == 0x00){ //关闭校正
+            fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x33);
+        } else {
+            FWLOG_ERROR("InterfaceKbCalibEnable unknow cmd value:%02x", cmd);
+        }
+
+    } while (0);
 }
+
 
 /**
  * @brief 图传下传通道图像抽帧比回调
@@ -504,12 +467,12 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
 #endif
 
     // 写 FPGA 时间寄存器
-    fpga_write_u16(computeInterface->duartInterface.get(), 0x30, Wsdata.year); // u2Year
-    fpga_write_u8 (computeInterface->duartInterface.get(), 0x34, Wsdata.mon);  // u1Mon
-    fpga_write_u8 (computeInterface->duartInterface.get(), 0x38, Wsdata.day);  // u1Day
-    fpga_write_u8 (computeInterface->duartInterface.get(), 0x3C, Wsdata.hour); // u1Hour
-    fpga_write_u8 (computeInterface->duartInterface.get(), 0x40, Wsdata.min);  // u1Min
-    fpga_write_u16(computeInterface->duartInterface.get(), 0x44, Wsdata.ms);   // u2Ms
+    fpga_write_u16(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x00, Wsdata.year); // u2Year
+    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x04, Wsdata.mon);  // u1Mon
+    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x08, Wsdata.day);  // u1Day
+    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x0C, Wsdata.hour); // u1Hour
+    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x10, Wsdata.min);  // u1Min
+    fpga_write_u16(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x14, Wsdata.ms);   // u2Ms
 }
 
 /**
@@ -539,28 +502,28 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
     FWLOG_INFO("quality  [%d]", Gnssdata.quality);
 #endif
 
-    // BLH -> 0x48/0x60
-    fpga_write_double(computeInterface->duartInterface.get(), 0x48, Gnssdata.BLH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x54, Gnssdata.BLH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x5C, Gnssdata.BLH[2]);
+    // BLH
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x18, Gnssdata.BLH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x20, Gnssdata.BLH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x28, Gnssdata.BLH[2]);
 
-    // deltaENH -> 0x64/0x78
-    fpga_write_double(computeInterface->duartInterface.get(), 0x64, Gnssdata.deltaENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x6C, Gnssdata.deltaENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x74, Gnssdata.deltaENH[2]);
+    // deltaENH
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x30, Gnssdata.deltaENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x38, Gnssdata.deltaENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x40, Gnssdata.deltaENH[2]);
 
-    // VENH -> 0x7C/0x90
-    fpga_write_double(computeInterface->duartInterface.get(), 0x7C, Gnssdata.VENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x84, Gnssdata.VENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x8C, Gnssdata.VENH[2]);
+    // VENH
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x48, Gnssdata.VENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x54, Gnssdata.VENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x5C, Gnssdata.VENH[2]);
 
-    // deltaVENH -> 0x94/0xAC
-    fpga_write_double(computeInterface->duartInterface.get(), 0x94, Gnssdata.deltaVENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0x9C, Gnssdata.deltaVENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0xA4, Gnssdata.deltaVENH[2]);
+    // deltaVENH
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x64, Gnssdata.deltaVENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x6C, Gnssdata.deltaVENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x74, Gnssdata.deltaVENH[2]);
 
-    // quality -> 0xB0
-    fpga_write_u32(computeInterface->duartInterface.get(), 0xB0, Gnssdata.quality);
+    // quality
+    fpga_write_u32(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x7C, Gnssdata.quality);
 }
 /**
  * @brief Pos辅助数据发送回调
@@ -587,19 +550,19 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 #endif
 
     // Lon/Lat/H
-    fpga_write_double(computeInterface->duartInterface.get(), 0xB4, Posdata.Longitude); // f8Longitude
-    fpga_write_double(computeInterface->duartInterface.get(), 0xBC, Posdata.Latitude);  // f8Latitude
-    fpga_write_double(computeInterface->duartInterface.get(), 0xC4, Posdata.Height);    // f8Height
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x80, Posdata.Longitude); // f8Longitude
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x88, Posdata.Latitude);  // f8Latitude
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x90, Posdata.Height);    // f8Height
 
     // 位置标准差
-    fpga_write_double(computeInterface->duartInterface.get(), 0xCC, Posdata.DeltaENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0xD4, Posdata.DeltaENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), 0xDC, Posdata.DeltaENH[2]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x98, Posdata.DeltaENH[0]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xA0, Posdata.DeltaENH[1]);
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xAC, Posdata.DeltaENH[2]);
 
     // 姿态角 Pitch/Roll/Yaw
-    fpga_write_double(computeInterface->duartInterface.get(), 0xE4, Posdata.Pitch); // f8Pitch
-    fpga_write_double(computeInterface->duartInterface.get(), 0xEC, Posdata.Roll);  // f8Roll
-    fpga_write_double(computeInterface->duartInterface.get(), 0xF4, Posdata.Yaw);   // f8Yaw
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xB4, Posdata.Pitch); // f8Pitch
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xBC, Posdata.Roll);  // f8Roll
+    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xC4, Posdata.Yaw);   // f8Yaw
 }
 
 
@@ -614,23 +577,10 @@ void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &d
     uint8_t cmd = data.frame.at(8);
 
     if (cmd == 0xFF) {
-        fpga_write_u8(computeInterface->duartInterface.get(), 0x0124, 0xFF);
+        fpga_write_u8(computeInterface->duartInterface.get(), 0x38, 0xFF);
     } else if(cmd == 0x00){
-        fpga_write_u8(computeInterface->duartInterface.get(), 0x0124, 0x00);
+        fpga_write_u8(computeInterface->duartInterface.get(), 0x38, 0x00);
     } else {
         FWLOG_ERROR("InterfaceCameraPowerCtrl unknow cmd value:%02X", cmd);
     }
-}
-
-
-/**
- * @brief 压缩下传回调
- * @param [in] data: 协议数据
- */
-void ComputeDeviceInterface::InterfaceCompressDown(UpperDataProtocolType_t &data, void *userData)
-{
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-
-    // TODO: 暂时不知道写什么，暂定写0xFF
-    fpga_write_u8(computeInterface->duartInterface.get(), 0x010C, 0xFF);
 }

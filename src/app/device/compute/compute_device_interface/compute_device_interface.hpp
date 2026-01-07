@@ -24,6 +24,8 @@
 
 #define INTERFACE_PRO_DATA_QUEUE_SIZE                           (10)        /**< 焦面协议数据处理队列深度 */    
 
+#define POS_DATA_BASE_ADDR                                      (0xA0000000)    /**< pos辅助数据上传基地址 */
+
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 
 class ComputeDeviceInterface : public ComputeDevice {
@@ -115,19 +117,6 @@ private:
      * @brief KB矫正使能回调
      * @param [in] data: 协议数据
      */
-    static void InterfaceKbCalibEnable(UpperDataProtocolType_t &data, void *userData);
-
-
-    /**
-     * @brief TDI矫正使能回调
-     * @param [in] data: 协议数据
-     */
-    static void InterfaceTDICalibEnable(UpperDataProtocolType_t &data, void *userData);
-
-    /**
-     * @brief 矫正开关回调
-     * @param [in] data: 协议数据
-     */
     static void InterfaceCalibEnable(UpperDataProtocolType_t &data, void *userData);
 
 
@@ -167,12 +156,6 @@ private:
      * @param [in] data: 协议数据
      */
     static void InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData);
-
-    /**
-     * @brief 压缩下传回调
-     * @param [in] data: 协议数据
-     */
-    static void InterfaceCompressDown(UpperDataProtocolType_t &data, void *userData);
 
 private:
     
