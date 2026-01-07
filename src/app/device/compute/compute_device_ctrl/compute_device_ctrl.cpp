@@ -14,13 +14,16 @@
 
 #include <thread>
 #include <chrono>
+#include <fstream>
 
 
 /**
  * @brief 构造函数
  */
 ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
-                                        MasterCtrlThreadQuite_(true)
+                                        MasterCtrlThreadQuite_(true),
+                                        MasterCtrlDmaRecvThread_(nullptr),
+                                        MasterCtrlDmaRecvThreadQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "Master Ctrl Board";
@@ -31,6 +34,24 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
     dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(MASTER_CTRL_PRO_DATA_QUEUE_SIZE);
     if (!dataQueue_) {
         FWLOG_ERROR("dataQueue_ make failed!");
+    }
+
+    dmaHandle_ = std::make_unique<hardware::Sgdma>(0, hardware::Sgdma::S2MM);
+    if (!dmaHandle_) {
+        FWLOG_ERROR("dmaHandle_ make failed!");
+    }
+
+    /**
+     * @todo: 参考14sar_sync_board程序，xml读取地址, 地址时从xml读取的，这里暂时直接获取
+     */
+    pl_phyaddr_ = 0x100000000;
+    ps_phyaddr_ = 0x1100000000; // 通道0：0x1100000000， 通道1：0x1200000000
+    ddr_size_   = 0x40000000;
+    unit_size_  = 0x400000;
+
+    recvRingBuf_ = std::make_unique<mode::FpgaBuf>((int *)pl_phyaddr_, (long long)ddr_size_, unit_size_);
+    if (!dmaHandle_) {
+        FWLOG_ERROR("dmaHandle_ make failed!");
     }
 
 }
@@ -89,6 +110,17 @@ int ComputeDeviceCtrl::Open()
             MasterCtrlThreadQuite_ = false;
         }
 
+
+        MasterCtrlDmaRecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDmaRecvThread, this));
+        if (!MasterCtrlDmaRecvThread_) {
+            FWLOG_ERROR("Thread MasterCtrlDmaRecvThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            MasterCtrlDmaRecvThreadQuite_ = false;
+        }
+
+
         FWLOG_INFO("Start init compute device Master Ctrl Resources success.");     
 
         status = DEVICE_STATUS_NORMAL;
@@ -106,7 +138,9 @@ int ComputeDeviceCtrl::Open()
 int ComputeDeviceCtrl::Close()
 {
     MasterCtrlThreadQuite_ = true;
+    MasterCtrlDmaRecvThreadQuite_ = true;
     DestoryThread(MasterCtrlThread_);
+    DestoryThread(MasterCtrlDmaRecvThread_);
 
     FWLOG_INFO("Start release compute device Master Ctrl Resources.");
     return 0;
@@ -219,6 +253,74 @@ void ComputeDeviceCtrl::MasterCtrlThread(void)
         }
 
     }
+}
+
+
+/**
+ * @brief 主控板DMA接收线程
+ */
+void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
+{   
+    int ret = 0;
+    int inc = 0;
+    dma_info_packet info;
+    int recvCount = 0;
+
+    ret = dmaHandle_->Init();
+    if (ret < 0) {
+        FWLOG_ERROR("MasterCtrlDmaRecvThread DMA init failed");
+        MasterCtrlDmaRecvThreadQuite_ = true;
+        return ;
+    } else {
+        FWLOG_INFO("Dma init is ok!");
+    }
+
+    recvRingBuf_->Reset();
+    dmaHandle_->NewDmaInfo(&info, 0);
+    int * productor_addr = recvRingBuf_->GetProductorAddr();
+
+    dmaHandle_->InsertEntry(&info, productor_addr, recvRingBuf_->GetUnitSize());
+    info.entry_num = recvRingBuf_->GetCapacity();
+
+    int last_dma_count = dmaHandle_->GetRecvCount();
+
+    dmaHandle_->SendDmaInfo(&info);
+
+
+    std::ofstream file("./dma.bin", std::ios::binary);
+    if (!file.is_open()) {
+        FWLOG_ERROR("open failed!");
+        return ;
+    }
+
+    while (!MasterCtrlDmaRecvThreadQuite_)
+    {
+        ret = dmaHandle_->SelectBlock();
+        if (ret <= 0) {
+            continue;
+        }
+
+        inc = dmaHandle_->GetRecvCount() - last_dma_count;
+        last_dma_count = dmaHandle_->GetRecvCount();
+
+        for(int i = 0; i < inc; i++) { 
+            int* addr = recvRingBuf_->GetProductorAddr();
+            uint8_t* byte_addr = reinterpret_cast<uint8_t*>(addr);
+            
+            int bytes_to_copy = recvRingBuf_->GetUnitSize();
+
+            file.write((char *)byte_addr, bytes_to_copy);
+                
+            recvRingBuf_->ProductorInc(1);
+        }
+
+    }
+
+    file.close();
+
+    dmaHandle_->StopDma();
+
+    dmaHandle_->DeInit();
 }
 
 

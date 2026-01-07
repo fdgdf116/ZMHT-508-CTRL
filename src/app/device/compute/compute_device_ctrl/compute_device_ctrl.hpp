@@ -12,6 +12,8 @@
 
 #include "app_config.h"
 #include "block_queue.hpp"
+#include "h_sgdma.h"
+#include "m_ringbuf.h"
 
 #include <map>
 #include <functional>
@@ -96,6 +98,11 @@ private:
     void MasterCtrlThread(void);
 
     /**
+     * @brief 主控板DMA接收线程
+     */
+    void MasterCtrlDmaRecvThread(void);
+
+    /**
      * @brief 电源控制回调
      * @param [in] data: 协议数据
      */
@@ -126,11 +133,19 @@ private:
     std::thread *MasterCtrlThread_;        /**< 主控板线程句柄 */
     bool MasterCtrlThreadQuite_;           /**< 主控板线程退出标志 */
 
+    std::thread *MasterCtrlDmaRecvThread_; /**< 主控板DMA接收线程句柄 */ 
+    bool MasterCtrlDmaRecvThreadQuite_;    /**< 主控板DMA接收线程退出标志 */
+
     MasterCtrlTelemetryType_t telemetryData;    /**< 主控板遥测数据 */
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
 
     std::map<MasterCtrlCMDIdType_e, MasterCtrlCallback> masterCtrlMap_; /**< 主控回调函数表 */
+
+    std::unique_ptr<hardware::Sgdma>    dmaHandle_;
+    std::unique_ptr<mode::FpgaBuf>      recvRingBuf_;
+    unsigned long pl_phyaddr_,ps_phyaddr_,ddr_size_;
+    int unit_size_;
 };
 
 #endif

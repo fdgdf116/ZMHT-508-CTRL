@@ -34,11 +34,11 @@ DeviceSharedPtr CreateDevice(DeviceType_e type, std::string &name)
                 } else if (name == SAVE_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceSave>();
                 } else if (name == INTERFACE_BOARD_TYPE_NAME_ONE){
-                    device = std::make_shared<ComputeDeviceInterface>(0,false);
+                    device = std::make_shared<ComputeDeviceInterface>(1,false);
                 } else if( name == INTERFACE_BOARD_TYPE_NAME_TWO){
-                    device = std::make_shared<ComputeDeviceInterface>(2,false);
+                    device = std::make_shared<ComputeDeviceInterface>(3,false);
                 } else if( name == INTERFACE_BOARD_TYPE_NAME_THREE){
-                    device = std::make_shared<ComputeDeviceInterface>(4,false);
+                    device = std::make_shared<ComputeDeviceInterface>(5,false);
                 } else if (name == MASTER_CTL_BOARD_TYPE_NAME) {
                     device = std::make_shared<ComputeDeviceCtrl>();
                 } else {
