@@ -432,7 +432,8 @@ void ComputeDeviceSave::SaveDataParseThread(void)
                     break;
                 }
 
-                case SAVE_INT_CMD_GET_TELEMETRY: {
+                case SAVE_INT_CMD_GET_TELEMETRY_SPEED:
+                case SAVE_INT_CMD_GET_TELEMETRY_SIZE: {
                     ret = MakeSaveTelemetryProtocolData(protocolData, saveRespond);
                     break;
                 }
@@ -666,11 +667,19 @@ int ComputeDeviceSave::MakeSaveTelemetryProtocolData(UpperDataProtocolType_t &pr
     static uint16_t countNum = 0;
     uint8_t cmdLen = 2 + 2 + 2 + payloadLen + 1;
     const uint8_t devId = DEVICE_ID_SAVE_BOARD;
-    const uint16_t cmdId = SAVE_CMD_STATUS_GET;
+    uint16_t cmdId = 0;
     uint8_t crc = 0;
  
 
     do {
+        if (saveRespon.cmdId == SAVE_INT_CMD_GET_TELEMETRY_SPEED) {
+            cmdId = SAVE_CMD_TELEMETRY_SPEED;
+        } else if (saveRespon.cmdId == SAVE_INT_CMD_GET_TELEMETRY_SIZE) {
+            cmdId = SAVE_CMD_TELEMETRY_SIZE;
+        } else {
+            FWLOG_ERROR("Get save telemetry cmd id failed!");
+            break;
+        }
 
         memset(saveTelemetryBuff, 0x0, sizeof(saveTelemetryBuff));
 
@@ -1113,7 +1122,7 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
     uint32_t head = ntohl(SAVE_INTERNAL_CMD_HEAD);
     uint32_t len = ntohs(0x02);
     static uint16_t count = 0;
-    uint16_t index = SAVE_INT_CMD_GET_TELEMETRY;
+    uint16_t index = SAVE_INT_CMD_GET_TELEMETRY_SPEED;
     uint32_t crc = ntohl(0x0);
     uint16_t payload = 0x00;
 
@@ -1140,6 +1149,32 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
             FWLOG_ERROR("Save device mg_send failed!");
             break;
         }
+
+    
+        index = SAVE_INT_CMD_GET_TELEMETRY_SIZE;
+        payload = 0x01;
+        pos = 0;
+
+        memset(telemetryData, 0x0, sizeof(telemetryData));
+
+        memcpy(telemetryData + pos, &head, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(telemetryData + pos, &len, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(telemetryData + pos, &count, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryData + pos, &index, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(telemetryData + pos, &crc, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(telemetryData + pos, &payload, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        if (!mg_send(computeSave->device_.peerConnect, telemetryData, pos)) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            break;
+        }
+
 
         count++;
         

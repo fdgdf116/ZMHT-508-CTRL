@@ -117,7 +117,10 @@ typedef enum SaveCtrlCMDIdType_e {
     SAVE_CMD_UNKNOW_CMD     = 0x0400,       /**< 未知命令，暂时保留此ID */
 
     SAVE_CMD_AI_RECORD_CTRL = 0x0600,       /**< AI板记录控制 */
+
     SAVE_CMD_STATUS_GET     = 0x0700,       /**< 状态获取 */
+    SAVE_CMD_TELEMETRY_SPEED = 0x0701,      /**< 遥测speed */
+    SAVE_CMD_TELEMETRY_SIZE  = 0x0702,      /**< 遥测容量 */
 }SaveCtrlCMDIdType_e;
 
 
