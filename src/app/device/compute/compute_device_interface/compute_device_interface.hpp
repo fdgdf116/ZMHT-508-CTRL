@@ -208,6 +208,8 @@ private:
         { INTERFACE_FRAME_EXT_16,   15, 1 },
         { INTERFACE_FRAME_EXT_32,   31, 1 },
     };
+
+    bool posAssistDataTranEn;   /**< POS辅助数据传输使能 */
 };
 
 

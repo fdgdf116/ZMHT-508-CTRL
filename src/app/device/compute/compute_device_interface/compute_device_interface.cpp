@@ -53,6 +53,7 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_) : In
     status = DEVICE_STATUS_UNKNOW;
     index = index_;
     isvirtual = isvirtual_;
+    posAssistDataTranEn = false;
     
     duartUnique_ = std::make_unique<hardware::Duart>(index, isvirtual);
     if (!duartUnique_) {
@@ -364,6 +365,9 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
             computeInterface->InterfaceSelectPhoto(2);
             computeInterface->InterfaceCmdSend();
 
+            /**< 开启辅助数据传输 */
+            computeInterface->posAssistDataTranEn = true;
+
         } else {
 
             // 配置CameraLink寄存器，停止记录前将当前焦面板的所有通道配置失能
@@ -375,6 +379,9 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
                 fpga_write_u8(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x0, 0);
             }
+
+            /**< 关闭辅助数据传输 */
+            computeInterface->posAssistDataTranEn = false;
 
         }
 
@@ -584,6 +591,11 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
         return;
     }
 
+    if (!computeInterface->posAssistDataTranEn) {
+        // 辅助数据传输未使能，直接退出
+        return ;
+    }
+
     GeosunWsRawNeedDataType_t Wsdata{};
     std::memcpy(&Wsdata, data.frame.data(), sizeof(Wsdata));
 
@@ -612,6 +624,11 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
     if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesGnssFormatSend frame too small: %zu", data.frame.size());
         return;
+    }
+
+    if (!computeInterface->posAssistDataTranEn) {
+        // 辅助数据传输未使能，直接退出
+        return ;
     }
 
     GensunGnssFormatNeedDataType_t Gnssdata{};
@@ -662,6 +679,11 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
     if (data.frame.size() < sizeof(GeosunPosResultNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesPosResSend frame too small: %zu", data.frame.size());
         return;
+    }
+
+    if (!computeInterface->posAssistDataTranEn) {
+        // 辅助数据传输未使能，直接退出
+        return ;
     }
 
     GeosunPosResultNeedDataType_t Posdata{};
