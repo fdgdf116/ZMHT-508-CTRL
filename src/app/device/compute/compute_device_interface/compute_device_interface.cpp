@@ -98,10 +98,13 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_START_PHOTO,                &ComputeDeviceInterface::InterfaceStartPhoto },
             { INTERFACE_CMD_PHOTO_MODE_SELECT,          &ComputeDeviceInterface::InterfacePhotoModeSelect },
             { INTERFACE_CMD_PHOTO_CALIBE_ENABLE,        &ComputeDeviceInterface::InterfaceCalibEnable },
-            { INTERFACE_CMD_PHOTO_FRAME_EXT,            &ComputeDeviceInterface::InterfacePhotoFrameExt },
-            { INTERFACE_CMD_PHOTO_CHANNEL_SELECT,       &ComputeDeviceInterface::InterfacePhotoChannelSelect },
+
+            { INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL,       &ComputeDeviceInterface::InterfacePhotoFrameExtCtrl },
+            { INTERFACE_CMD_PHOTO_FRAME_EXT_AI,         &ComputeDeviceInterface::InterfacePhotoFrameExtAi },
+
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT, &ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect },
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED,  &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
+
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
@@ -364,6 +367,8 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
  */
 void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The InterfacePhotoModeSelect callback enter!");
+
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
     do {    
@@ -388,6 +393,8 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
  */
 void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The InterfaceCalibEnable callback enter!");
+    
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
 
@@ -410,23 +417,97 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
 
 
 /**
- * @brief 图传下传通道图像抽帧比回调
+ * @brief 主控图传下传通道图像抽帧比回调
  * @param [in] data: 协议数据
  */
-void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData)
+void ComputeDeviceInterface::InterfacePhotoFrameExtCtrl(UpperDataProtocolType_t &data, void *userData)
 {
 
+    FWLOG_INFO("The InterfacePhotoFrameExtCtrl callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+    uint8_t frameExtRatio = data.frame.at(8);
+    uint8_t frameExtChannel = 0; // 主控板通道固定为0
+
+    uint32_t channelBaseAddr = (frameExtChannel + 1) * 0x400;
+
+    uint8_t PlFrameMask = 0;
+    uint8_t PlMaskClc = 0;
+
+    for (size_t i = 0; i < sizeof(framExtList_) / sizeof(framExtList_[0]); i++) {
+        if (frameExtRatio == computeInterface->framExtList_[i].ratio) {
+            PlFrameMask = computeInterface->framExtList_[i].PlFrameMask;
+            PlMaskClc = computeInterface->framExtList_[i].PlMaskClc;
+
+
+            // CamerLink数据接收使能
+            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x00, 1);
+
+            // 抽帧使能
+            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+
+            // 帧掩码
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, PlFrameMask);
+
+            // 掩码计算值
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, PlMaskClc);
+
+            // 打包长度
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x10, 1024);
+
+            return ;
+        }
+    }
+
+    FWLOG_ERROR("Can't match fram ext ratio %d!", frameExtRatio);
 }
 
 
 /**
- * @brief 图传下传通道相机选择回调
+ * @brief AI图传下传通道图像抽帧比回调
  * @param [in] data: 协议数据
  */
-void ComputeDeviceInterface::InterfacePhotoChannelSelect(UpperDataProtocolType_t &data, void *userData)
+void ComputeDeviceInterface::InterfacePhotoFrameExtAi(UpperDataProtocolType_t &data, void *userData)
 {
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
+    uint8_t frameExtRatio = data.frame.at(8);
+    uint8_t frameExtChannel = data.frame.at(9) + 1; // 上位机给的值 0 - 2，对应1 - 3
+
+    uint32_t channelBaseAddr = (frameExtChannel + 1) * 0x400;
+
+    uint8_t PlFrameMask = 0;
+    uint8_t PlMaskClc = 0;
+
+    for (size_t i = 0; i < sizeof(framExtList_) / sizeof(framExtList_[0]); i++) {
+        if (frameExtRatio == computeInterface->framExtList_[i].ratio) {
+            PlFrameMask = computeInterface->framExtList_[i].PlFrameMask;
+            PlMaskClc = computeInterface->framExtList_[i].PlMaskClc;
+
+            // CamerLink数据接收使能
+            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x00, 1);
+
+            // 抽帧使能
+            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+
+            // 帧掩码
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, PlFrameMask);
+
+            // 掩码计算值
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, PlMaskClc);
+
+            // 打包长度
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x10, 1024);
+
+            return ;
+        }
+    }
+
+    FWLOG_ERROR("Can't match fram ext ratio %d!", frameExtRatio);
 }
+
+
 
 /**
  * @brief 外触发行周期选择回调

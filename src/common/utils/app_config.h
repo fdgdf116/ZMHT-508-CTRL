@@ -90,9 +90,10 @@ typedef enum InterfaceCtrlCMDIdType_e {
     /* 外部命令，由上位机下发 */
     INTERFACE_CMD_START_PHOTO                   = 0x0000,       /**< 开始相机采集 */
     INTERFACE_CMD_PHOTO_MODE_SELECT             = 0x0001,       /**< 相机模式选择 */
-    INTERFACE_CMD_PHOTO_CALIBE_ENABLE           = 0x0020,       /**< 矫正开关 */
-    INTERFACE_CMD_PHOTO_FRAME_EXT               = 0x0400,       /**< 图传下传通道图像抽帧比 */
-    INTERFACE_CMD_PHOTO_CHANNEL_SELECT          = 0x0401,       /**< 图传下传通道相机选择 */
+    INTERFACE_CMD_PHOTO_CALIBE_ENABLE           = 0x0002,       /**< 矫正开关 */
+    INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL          = 0x0300,       /**< 主控板图传下传通道图像抽帧比 */
+    INTERFACE_CMD_PHOTO_FRAME_EXT_AI            = 0x0301,       /**< AI板图传下传通道图像抽帧比 */
+
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
 

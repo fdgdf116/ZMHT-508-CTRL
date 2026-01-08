@@ -28,6 +28,28 @@
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 
+/**
+ * @brief 接口板抽帧比例枚举
+ */
+typedef enum InterfaceFrameExtType_e {
+    INTERFACE_FRAME_EXT_0 = 0,      /**< 不抽帧 */
+    INTERFACE_FRAME_EXT_2 = 1,      /**< 2倍抽帧 */
+    INTERFACE_FRAME_EXT_4 = 2,      /**< 4倍抽帧 */
+    INTERFACE_FRAME_EXT_8 = 3,      /**< 8倍抽帧 */
+    INTERFACE_FRAME_EXT_16 = 4,     /**< 16倍抽帧 */
+    INTERFACE_FRAME_EXT_32 = 5,     /**< 32倍抽帧 */
+} InterfaceFrameExtType_e;
+
+/**
+ * @brief 接口板抽帧比例结构体
+ */
+typedef struct InterfaceFrameExtType_t {
+    InterfaceFrameExtType_e ratio;  /**< 抽帧比 */
+    uint8_t PlFrameMask;            /**< 帧掩码 */
+    uint8_t PlMaskClc;              /**< 掩码计算值 */
+}InterfaceFrameExtType_t;
+
+
 class ComputeDeviceInterface : public ComputeDevice {
 public:
     /**
@@ -121,17 +143,17 @@ private:
 
 
     /**
-     * @brief 图传下传通道图像抽帧比回调
+     * @brief 主控图传下传通道图像抽帧比回调
      * @param [in] data: 协议数据
      */
-    static void InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData);
+    static void InterfacePhotoFrameExtCtrl(UpperDataProtocolType_t &data, void *userData);
 
 
     /**
-     * @brief 图传下传通道相机选择回调
+     * @brief AI图传下传通道图像抽帧比回调
      * @param [in] data: 协议数据
      */
-    static void InterfacePhotoChannelSelect(UpperDataProtocolType_t &data, void *userData);
+    static void InterfacePhotoFrameExtAi(UpperDataProtocolType_t &data, void *userData);
 
     /**
      * @brief 外触发行周期选择回调
@@ -172,6 +194,19 @@ private:
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
 
     std::map<InterfaceCtrlCMDIdType_e, InterfaceCallback> interfaceMap_; /**< 接口板回调函数表 */
+
+    /**
+     * @brief 抽帧参数表
+     * @note 具体值参考FPGA给出的寄存器地址说明
+     */
+    InterfaceFrameExtType_t framExtList_[6] = {
+        { INTERFACE_FRAME_EXT_0,    0,  0 },
+        { INTERFACE_FRAME_EXT_2,    1,  1 },
+        { INTERFACE_FRAME_EXT_4,    3,  1 },
+        { INTERFACE_FRAME_EXT_8,    7,  1 },
+        { INTERFACE_FRAME_EXT_16,   15, 1 },
+        { INTERFACE_FRAME_EXT_32,   31, 1 },
+    };
 };
 
 
