@@ -445,7 +445,11 @@ void ComputeDeviceInterface::InterfacePhotoFrameExtCtrl(UpperDataProtocolType_t 
             fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x00, 1);
 
             // 抽帧使能
-            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+            if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
+                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 0);
+            } else {
+                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+            }
 
             // 帧掩码
             fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, PlFrameMask);
@@ -489,7 +493,11 @@ void ComputeDeviceInterface::InterfacePhotoFrameExtAi(UpperDataProtocolType_t &d
             fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x00, 1);
 
             // 抽帧使能
-            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+            if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
+                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 0);
+            } else {
+                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+            }
 
             // 帧掩码
             fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, PlFrameMask);
