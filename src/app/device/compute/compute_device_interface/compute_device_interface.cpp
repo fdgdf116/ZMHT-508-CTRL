@@ -523,6 +523,22 @@ void ComputeDeviceInterface::InterfacePhotoFrameExtAi(UpperDataProtocolType_t &d
  */
 void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The InterfacePhotoTriggerCycleSelect callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = data.frame.at(8);
+    do {    
+
+        if (cmd == 0x00) {  // 00: 自行推算
+            fpga_write_u8(computeInterface->duartInterface.get(), 0x14, 0);
+
+        } else if(cmd == 0x01){ // 固定参数上传
+            fpga_write_u8(computeInterface->duartInterface.get(), 0x14, 1);
+        } else {
+            FWLOG_ERROR("InterfacePhotoTriggerCycleSelect unknow cmd value:%02x", cmd);
+        }
+
+    } while (0);
 
 }
 
@@ -532,6 +548,13 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
  */
 void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The InterfacePhotoTriggerCycleFixed callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+    uint8_t cmd = data.frame.at(8);
+   
+    fpga_write_u8(computeInterface->duartInterface.get(), 0x1C, cmd);
 
 }
 
