@@ -349,6 +349,8 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
                 }
 
                 fpga_write_u8(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x0, 1);
+
+                fpga_write_u32(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x10, 1024);
             }
 
             computeInterface->InterfaceSelectPhoto(0);
@@ -521,9 +523,6 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
             // 掩码计算值
             fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, param.PlMaskClc);
-
-            // 打包长度
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x10, 1024);
         }
 
     } while (0);
