@@ -99,8 +99,8 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_PHOTO_MODE_SELECT,          &ComputeDeviceInterface::InterfacePhotoModeSelect },
             { INTERFACE_CMD_PHOTO_CALIBE_ENABLE,        &ComputeDeviceInterface::InterfaceCalibEnable },
 
-            { INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL,       &ComputeDeviceInterface::InterfacePhotoFrameExtCtrl },
-            { INTERFACE_CMD_PHOTO_FRAME_EXT_AI,         &ComputeDeviceInterface::InterfacePhotoFrameExtAi },
+            { INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL,       &ComputeDeviceInterface::InterfacePhotoFrameExt },
+            { INTERFACE_CMD_PHOTO_FRAME_EXT_AI,         &ComputeDeviceInterface::InterfacePhotoFrameExt },
 
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT, &ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect },
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED,  &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
@@ -340,6 +340,17 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
     do {    
 
         if (cmd == 0x01) {
+
+            // 配置CameraLink寄存器，开始记录前将当前焦面板的所有通道配置使能
+            for (int ch = 0; ch < 7; ch++) {
+                // 焦面板3目前定义只有两路相机，通道3和通道6不设置
+                if ((ch == 3 || ch == 6) && data.devId == DEVICE_ID_IF3_BOARD) {
+                    continue;
+                }
+
+                fpga_write_u8(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x0, 1);
+            }
+
             computeInterface->InterfaceSelectPhoto(0);
             computeInterface->InterfaceCmdSend();
             usleep(20 * 1000);
@@ -352,6 +363,16 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
             computeInterface->InterfaceCmdSend();
 
         } else {
+
+            // 配置CameraLink寄存器，停止记录前将当前焦面板的所有通道配置失能
+            for (int ch = 0; ch < 7; ch++) {
+                // 焦面板3目前定义只有两路相机，通道3和通道6不设置
+                if ((ch == 3 || ch == 6) && data.devId == DEVICE_ID_IF3_BOARD) {
+                    continue;
+                }
+
+                fpga_write_u8(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x0, 0);
+            }
 
         }
 
@@ -417,80 +438,76 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
 
 
 /**
- * @brief 主控图传下传通道图像抽帧比回调
- * @param [in] data: 协议数据
+ * @brief 通过抽帧比获取抽帧比相关参数
+ * @param [in] ratio: 抽帧比
+ * @param [out] param: 相关参数
+ * @return 参考app_config.h错误码定义
  */
-void ComputeDeviceInterface::InterfacePhotoFrameExtCtrl(UpperDataProtocolType_t &data, void *userData)
+int ComputeDeviceInterface::GetFrameExtParamWithRatio(InterfaceFrameExtType_e ratio, InterfaceFrameExtType_t &param)
 {
-
-    FWLOG_INFO("The InterfacePhotoFrameExtCtrl callback enter!");
-
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-
-    uint8_t frameExtRatio = data.frame.at(8);
-    uint8_t frameExtChannel = 0; // 主控板通道固定为0
-
-    uint32_t channelBaseAddr = (frameExtChannel + 1) * 0x400;
-
-    uint8_t PlFrameMask = 0;
-    uint8_t PlMaskClc = 0;
+    int ret = FW_SUCCESS;
 
     for (size_t i = 0; i < sizeof(framExtList_) / sizeof(framExtList_[0]); i++) {
-        if (frameExtRatio == computeInterface->framExtList_[i].ratio) {
-            PlFrameMask = computeInterface->framExtList_[i].PlFrameMask;
-            PlMaskClc = computeInterface->framExtList_[i].PlMaskClc;
-
-
-            // CamerLink数据接收使能
-            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x00, 1);
-
-            // 抽帧使能
-            if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
-                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 0);
-            } else {
-                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
-            }
-
-            // 帧掩码
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, PlFrameMask);
-
-            // 掩码计算值
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, PlMaskClc);
-
-            // 打包长度
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x10, 1024);
-
-            return ;
+        if (ratio == framExtList_[i].ratio) {
+            param.ratio = framExtList_[i].ratio;
+            param.PlFrameMask = framExtList_[i].PlFrameMask;
+            param.PlMaskClc = framExtList_[i].PlMaskClc;
+            return ret;
         }
     }
 
-    FWLOG_ERROR("Can't match fram ext ratio %d!", frameExtRatio);
+    ret = FW_ERROR;
+    FWLOG_ERROR("Can't match fram ext ratio %d!", ratio);
+    return ret;
 }
 
-
 /**
- * @brief AI图传下传通道图像抽帧比回调
+ * @brief 图传下传通道图像抽帧比回调
  * @param [in] data: 协议数据
  */
-void ComputeDeviceInterface::InterfacePhotoFrameExtAi(UpperDataProtocolType_t &data, void *userData)
+void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData)
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
     uint8_t frameExtRatio = data.frame.at(8);
-    uint8_t frameExtChannel = data.frame.at(9) + 1; // 上位机给的值 0 - 2，对应1 - 3
+    uint8_t frameChMask = data.frame.at(9);
+    InterfaceFrameExtType_t param = {};
 
-    uint32_t channelBaseAddr = (frameExtChannel + 1) * 0x400;
+    std::vector<int> frameExtChNum;
 
-    uint8_t PlFrameMask = 0;
-    uint8_t PlMaskClc = 0;
+    int ret = FW_SUCCESS;
 
-    for (size_t i = 0; i < sizeof(framExtList_) / sizeof(framExtList_[0]); i++) {
-        if (frameExtRatio == computeInterface->framExtList_[i].ratio) {
-            PlFrameMask = computeInterface->framExtList_[i].PlFrameMask;
-            PlMaskClc = computeInterface->framExtList_[i].PlMaskClc;
+    do {
 
-            // CamerLink数据接收使能
-            fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x00, 1);
+        ret = computeInterface->GetFrameExtParamWithRatio((InterfaceFrameExtType_e)frameExtRatio, param);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Get frame ext param failed!");
+            break;
+        }
+
+        frameExtChNum.clear();
+
+        if (data.cmdId == INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL) {
+            // 主控板只有通道0可以配置
+            frameExtChNum.push_back(0);
+
+        } else if (data.cmdId == INTERFACE_CMD_PHOTO_FRAME_EXT_AI) {
+
+            for (int i = 0; i < 3; ++i) {
+                uint8_t mask = 1 << i;
+                if (frameChMask & mask) {
+                    frameExtChNum.push_back(i + 1);
+                }
+            }
+
+        } else {
+            FWLOG_ERROR("Invalid param!");
+            break;
+        }
+
+        for (size_t i = 0; i < frameExtChNum.size(); i++) {
+
+            uint32_t channelBaseAddr = (i + 1) * 0x400;
 
             // 抽帧使能
             if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
@@ -500,19 +517,16 @@ void ComputeDeviceInterface::InterfacePhotoFrameExtAi(UpperDataProtocolType_t &d
             }
 
             // 帧掩码
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, PlFrameMask);
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, param.PlFrameMask);
 
             // 掩码计算值
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, PlMaskClc);
+            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, param.PlMaskClc);
 
             // 打包长度
             fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x10, 1024);
-
-            return ;
         }
-    }
 
-    FWLOG_ERROR("Can't match fram ext ratio %d!", frameExtRatio);
+    } while (0);
 }
 
 

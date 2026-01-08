@@ -143,17 +143,18 @@ private:
 
 
     /**
-     * @brief 主控图传下传通道图像抽帧比回调
-     * @param [in] data: 协议数据
+     * @brief 通过抽帧比获取抽帧比相关参数
+     * @param [in] ratio: 抽帧比
+     * @param [out] param: 相关参数
+     * @return 参考app_config.h错误码定义
      */
-    static void InterfacePhotoFrameExtCtrl(UpperDataProtocolType_t &data, void *userData);
-
+    int GetFrameExtParamWithRatio(InterfaceFrameExtType_e ratio, InterfaceFrameExtType_t &param);
 
     /**
-     * @brief AI图传下传通道图像抽帧比回调
+     * @brief 图传下传通道图像抽帧比回调
      * @param [in] data: 协议数据
      */
-    static void InterfacePhotoFrameExtAi(UpperDataProtocolType_t &data, void *userData);
+    static void InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData);
 
     /**
      * @brief 外触发行周期选择回调
