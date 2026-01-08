@@ -157,6 +157,12 @@ private:
     static void InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData);
 
     /**
+     * @brief 接口板遥测获取回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceGetTelemetry(UpperDataProtocolType_t &data, void *userData);
+
+    /**
      * @brief 外触发行周期选择回调
      * @param [in] data: 协议数据
      */

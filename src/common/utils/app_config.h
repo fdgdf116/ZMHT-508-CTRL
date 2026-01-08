@@ -94,6 +94,8 @@ typedef enum InterfaceCtrlCMDIdType_e {
     INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL          = 0x0300,       /**< 主控板图传下传通道图像抽帧比 */
     INTERFACE_CMD_PHOTO_FRAME_EXT_AI            = 0x0301,       /**< AI板图传下传通道图像抽帧比 */
 
+    INTERFACE_CMD_TELEMETRY                     = 0x0400,       /**< 状态获取 */
+
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
     INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
 

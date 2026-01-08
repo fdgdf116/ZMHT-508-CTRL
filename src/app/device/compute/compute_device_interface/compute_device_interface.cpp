@@ -103,6 +103,8 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL,       &ComputeDeviceInterface::InterfacePhotoFrameExt },
             { INTERFACE_CMD_PHOTO_FRAME_EXT_AI,         &ComputeDeviceInterface::InterfacePhotoFrameExt },
 
+            { INTERFACE_CMD_TELEMETRY,                  &ComputeDeviceInterface::InterfaceGetTelemetry },
+
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT, &ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect },
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED,  &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
 
@@ -535,6 +537,20 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
     } while (0);
 }
 
+
+
+/**
+ * @brief 接口板遥测获取回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The InterfaceGetTelemetry callback enter!");
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+
+    
+}
 
 
 /**
