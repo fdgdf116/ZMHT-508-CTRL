@@ -26,6 +26,11 @@
 
 #define POS_DATA_BASE_ADDR                                      (0xA0000000)    /**< pos辅助数据上传基地址 */
 
+#define KBCALIBFILEADDR                                         0x1000000000
+
+#define FILESIZE                                                0x1F400000
+
+
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 
 /**
@@ -186,6 +191,8 @@ private:
      */
     static void InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData);
 
+    static bool SendKBcalib(void* dst);
+
 private:
     
     int index;
@@ -193,6 +200,9 @@ private:
 
     std::thread *InterfaceThread_;        /**< 焦面板线程句柄 */
     bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
+
+    int *virtual_addr = NULL;
+    
 
     std::unique_ptr<hardware::Duart> duartUnique_;   /**< Duart句柄 */
 

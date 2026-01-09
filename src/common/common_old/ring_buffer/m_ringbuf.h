@@ -1,3 +1,10 @@
+/**
+ * Description: 
+ * Author: james poul
+ * Date: 2026-01-06 18:58:53
+ * LastEditTime: 2026-01-08 01:59:49
+ * LastEditors: james poul
+ */
 #ifndef __RINGBUF_H_
 #define __RINGBUF_H_
 #include <atomic>
@@ -24,6 +31,7 @@ public:
 
 	int GetFreeCount(){return capacity_ - (productor_index_ - consumer_index_);}
     void Reset();
+	int GetStartAddr();
 private:
 	int* base_addr_;
 	long long total_size_;

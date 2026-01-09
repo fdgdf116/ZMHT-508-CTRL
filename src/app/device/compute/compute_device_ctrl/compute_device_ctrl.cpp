@@ -11,10 +11,15 @@
 #include "thread.hpp"
 #include "util.h"
 #include "work_manager.hpp"
+#include "x_hardware.h"
 
 #include <thread>
 #include <chrono>
 #include <fstream>
+#include <sys/mman.h>   
+#include <unistd.h>     
+#include <fcntl.h>      
+#include <errno.h> 
 
 
 /**
@@ -45,14 +50,18 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
      * @todo: 参考14sar_sync_board程序，xml读取地址, 地址时从xml读取的，这里暂时直接获取
      */
     pl_phyaddr_ = 0x100000000;
-    ps_phyaddr_ = 0x1100000000; // 通道0：0x1100000000， 通道1：0x1200000000
-    ddr_size_   = 0x40000000;
+    ps_phyaddr_ = 0x0000000000; // 通道0：0x1100000000， 通道1：0x1200000000
+    ddr_size_   = 0x4000000;
     unit_size_  = 0x400000;
 
-    recvRingBuf_ = std::make_unique<mode::FpgaBuf>((int *)pl_phyaddr_, (long long)ddr_size_, unit_size_);
+    recvRingBuf_ = std::make_unique<mode::FpgaBuf>((int *)ps_phyaddr_, (long long)ddr_size_, unit_size_);
     if (!dmaHandle_) {
         FWLOG_ERROR("dmaHandle_ make failed!");
     }
+
+    virtual_addr = hardware::MapAddrPhy2Vir(ps_phyaddr_,ddr_size_);
+
+    SetFpgaReg();
 
 }
 
@@ -286,7 +295,7 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
 
     dmaHandle_->SendDmaInfo(&info);
 
-
+    
     std::ofstream file("./dma.bin", std::ios::binary);
     if (!file.is_open()) {
         FWLOG_ERROR("open failed!");
@@ -297,21 +306,29 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
     {
         ret = dmaHandle_->SelectBlock();
         if (ret <= 0) {
+            FWLOG_ERROR("Dma select Block failed!");
             continue;
         }
 
         inc = dmaHandle_->GetRecvCount() - last_dma_count;
         last_dma_count = dmaHandle_->GetRecvCount();
-
         for(int i = 0; i < inc; i++) { 
             int* addr = recvRingBuf_->GetProductorAddr();
             uint8_t* byte_addr = reinterpret_cast<uint8_t*>(addr);
             
             int bytes_to_copy = recvRingBuf_->GetUnitSize();
-
-            file.write((char *)byte_addr, bytes_to_copy);
-                
+            static long long total = 0;
+            file.write((char *)(virtual_addr + recvRingBuf_->GetStartAddr()), bytes_to_copy);
+            
+            total += bytes_to_copy;
+            FWLOG_INFO("inc=%d bytes_to_copy=%d total=%lld file_good=%d addr : %x",
+                    inc, bytes_to_copy, total, file.good(), addr);
             recvRingBuf_->ProductorInc(1);
+            uint64_t a = reinterpret_cast<uint64_t>(addr);
+        }
+        if(last_dma_count == 0){
+            FWLOG_INFO("DMA Recv Success!");
+            break;
         }
 
     }
@@ -521,4 +538,162 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         WorkManager::GetInstance()->SetProtocolData(telemetryProData);
 
     } while (0);
+}
+
+
+int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
+{
+    HardwareXml* x_hw = HardwareXml::GetInstance();
+    if (!x_hw) {
+        FWLOG_ERROR("Get hardware xml instance failed!");
+        return -1;
+    }
+    FWLOG_INFO("Get xml path: %s", base_path.c_str());
+
+    int sent_count = 0;
+    int ret = 0, num = 100;
+    ret |= x_hw->GetAttributeByInt(base_path.data(), "num", &num);
+
+    FWLOG_INFO("Get num: %d", num);
+    if (ret != 0) {
+        FWLOG_ERROR("base_path: %s not find", base_path.c_str());
+        return -1;
+    }
+
+    num = num > 100 ? 100 : num;
+    for (int reg_idx = 1; reg_idx <= num; reg_idx++) {  // 假设最多100个寄存器
+        std::string path = base_path + "/reg_" + std::to_string(reg_idx);
+        
+        unsigned long addr = 0;
+        int val = 0;
+        int delay = 0;
+        std::string name;
+        
+        ret = 0;
+        ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
+        ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+
+        ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
+        ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+
+        if((addr >> 24) != 0x00A2){
+            continue;
+        }
+        do {
+            int fd = open("/dev/mem",O_RDWR);
+            if (fd < 0) {
+                FWLOG_ERROR("Open /dev/mem failed!");
+                break;
+            }
+
+            unsigned long aligment_addr = (addr/4096)*4096;
+
+            int* vir_addr = (int*)mmap(NULL,8192,PROT_READ|PROT_WRITE,MAP_SHARED,fd,aligment_addr);
+            if( vir_addr == MAP_FAILED ) {
+                FWLOG_ERROR("mmap failed!");
+                close(fd);
+                break;
+            }
+
+            *(vir_addr + (addr-aligment_addr)/4) = val;
+            close(fd);
+            munmap((void*)vir_addr,8192);
+
+        } while (0);
+
+        if (ret != 0) {
+            // 这个索引不存在，停止遍历
+            if (reg_idx > 1) break;  // 至少找到了1个寄存器
+            // log("reg %d not find\r\n", reg_idx);
+            continue;
+        }
+        
+ 
+        FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
+        if (delay > 0) {
+            FWLOG_INFO(" (delay=%dms)", delay);
+            // usleep(delay * 1000);
+        }
+        
+        sent_count++;
+    }
+    
+    // 如果数字索引没找到，尝试获取子节点列表
+    if (sent_count == 0) {
+        std::list<std::string> reg_nodes;
+        if (x_hw->GetChildList((char*)base_path.c_str(), &reg_nodes) == 0) {
+            for (const auto& node : reg_nodes) {
+                std::string path = base_path + "/" + node;
+                
+                unsigned long addr = 0;
+                int val = 0;
+                int delay = 0;
+                std::string name;
+                
+                int ret = 0;
+                ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
+                ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+
+                ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
+                ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+
+                do {
+                    int fd = open("/dev/mem",O_RDWR);
+                    if (fd < 0) {
+                        FWLOG_ERROR("Open /dev/mem failed!");
+                        break;
+                    }
+
+                    unsigned long aligment_addr = (addr/4096)*4096;
+
+                    int* vir_addr = (int*)mmap(NULL,8192,PROT_READ|PROT_WRITE,MAP_SHARED,fd,aligment_addr);
+                    if( vir_addr == MAP_FAILED ) {
+                        FWLOG_ERROR("mmap failed!");
+                        close(fd);
+                        break;
+                    }
+
+                    *(vir_addr + (addr-aligment_addr)/4) = val;
+                    close(fd);
+                    munmap((void*)vir_addr,8192);
+
+                } while (0);
+                
+                if (ret == 0) {
+                    // write_register(addr, val);
+                    FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
+                    if (delay > 0) {
+                        FWLOG_INFO(" (delay=%dms)", delay);
+                        // usleep(delay * 1000);
+                    }
+                    
+                    sent_count++;
+                }
+            }
+        }
+    }
+    
+    FWLOG_INFO("Send Total %d regusters", sent_count);
+    return sent_count;
+}
+
+void ComputeDeviceCtrl::SetFpgaReg(){
+    int regCnt = 0;
+
+    for(int ch = 0; ch < 8; ch++)
+    {
+        std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
+        regCnt = GetRegistersInPath(path);
+    }
+
+    FWLOG_INFO("InitConfig Success regCnt = %d",regCnt);
+
+    regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0");
+
+    FWLOG_INFO("StartSystem mod_seq_1 Success regCnt = %d",regCnt);
+
+    regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0");
+
+    FWLOG_INFO("StartSystem mod_seq_2 Success regCnt = %d",regCnt);
+
 }

@@ -1,3 +1,10 @@
+/**
+ * Description: 
+ * Author: james poul
+ * Date: 2026-01-06 18:58:53
+ * LastEditTime: 2026-01-08 02:04:04
+ * LastEditors: james poul
+ */
 #include "m_ringbuf.h"
 #include "logger.h"
 namespace mode {
@@ -41,6 +48,11 @@ int* FpgaBuf::GetProductorAddr(){
 		return base_addr_ + ((productor_index_%capacity_dma)*unit_size_)/4;
 	}
 }
+
+int FpgaBuf::GetStartAddr(){
+    return ((productor_index_%capacity_)*unit_size_);
+}
+
 int* FpgaBuf::GetConsumerAddr(){
     return base_addr_ + ((consumer_index_%capacity_)*unit_size_)/4;
 }

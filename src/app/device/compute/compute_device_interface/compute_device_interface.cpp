@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include "thread.hpp"
+#include "h_fpga.h"
 
 
 
@@ -54,6 +55,9 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_) : In
     index = index_;
     isvirtual = isvirtual_;
     posAssistDataTranEn = false;
+
+    virtual_addr = hardware::MapAddrPhy2Vir(KBCALIBFILEADDR,FILESIZE);
+    
     
     duartUnique_ = std::make_unique<hardware::Duart>(index, isvirtual);
     if (!duartUnique_) {
@@ -438,6 +442,9 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
         } else if (cmd == 0x02) { // KB矫正
             fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x22);
 
+            SendKBcalib((void *)computeInterface->virtual_addr);
+
+
         } else if(cmd == 0x00){ //关闭校正
             fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x33);
         } else {
@@ -746,4 +753,34 @@ void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &d
     } else {
         FWLOG_ERROR("InterfaceCameraPowerCtrl unknow cmd value:%02X", cmd);
     }
+}
+
+
+bool ComputeDeviceInterface::SendKBcalib(void* dst){
+    FILE* fp = std::fopen("", "rb");
+    if (!fp) {
+        std::perror("fopen");
+        return false;
+    }
+
+    // 获取文件大小
+    struct stat st {};
+    if (stat("", &st) != 0) {
+        std::perror("stat");
+        std::fclose(fp);
+        return false;
+    }
+    size_t file_size = (size_t)st.st_size;
+
+
+    // 直接读到目标地址
+    size_t n = std::fread(dst, 1, file_size, fp);
+    if (n != file_size) {
+        std::perror("fread");
+        std::fclose(fp);
+        return false;
+    }
+
+    std::fclose(fp);
+    return true;
 }

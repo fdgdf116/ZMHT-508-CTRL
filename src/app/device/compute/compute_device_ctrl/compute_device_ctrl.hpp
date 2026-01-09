@@ -23,6 +23,8 @@
 
 #define MASTER_CTRL_PRO_DATA_QUEUE_SIZE                   (10)    /**< 主控协议数据处理队列深度 */     
 
+#define FPGA_REG_ADDR                                      0xA0010000
+
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
 
@@ -128,6 +130,11 @@ private:
      */
     static void MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, void *userData);
 
+    
+    static int GetRegistersInPath(const std::string& base_path);
+
+    static void SetFpgaReg();
+
 private:
 
     std::thread *MasterCtrlThread_;        /**< 主控板线程句柄 */
@@ -146,6 +153,7 @@ private:
     std::unique_ptr<mode::FpgaBuf>      recvRingBuf_;
     unsigned long pl_phyaddr_,ps_phyaddr_,ddr_size_;
     int unit_size_;
+    int *virtual_addr = NULL;
 };
 
 #endif
