@@ -57,6 +57,9 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_) : In
     posAssistDataTranEn = false;
 
     virtual_addr = hardware::MapAddrPhy2Vir(KBCALIBFILEADDR,FILESIZE);
+    if (!virtual_addr) {
+        FWLOG_ERROR("MapAddrPhy2Vir Kb file map failed!");
+    }
     
     
     duartUnique_ = std::make_unique<hardware::Duart>(index, isvirtual);
@@ -132,6 +135,9 @@ int ComputeDeviceInterface::Open()
             break;
         }
 
+        if (!SendKBcalib((void *)virtual_addr)) {
+            FWLOG_WARN("Interface send kb calib file failed!");
+        }
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
         if (!InterfaceThread_) {
@@ -441,9 +447,6 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
 
         } else if (cmd == 0x02) { // KB矫正
             fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x22);
-
-            SendKBcalib((void *)computeInterface->virtual_addr);
-
 
         } else if(cmd == 0x00){ //关闭校正
             fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x33);
