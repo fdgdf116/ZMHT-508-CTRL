@@ -525,7 +525,7 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
         for (size_t i = 0; i < frameExtChNum.size(); i++) {
 
-            uint32_t channelBaseAddr = (i + 1) * 0x400;
+            uint32_t channelBaseAddr = (frameExtChNum.at(i) + 1) * 0x400;
 
             // 抽帧使能
             if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
