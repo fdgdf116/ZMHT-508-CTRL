@@ -765,7 +765,7 @@ bool ComputeDeviceInterface::SendKBcalib(void* dst){
 
     // 获取文件大小
     struct stat st {};
-    if (stat("", &st) != 0) {
+    if (stat(KB_CALIB_FILE_PATH, &st) != 0) {
         std::perror("stat");
         std::fclose(fp);
         return false;
