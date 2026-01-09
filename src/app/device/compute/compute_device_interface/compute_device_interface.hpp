@@ -30,6 +30,8 @@
 
 #define FILESIZE                                                0x1F400000
 
+#define KB_CALIB_FILE_PATH                                      "../config/CalibConfig/KbCalib.bin" /**< KB文件路径 */
+
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 

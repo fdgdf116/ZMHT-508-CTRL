@@ -757,7 +757,7 @@ void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &d
 
 
 bool ComputeDeviceInterface::SendKBcalib(void* dst){
-    FILE* fp = std::fopen("", "rb");
+    FILE* fp = std::fopen(KB_CALIB_FILE_PATH, "rb");
     if (!fp) {
         std::perror("fopen");
         return false;
