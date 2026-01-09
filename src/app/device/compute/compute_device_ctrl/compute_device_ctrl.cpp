@@ -36,6 +36,8 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
     sn = "";
     status = DEVICE_STATUS_UNKNOW;
     
+    compressDownEn_ = false;
+
     dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(MASTER_CTRL_PRO_DATA_QUEUE_SIZE);
     if (!dataQueue_) {
         FWLOG_ERROR("dataQueue_ make failed!");
@@ -75,7 +77,10 @@ ComputeDeviceCtrl::~ComputeDeviceCtrl()
     sn.clear();
     status = DEVICE_STATUS_UNKNOW;
 
-    UnMapAddrPhy2Vir(ps_phyaddr_, ddr_size_);
+    if (virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(virtual_addr, ddr_size_);
+    }
+    
 }
 
 /**
@@ -276,6 +281,8 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
     dma_info_packet info;
     int recvCount = 0;
 
+    UpperDataProtocolType_t protocolData = {};
+
     ret = dmaHandle_->Init();
     if (ret < 0) {
         FWLOG_ERROR("MasterCtrlDmaRecvThread DMA init failed");
@@ -296,12 +303,6 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
 
     dmaHandle_->SendDmaInfo(&info);
 
-    
-    std::ofstream file("./dma.bin", std::ios::binary);
-    if (!file.is_open()) {
-        FWLOG_ERROR("open failed!");
-        return ;
-    }
 
     while (!MasterCtrlDmaRecvThreadQuite_)
     {
@@ -319,22 +320,23 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
             
             int bytes_to_copy = recvRingBuf_->GetUnitSize();
             static long long total = 0;
-            file.write((char *)(virtual_addr + recvRingBuf_->GetStartAddr()), bytes_to_copy);
+
+            protocolData.devId = DEVICE_ID_UPPER_DATA;
+            protocolData.dmaDataAddr = (char *)(virtual_addr + recvRingBuf_->GetStartAddr());
+            protocolData.dmaDataLen = bytes_to_copy;
+
+            if (compressDownEn_) {
+                /* 数据发送到 WorkManager */
+                WorkManager::GetInstance()->SetProtocolData(protocolData);
+            }
             
             total += bytes_to_copy;
-            FWLOG_INFO("inc=%d bytes_to_copy=%d total=%lld file_good=%d addr : %x",
-                    inc, bytes_to_copy, total, file.good(), addr);
+
             recvRingBuf_->ProductorInc(1);
             uint64_t a = reinterpret_cast<uint64_t>(addr);
         }
-        if(last_dma_count == 0){
-            FWLOG_INFO("DMA Recv Success!");
-            break;
-        }
 
     }
-
-    file.close();
 
     dmaHandle_->StopDma();
 
@@ -444,6 +446,16 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
     uint8_t cmd = data.frame.at(8);
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+
+    if (cmd == 0x01) {
+        computeCtrl->compressDownEn_ = true;
+        FWLOG_INFO("Master ctrl enable compress down!");
+    } else if (cmd == 0x00) {
+        computeCtrl->compressDownEn_ = false;
+        FWLOG_INFO("Master ctrl disable compress down!");
+    } else {
+        FWLOG_ERROR("Invalid param cmd value:%d", cmd);
+    }
     
 }
 

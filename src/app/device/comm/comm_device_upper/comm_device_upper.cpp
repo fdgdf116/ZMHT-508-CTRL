@@ -196,6 +196,50 @@ int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
     return ret;
 }
 
+/**
+ * @brief 写入协议DMA数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+
+        if (!device_.dataPeerConnect) {
+            FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        int packetNum = (data.dmaDataLen + UPPER_DMA_DATA_BUF_SIZE - 1) / UPPER_DMA_DATA_BUF_SIZE;
+
+        /* 分包发送队 */
+        for (int i = 0; i < packetNum; i++) {
+            // 原始数据偏移位置
+            size_t pos = i * UPPER_DMA_DATA_BUF_SIZE;
+            size_t size = 0;
+
+            if (i == (packetNum - 1)) {
+                // 最后一包长度
+                size = data.dmaDataLen - pos;
+            } else {
+                size = UPPER_RAW_DATA_BUF_SIZE;
+            }
+
+            if (!mg_send(device_.dataPeerConnect, data.dmaDataAddr + pos, size)) {
+                FWLOG_ERROR("Upper device mg_send dma data failed!");
+                continue;
+            }
+        }
+
+    } while (0);
+
+    return ret;
+}
+
+
 
 /**
  * @brief 上位机Mongoose轮询线程

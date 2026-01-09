@@ -27,6 +27,8 @@
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
+#define UPPER_DMA_DATA_BUF_SIZE                     (64 * 1024) /**< DMA数据分包buf大小 */
+
 
 /**
  * @brief 上位机设备结构体
@@ -107,6 +109,13 @@ public:
      * @return 参考app_config.h错误码定义
      */
     int SetProtocolData(UpperDataProtocolType_t &data);
+
+    /**
+     * @brief 写入协议DMA数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolDataDma(UpperDataProtocolType_t &data);
 
 private:
 

@@ -42,6 +42,7 @@ typedef enum DeviceIdType_e {
     DEVICE_ID_IF3_BOARD  = 0x22,        /**< 焦面板3 */
     DEVICE_ID_AI_BOARD   = 0x30,        /**< AI板 */
     DEVICE_ID_UPPER      = 0x40,        /**< 上位机, 实际协议好像没有上位机设备ID，这里只是主控板用于转发标识，不用与实际组包 */
+    DEVICE_ID_UPPER_DATA = 0x41,        /**< 上位机数据端口，同样不参与组包，只是主控板用于转发标识 */
 }DeviceIdType_e;
 
 /**
@@ -136,6 +137,13 @@ typedef struct UpperDataProtocolType_t {
      * @todo 4字节帧头，用于AI切片数据帧头判断，这里和该结构体定义冲突，后续拆分优化
      */
     uint32_t    head_;
+
+    /**
+     * @todo dma数据，用于回传给上位机数据端口，这里和改结构体定义冲突，后续拆分优化
+     */
+    const char *dmaDataAddr;        /**< dma数据地址 */
+    uint32_t    dmaDataLen;         /**< dma数据长度 */
+
 
     uint16_t    head;               /**< 协议头 */
     uint16_t    count;              /**< 帧计数 */

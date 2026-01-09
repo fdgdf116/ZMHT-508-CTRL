@@ -224,6 +224,15 @@ void WorkManager::WorkManagerRecvThread(void)
 
                 break;
             }
+
+            case DeviceIdType_e::DEVICE_ID_UPPER_DATA: {
+                ret = upperDevice->SetProtocolDataDma(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_ERROR("Upper set protocol dma data failed!");
+                }
+
+                break;
+            }
         }
 
 

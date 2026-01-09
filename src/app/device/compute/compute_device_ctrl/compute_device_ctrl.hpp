@@ -154,6 +154,8 @@ private:
     unsigned long pl_phyaddr_,ps_phyaddr_,ddr_size_;
     int unit_size_;
     int *virtual_addr = NULL;
+
+    bool compressDownEn_;    /**< 压缩下传使能 */
 };
 
 #endif
