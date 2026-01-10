@@ -52,8 +52,8 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
      * @todo: 参考14sar_sync_board程序，xml读取地址, 地址时从xml读取的，这里暂时直接获取
      */
     ps_phyaddr_ = 0x0000000000; // 通道0：0x1100000000， 通道1：0x1200000000
-    ddr_size_   = 0x28000000;
-    unit_size_  = 0x4000000;
+    ddr_size_   = 0x4000000;
+    unit_size_  = 0x400000;
 
     recvRingBuf_ = std::make_unique<mode::FpgaBuf>((int *)ps_phyaddr_, (long long)ddr_size_, unit_size_);
     if (!dmaHandle_) {
