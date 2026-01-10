@@ -24,7 +24,15 @@
 
 #define INTERFACE_PRO_DATA_QUEUE_SIZE                           (10)        /**< 焦面协议数据处理队列深度 */    
 
+#define INTERFACE_1_BASE_ADDR                                   (0x1000000000)  /**< 接口板1 C2C基地址 */
+#define INTERFACE_2_BASE_ADDR                                   (0x1100000000)  /**< 接口板2 C2C基地址 */
+#define INTERFACE_3_BASE_ADDR                                   (0x1200000000)  /**< 接口板3 C2C基地址 */
+
 #define POS_DATA_BASE_ADDR                                      (0xA0000000)    /**< pos辅助数据上传基地址 */
+#define POS_DATA_BASE_SIZE                                      (0x10000)       /**< pos辅助数据上传空间大小 */
+
+#define SYSTEM_CTRL_BASE_ADDR                                   (0x10000000)    /**< 系统控制命令基地址 */
+#define SYSTEM_CTRL_BASE_SIZE                                   (0x10000)       /**< 系统控制命令空间大小 */
 
 #define KBCALIBFILEADDR                                         0x1000000000
 
@@ -62,7 +70,7 @@ public:
     /**
      * @brief 构造函数
      */
-    ComputeDeviceInterface(int index_, bool isvirtual_);
+    ComputeDeviceInterface(int index_, bool isvirtual_, int interfaceId);
 
     /**
      * @brief 析构函数
@@ -202,13 +210,17 @@ private:
 
     std::thread *InterfaceThread_;        /**< 焦面板线程句柄 */
     bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
+    int interfaceId_;                     /**< 焦面板ID */
 
-    int *virtual_addr = NULL;
+    int *ddr_ctrl_virtual_addr = NULL;      /**< ddr传输控制虚拟地址,用于传输KB文件 */
+    int *system_ctrl_virtual_addr = NULL;   /**< 系统控制虚拟地址,用于配置PL端寄存器 */
+    int *pos_data_virtual_addr = NULL;      /**< POS辅助数据虚拟地址,用于转发辅助数据 */
+
+    uint32_t curInterfaceBaseAddr_ = 0;     /**< 当前接口板基地址 */
     
 
     std::unique_ptr<hardware::Duart> duartUnique_;   /**< Duart句柄 */
 
-    std::unique_ptr<hardware::Duart> duartInterface;
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
 

@@ -44,8 +44,9 @@ static inline void fpga_write_double(hardware::Duart* du, uint32_t addr_low, dou
 /**
  * @brief 构造函数
  */
-ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_) : InterfaceThread_(nullptr),
-                                                InterfaceThreadQuite_(true)
+ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int interfaceId) : InterfaceThread_(nullptr),
+                                                InterfaceThreadQuite_(true),
+                                                interfaceId_(interfaceId)
 {
     manufacturer = "ZMVision Technology";
     model = "Interface Board";
@@ -56,20 +57,39 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_) : In
     isvirtual = isvirtual_;
     posAssistDataTranEn = false;
 
-    virtual_addr = hardware::MapAddrPhy2Vir(KBCALIBFILEADDR,FILESIZE);
-    if (!virtual_addr) {
+#if 0
+    ddr_ctrl_virtual_addr = hardware::MapAddrPhy2Vir(KBCALIBFILEADDR,FILESIZE);
+    if (!ddr_ctrl_virtual_addr) {
         FWLOG_ERROR("MapAddrPhy2Vir Kb file map failed!");
     }
-    
-    
-    duartUnique_ = std::make_unique<hardware::Duart>(index, isvirtual);
-    if (!duartUnique_) {
-        FWLOG_ERROR("duartUnique_ make failed!");
+#endif
+
+    /* 获取对应焦面板C2C基地址 */
+    switch(interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: curInterfaceBaseAddr_ = INTERFACE_1_BASE_ADDR; break;
+        case DEVICE_ID_IF2_BOARD: curInterfaceBaseAddr_ = INTERFACE_2_BASE_ADDR; break;
+        case DEVICE_ID_IF3_BOARD: curInterfaceBaseAddr_ = INTERFACE_3_BASE_ADDR; break;
+        default: { 
+            FWLOG_ERROR("Invalid interfaceID:%d, Used default interface 1!", interfaceId_); 
+            curInterfaceBaseAddr_ = INTERFACE_1_BASE_ADDR; 
+            break;
+        }
     }
 
-    duartInterface = std::make_unique<hardware::Duart>(index+1, isvirtual);
-    if (!duartInterface) {
-        FWLOG_ERROR("duartInterface make failed!");
+    system_ctrl_virtual_addr =  hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + SYSTEM_CTRL_BASE_ADDR, SYSTEM_CTRL_BASE_SIZE);
+    if (!system_ctrl_virtual_addr) {
+        FWLOG_ERROR("MapAddrPhy2Vir system ctrl map failed!");
+    }
+
+    pos_data_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + POS_DATA_BASE_ADDR, POS_DATA_BASE_SIZE);
+    if (!pos_data_virtual_addr) {
+        FWLOG_ERROR("MapAddrPhy2Vir pos data map failed!");
+    }
+    
+    
+    duartUnique_ = std::make_unique<hardware::Duart>(index + 1, isvirtual);
+    if (!duartUnique_) {
+        FWLOG_ERROR("duartUnique_ make failed!");
     }
 
 
@@ -90,6 +110,19 @@ ComputeDeviceInterface::~ComputeDeviceInterface()
     version.clear();
     sn.clear();
     status = DEVICE_STATUS_UNKNOW;
+
+    if (!ddr_ctrl_virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(ddr_ctrl_virtual_addr, FILESIZE);
+    }
+
+    if (!system_ctrl_virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(system_ctrl_virtual_addr, SYSTEM_CTRL_BASE_SIZE);
+    }
+
+    if (!pos_data_virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(pos_data_virtual_addr, POS_DATA_BASE_SIZE);
+    }
+    
 }
 
 /**
@@ -128,16 +161,11 @@ int ComputeDeviceInterface::Open()
             break;
         }
 
-        ret = duartInterface->Init(COMPUTE_DEV_INTERFACE_BAUD);
-        if (ret != 0) {
-            FWLOG_ERROR("hardware::Duart (duartInterface) Init failed!");
-            ret = FW_ERROR;
-            break;
-        }
-
+#if 0
         if (!SendKBcalib((void *)virtual_addr)) {
             FWLOG_WARN("Interface send kb calib file failed!");
         }
+#endif
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
         if (!InterfaceThread_) {
@@ -290,15 +318,9 @@ int ComputeDeviceInterface::InterfaceSelectPhoto(int index)
     int ret = FW_SUCCESS;
 
     do {
+        uint32_t value = index;
 
-        ret = duartInterface->Write_Reg(0x20, index);
-        if (ret < 0) {
-            FWLOG_ERROR("Duart write reg addr(0x20) value(%d) failed!", index);
-            ret = FW_ERROR;
-            break;
-        }
-
-        ret = FW_SUCCESS;
+        memcpy((char *)system_ctrl_virtual_addr + 0x20, &value, sizeof(uint32_t));
 
     } while (0);
 
@@ -311,13 +333,13 @@ int ComputeDeviceInterface::InterfaceSelectPhoto(int index)
  */
 int ComputeDeviceInterface::InterfaceCmdSend()
 {
-#define CMD_NUM 2
+#define CMD_NUM 3
 
     int ret = FW_SUCCESS;
-    const char *cmd[CMD_NUM] = {"sem 2", "set 100"};
+    const char *cmd[CMD_NUM] = {"sem 2", "set 100", "svm 1"};
 
 
-    char recv[16];
+    char recv[16] = {0};
     for(int i = 0; i < CMD_NUM; i++){
         ret = duartUnique_->WriteNoBlock(cmd[i],strlen(cmd[i]));
         if(ret < 0){
@@ -326,7 +348,10 @@ int ComputeDeviceInterface::InterfaceCmdSend()
             break;
         }
 
-        duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1);
+        sleep(1);
+
+        duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
+        FWLOG_INFO("Interface camera recv data:%s", recv);
         if(strcmp(recv, "ok") != 0){
             FWLOG_ERROR("Duart photo ack error!");
             ret = FW_ERROR;
@@ -349,6 +374,7 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = 0;
 
     do {    
 
@@ -361,9 +387,13 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
                     continue;
                 }
 
-                fpga_write_u8(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x0, 1);
+                char *channelAddr = (char *)computeInterface->system_ctrl_virtual_addr + ((0 + ch) * 0x400);
 
-                fpga_write_u32(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x10, 1024);
+                value = 1;
+                memcpy(channelAddr + 0x00, &value, sizeof(uint32_t));
+
+                value = 1024;
+                memcpy(channelAddr + 0x10, &value, sizeof(uint32_t));
             }
 
             computeInterface->InterfaceSelectPhoto(0);
@@ -389,7 +419,10 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
                     continue;
                 }
 
-                fpga_write_u8(computeInterface->duartInterface.get(), ((0 + ch) * 0x400) + 0x0, 0);
+                char *channelAddr = (char *)computeInterface->system_ctrl_virtual_addr + ((0 + ch) * 0x400);
+
+                value = 0;
+                memcpy(channelAddr + 0x00, &value, sizeof(uint32_t));
             }
 
             /**< 关闭辅助数据传输 */
@@ -413,13 +446,18 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = 0;
+
     do {    
 
         if (cmd == 0x01) {  // 01: 面阵图像
-            fpga_write_u8(computeInterface->duartInterface.get(),0x30,0x02);
+            value = 0x02;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
 
         } else if(cmd == 0x00){ // 00:TDI图像
-            fpga_write_u8(computeInterface->duartInterface.get(),0x30,0x01);
+            value = 0x01;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
+
         } else {
             FWLOG_ERROR("InterfacePhotoModeSelect unknow cmd value:%02x", cmd);
         }
@@ -439,17 +477,23 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
     
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = 0;
+
 
     do {    
 
         if (cmd == 0x01) { // TDI矫正
-            fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x11);
+            value = 0x11;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x34, &value, sizeof(uint32_t));
 
         } else if (cmd == 0x02) { // KB矫正
-            fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x22);
+            value = 0x22;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x34, &value, sizeof(uint32_t));
 
         } else if(cmd == 0x00){ //关闭校正
-            fpga_write_u8(computeInterface->duartInterface.get(), 0x34, 0x33);
+            value = 0x33;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x34, &value, sizeof(uint32_t));
+
         } else {
             FWLOG_ERROR("InterfaceKbCalibEnable unknow cmd value:%02x", cmd);
         }
@@ -497,6 +541,8 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
     std::vector<int> frameExtChNum;
 
     int ret = FW_SUCCESS;
+    uint32_t value = 0;
+
 
     do {
 
@@ -528,20 +574,26 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
         for (size_t i = 0; i < frameExtChNum.size(); i++) {
 
-            uint32_t channelBaseAddr = (frameExtChNum.at(i) + 1) * 0x400;
+            char * channelBaseAddr = (char *)computeInterface->system_ctrl_virtual_addr + ((frameExtChNum.at(i) + 1) * 0x400);
 
             // 抽帧使能
             if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
-                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 0);
+                value = 0x00;
+                memcpy(channelBaseAddr + 0x04, &value, sizeof(uint32_t));
+
             } else {
-                fpga_write_u8(computeInterface->duartInterface.get(), channelBaseAddr + 0x04, 1);
+                value = 0x01;
+                memcpy(channelBaseAddr + 0x04, &value, sizeof(uint32_t));
+
             }
 
             // 帧掩码
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x08, param.PlFrameMask);
+            value = param.PlFrameMask;
+            memcpy(channelBaseAddr + 0x08, &value, sizeof(uint32_t));
 
             // 掩码计算值
-            fpga_write_u32(computeInterface->duartInterface.get(), channelBaseAddr + 0x0C, param.PlMaskClc);
+            value = param.PlMaskClc;
+            memcpy(channelBaseAddr + 0x0C, &value, sizeof(uint32_t));
         }
 
     } while (0);
@@ -573,13 +625,17 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = 0;
     do {    
 
         if (cmd == 0x00) {  // 00: 自行推算
-            fpga_write_u8(computeInterface->duartInterface.get(), 0x14, 0);
+            value = 0;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x14, &value, sizeof(uint32_t));
 
         } else if(cmd == 0x01){ // 固定参数上传
-            fpga_write_u8(computeInterface->duartInterface.get(), 0x14, 1);
+            value = 1;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x14, &value, sizeof(uint32_t));
+
         } else {
             FWLOG_ERROR("InterfacePhotoTriggerCycleSelect unknow cmd value:%02x", cmd);
         }
@@ -599,8 +655,10 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolTy
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = 0;
    
-    fpga_write_u8(computeInterface->duartInterface.get(), 0x1C, cmd);
+    value = cmd;
+    memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x1C, &value, sizeof(uint32_t));
 
 }
 
@@ -610,7 +668,9 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolTy
 void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data, void *userData)
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    if (!computeInterface || !computeInterface->duartInterface) return;
+    uint32_t value = 0;
+
+    if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
     if (data.frame.size() < sizeof(GeosunWsRawNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesWsRawSend frame too small: %zu", data.frame.size());
@@ -630,12 +690,18 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
 #endif
 
     // 写 FPGA 时间寄存器
-    fpga_write_u16(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x00, Wsdata.year); // u2Year
-    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x04, Wsdata.mon);  // u1Mon
-    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x08, Wsdata.day);  // u1Day
-    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x0C, Wsdata.hour); // u1Hour
-    fpga_write_u8 (computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x10, Wsdata.min);  // u1Min
-    fpga_write_u16(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x14, Wsdata.ms);   // u2Ms
+    value = Wsdata.year;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x00, &value, sizeof(uint32_t)); // u2Year
+    value = Wsdata.mon;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x04, &value, sizeof(uint32_t)); // u1Mon
+    value = Wsdata.day;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x08, &value, sizeof(uint32_t)); // u1Day
+    value = Wsdata.hour;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x0C, &value, sizeof(uint32_t)); // u1Hour
+    value = Wsdata.min;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x10, &value, sizeof(uint32_t)); // u1Min
+    value = Wsdata.ms;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x14, &value, sizeof(uint32_t)); // u2Ms
 }
 
 /**
@@ -645,7 +711,10 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
 void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t &data, void *userData)
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    if (!computeInterface || !computeInterface->duartInterface) return;
+
+    double value = 0;
+
+    if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
     if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesGnssFormatSend frame too small: %zu", data.frame.size());
@@ -671,27 +740,40 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 #endif
 
     // BLH
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x18, Gnssdata.BLH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x20, Gnssdata.BLH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x28, Gnssdata.BLH[2]);
+    value = Gnssdata.BLH[0];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x18, &value, sizeof(double));
+    value = Gnssdata.BLH[1];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x20, &value, sizeof(double));
+    value = Gnssdata.BLH[2];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x28, &value, sizeof(double));
 
     // deltaENH
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x30, Gnssdata.deltaENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x38, Gnssdata.deltaENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x40, Gnssdata.deltaENH[2]);
+    value = Gnssdata.deltaENH[0];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x30, &value, sizeof(double));
+    value = Gnssdata.deltaENH[1];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x38, &value, sizeof(double));
+    value = Gnssdata.deltaENH[2];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x40, &value, sizeof(double));  
 
     // VENH
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x48, Gnssdata.VENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x54, Gnssdata.VENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x5C, Gnssdata.VENH[2]);
+    value = Gnssdata.VENH[0];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x48, &value, sizeof(double));
+    value = Gnssdata.VENH[1];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x54, &value, sizeof(double));
+    value = Gnssdata.VENH[2];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x5C, &value, sizeof(double));
 
     // deltaVENH
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x64, Gnssdata.deltaVENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x6C, Gnssdata.deltaVENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x74, Gnssdata.deltaVENH[2]);
+    value = Gnssdata.deltaVENH[0];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x64, &value, sizeof(double));
+    value = Gnssdata.deltaVENH[1];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x6C, &value, sizeof(double));
+    value = Gnssdata.deltaVENH[2];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x74, &value, sizeof(double));
 
     // quality
-    fpga_write_u32(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x7C, Gnssdata.quality);
+    uint32_t quality = Gnssdata.quality;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x7C, &quality, sizeof(uint32_t));
 }
 /**
  * @brief Pos辅助数据发送回调
@@ -700,7 +782,9 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &data, void *userData)
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    if (!computeInterface || !computeInterface->duartInterface) return;
+    double value = 0;
+
+    if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
     if (data.frame.size() < sizeof(GeosunPosResultNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesPosResSend frame too small: %zu", data.frame.size());
@@ -723,19 +807,28 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 #endif
 
     // Lon/Lat/H
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x80, Posdata.Longitude); // f8Longitude
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x88, Posdata.Latitude);  // f8Latitude
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x90, Posdata.Height);    // f8Height
+    value = Posdata.Longitude;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x80, &value, sizeof(double));
+    value = Posdata.Latitude;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x88, &value, sizeof(double));
+    value = Posdata.Height;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x90, &value, sizeof(double));
 
     // 位置标准差
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0x98, Posdata.DeltaENH[0]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xA0, Posdata.DeltaENH[1]);
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xAC, Posdata.DeltaENH[2]);
+    value = Posdata.DeltaENH[0];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x98, &value, sizeof(double));
+    value = Posdata.DeltaENH[1];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xA0, &value, sizeof(double));
+    value = Posdata.DeltaENH[2];
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xAC, &value, sizeof(double));
 
     // 姿态角 Pitch/Roll/Yaw
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xB4, Posdata.Pitch); // f8Pitch
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xBC, Posdata.Roll);  // f8Roll
-    fpga_write_double(computeInterface->duartInterface.get(), POS_DATA_BASE_ADDR + 0xC4, Posdata.Yaw);   // f8Yaw
+    value = Posdata.Pitch;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xB4, &value, sizeof(double));
+    value = Posdata.Roll;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xBC, &value, sizeof(double));
+    value = Posdata.Yaw;
+    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xC4, &value, sizeof(double));
 }
 
 
@@ -748,11 +841,16 @@ void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &d
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = 0;
 
     if (cmd == 0xFF) {
-        fpga_write_u8(computeInterface->duartInterface.get(), 0x38, 0xFF);
+        value = 0xFF;
+        memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x38, &value, sizeof(uint32_t));
+
     } else if(cmd == 0x00){
-        fpga_write_u8(computeInterface->duartInterface.get(), 0x38, 0x00);
+        value = 0x00;
+        memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x38, &value, sizeof(uint32_t));
+
     } else {
         FWLOG_ERROR("InterfaceCameraPowerCtrl unknow cmd value:%02X", cmd);
     }
