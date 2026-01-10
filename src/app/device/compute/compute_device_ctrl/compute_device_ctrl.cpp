@@ -311,6 +311,10 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
             continue;
         }
 
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+        FWLOG_INFO("Get master ctrl dma interupt.");
+#endif
+
         inc = dmaHandle_->GetRecvCount() - last_dma_count;
         last_dma_count = dmaHandle_->GetRecvCount();
         for(int i = 0; i < inc; i++) { 
