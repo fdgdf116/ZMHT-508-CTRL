@@ -25,6 +25,7 @@ public:
 	int Write_SelectData(int timeout_ms);
 	int ReadNoBlock(char* output_buf, int length);
 	int ReadWithBlock(char* output_buf, int length);
+	int ReadWithBlock(char* output_buf, int length, int time_out);
 	int PeekBuffer(char* buffer, int length);
 	int WriteNoBlock(const char* input_buf, int length);
 	void write_pkg_data(char* buf, char ID, int addr, int val);

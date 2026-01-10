@@ -521,6 +521,37 @@ int Duart::ReadWithBlock(char* output_buf, int length){
 	return 0;
 }
 
+int Duart::ReadWithBlock(char* output_buf, int length, int time_out)
+{
+	int ret;
+	int count = 0;
+
+	while(1){
+		ret = SelectData(time_out);
+		if(ret > 0)
+		{
+			ret = read(fd_,output_buf+count, sizeof(char));
+			if(ret != sizeof(char))
+			{
+				LOG_ERROR("","read %d data error\n", length);
+				return -1;
+			}
+			count++;
+			if(count==length)
+			{
+				break;
+				return 1;
+			}
+		} else {
+			printf("Uart no data to read, select time:%d ms\r\n", time_out);
+			return -1;
+		}
+	}
+
+	return 0;
+}
+
+
 int Duart::WriteNoBlock(const char* input_buf, int length){
 	int ret;
 	ret = write(fd_, input_buf, length);
