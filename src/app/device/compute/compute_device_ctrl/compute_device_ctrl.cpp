@@ -308,7 +308,6 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
     {
         ret = dmaHandle_->SelectBlock();
         if (ret <= 0) {
-            FWLOG_ERROR("Dma select Block failed!");
             continue;
         }
 
