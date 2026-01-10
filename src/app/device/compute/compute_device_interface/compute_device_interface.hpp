@@ -28,10 +28,10 @@
 #define INTERFACE_2_BASE_ADDR                                   (0x1100000000)  /**< 接口板2 C2C基地址 */
 #define INTERFACE_3_BASE_ADDR                                   (0x1200000000)  /**< 接口板3 C2C基地址 */
 
-#define POS_DATA_BASE_ADDR                                      (0xA0000000)    /**< pos辅助数据上传基地址 */
+#define POS_DATA_BASE_ADDR                                      (0xB0000000)    /**< pos辅助数据上传基地址 */
 #define POS_DATA_BASE_SIZE                                      (0x10000)       /**< pos辅助数据上传空间大小 */
 
-#define SYSTEM_CTRL_BASE_ADDR                                   (0x10000000)    /**< 系统控制命令基地址 */
+#define SYSTEM_CTRL_BASE_ADDR                                   (0xA0000000)    /**< 系统控制命令基地址 */
 #define SYSTEM_CTRL_BASE_SIZE                                   (0x10000)       /**< 系统控制命令空间大小 */
 
 #define KBCALIBFILEADDR                                         0x1000000000
@@ -216,7 +216,7 @@ private:
     int *system_ctrl_virtual_addr = NULL;   /**< 系统控制虚拟地址,用于配置PL端寄存器 */
     int *pos_data_virtual_addr = NULL;      /**< POS辅助数据虚拟地址,用于转发辅助数据 */
 
-    uint32_t curInterfaceBaseAddr_ = 0;     /**< 当前接口板基地址 */
+    uint64_t curInterfaceBaseAddr_ = 0;     /**< 当前接口板基地址 */
     
 
     std::unique_ptr<hardware::Duart> duartUnique_;   /**< Duart句柄 */

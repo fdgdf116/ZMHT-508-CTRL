@@ -577,15 +577,8 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
             char * channelBaseAddr = (char *)computeInterface->system_ctrl_virtual_addr + ((frameExtChNum.at(i) + 1) * 0x400);
 
             // 抽帧使能
-            if (frameExtRatio == INTERFACE_FRAME_EXT_0) {
-                value = 0x00;
-                memcpy(channelBaseAddr + 0x04, &value, sizeof(uint32_t));
-
-            } else {
-                value = 0x01;
-                memcpy(channelBaseAddr + 0x04, &value, sizeof(uint32_t));
-
-            }
+            value = 0x01;
+            memcpy(channelBaseAddr + 0x04, &value, sizeof(uint32_t));
 
             // 帧掩码
             value = param.PlFrameMask;
