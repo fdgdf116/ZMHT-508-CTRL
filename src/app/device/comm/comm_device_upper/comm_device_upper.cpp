@@ -83,9 +83,10 @@ int CommDeviceUpper::Open()
             ret = FW_ERROR;
             break;
         } else {
-            device_.ip = hostIp;
-            device_.cmdPort = netConfig.upper.ListenCmdPort;
-            device_.dataPort = netConfig.upper.ListenDataPort;
+            device_.ip                          = hostIp;
+            device_.cmdConfig.port              = netConfig.upper.ListenCmdPort;
+            device_.aiDataConfig.port           = netConfig.upper.ListenAiDataPort;
+            device_.interfaceDataConfig.port    = netConfig.upper.ListenInterfaceDataPort;
         }
 
         /* 创建上位机Mongoose轮询线程 */
@@ -176,14 +177,14 @@ int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
 
     do {
 
-        if (!device_.cmdPeerConnect) {
+        if (!device_.cmdConfig.peerConnect) {
             FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
             ret = FW_ERROR;
             break;
         }
 
         /* 原始数据透传 */
-        if (!mg_send(device_.cmdPeerConnect, data.frame.data(), data.frame.size())) {
+        if (!mg_send(device_.cmdConfig.peerConnect, data.frame.data(), data.frame.size())) {
             FWLOG_ERROR("Upper device mg_send failed!");
             ret = FW_ERROR;
         } else {
@@ -207,7 +208,7 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
 
     do {
 
-        if (!device_.dataPeerConnect) {
+        if (!device_.interfaceDataConfig.peerConnect) {
             FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
             ret = FW_ERROR;
             break;
@@ -228,7 +229,7 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
                 size = UPPER_RAW_DATA_BUF_SIZE;
             }
 
-            if (!mg_send(device_.dataPeerConnect, data.dmaDataAddr + pos, size)) {
+            if (!mg_send(device_.interfaceDataConfig.peerConnect, data.dmaDataAddr + pos, size)) {
                 FWLOG_ERROR("Upper device mg_send dma data failed!");
                 continue;
             }
@@ -240,6 +241,37 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
 }
 
 
+/**
+ * @brief 写入协议AI切片数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+
+        if (!device_.aiDataConfig.peerConnect) {
+            FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        /* 原始数据透传 */
+        if (!mg_send(device_.aiDataConfig.peerConnect, data.frame.data(), data.frame.size())) {
+            FWLOG_ERROR("Upper device mg_send failed!");
+            ret = FW_ERROR;
+        } else {
+            ret = FW_SUCCESS;
+        }
+        break;
+
+    } while (0);
+
+    return ret;
+}
+
 
 /**
  * @brief 上位机Mongoose轮询线程
@@ -249,29 +281,39 @@ void CommDeviceUpper::UpperMongoosePollThread(void)
     FWLOG_INFO("UpperMongoosePollThread Enter...");
 
     std::stringstream listenUrlCmd;
-    std::stringstream listenUrlData;
+    std::stringstream listenUrlAiData;
+    std::stringstream listenUrlInterfaceData;
 
     /* 组合URL字符串 */
-    listenUrlCmd << "tcp://" << device_.ip << ":" << device_.cmdPort;
+    listenUrlCmd << "tcp://" << device_.ip << ":" << device_.cmdConfig.port;
     FWLOG_INFO("Mongoose create net: \'%s\' ", listenUrlCmd.str().c_str());
 
-    listenUrlData << "tcp://" << device_.ip << ":" << device_.dataPort;
-    FWLOG_INFO("Mongoose create net: \'%s\' ", listenUrlData.str().c_str());
+    listenUrlAiData << "tcp://" << device_.ip << ":" << device_.aiDataConfig.port;
+    FWLOG_INFO("Mongoose create net: \'%s\' ", listenUrlAiData.str().c_str());
+
+    listenUrlInterfaceData << "tcp://" << device_.ip << ":" << device_.interfaceDataConfig.port;
+    FWLOG_INFO("Mongoose create net: \'%s\' ", listenUrlInterfaceData.str().c_str());
 
 
     /* Mongoose初始化 */
     mg_mgr_init(&device_.mgr);
 
     /* Mongoose监听 */
-    device_.cmdConnect = mg_listen(&device_.mgr, listenUrlCmd.str().c_str(), UpperCmdMgHandler, this);
-    if (!device_.cmdConnect) {
+    device_.cmdConfig.connect = mg_listen(&device_.mgr, listenUrlCmd.str().c_str(), UpperCmdMgHandler, this);
+    if (!device_.cmdConfig.connect) {
         FWLOG_ERROR("Mongoose listen %s failed!", listenUrlCmd.str().c_str());
         UpperMongoosePollQuite_ = true;
     }
 
-    device_.dataConnect = mg_listen(&device_.mgr, listenUrlData.str().c_str(), UpperDataMgHandler, this);
-    if (!device_.dataConnect) {
-        FWLOG_ERROR("Mongoose listen %s failed!", listenUrlData.str().c_str());
+    device_.aiDataConfig.connect = mg_listen(&device_.mgr, listenUrlAiData.str().c_str(), UpperAiMgHandler, this);
+    if (!device_.aiDataConfig.connect) {
+        FWLOG_ERROR("Mongoose listen %s failed!", listenUrlAiData.str().c_str());
+        UpperMongoosePollQuite_ = true;
+    }
+
+    device_.interfaceDataConfig.connect = mg_listen(&device_.mgr, listenUrlInterfaceData.str().c_str(), UpperInterfaceDataMgHandler, this);
+    if (!device_.interfaceDataConfig.connect) {
+        FWLOG_ERROR("Mongoose listen %s failed!", listenUrlInterfaceData.str().c_str());
         UpperMongoosePollQuite_ = true;
     }
 
@@ -306,7 +348,7 @@ void CommDeviceUpper::UpperCmdMgHandler(struct mg_connection *c, int ev, void *e
         FWLOG_INFO("UpperMgHandler cmd port new connection accepted! Remote(%s)", remoteAddr);
 
         /* 设置下对端连接句柄，用于外部线程发送 */
-        userPtr->device_.cmdPeerConnect = c;
+        userPtr->device_.cmdConfig.peerConnect = c;
 
     } else if (ev == MG_EV_READ) {
         /* 接收数据 */
@@ -344,14 +386,49 @@ void CommDeviceUpper::UpperCmdMgHandler(struct mg_connection *c, int ev, void *e
     } else if (ev == MG_EV_CLOSE) {
         /* 关闭连接 */
         FWLOG_INFO("UpperMgHandler close connect");
-        userPtr->device_.cmdPeerConnect = nullptr;
+        userPtr->device_.cmdConfig.peerConnect = nullptr;
     } else if (ev == MG_EV_ERROR) {
         /* 错误事件 */
         FWLOG_ERROR("UpperMgHandler event error:%s", (char *)ev_data);
-        userPtr->device_.cmdPeerConnect = nullptr;
+        userPtr->device_.cmdConfig.peerConnect = nullptr;
     }
 }
 
+
+/**
+ * @brief 上位机Mongoose AI切片数据端口事件处理函数
+ * @param [in] c: 连接对象句柄
+ * @param [in] ev: 事件类型
+ * @param [in] ev_data: 事件相关数据
+ * @param [in] fn_data: 用户指针
+ */
+void CommDeviceUpper::UpperAiMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+{
+    CommDeviceUpper* userPtr = (CommDeviceUpper*)fn_data;
+
+    if (ev == MG_EV_ACCEPT) {
+        /* 有客户端连接 */
+        char remoteAddr[50] = {0};
+        mg_straddr(c, remoteAddr, sizeof(remoteAddr));
+        FWLOG_INFO("UpperMgHandler ai data port new connection accepted! Remote(%s)", remoteAddr);
+
+        /* 设置下对端连接句柄，用于外部线程发送 */
+        userPtr->device_.aiDataConfig.peerConnect = c;
+
+    } else if (ev == MG_EV_READ) {
+
+        /* 暂时不对数据端口接收进行处理 */
+
+    } else if (ev == MG_EV_CLOSE) {
+        /* 关闭连接 */
+        FWLOG_INFO("UpperMgHandler close connect");
+        userPtr->device_.aiDataConfig.peerConnect = nullptr;
+    } else if (ev == MG_EV_ERROR) {
+        /* 错误事件 */
+        FWLOG_ERROR("UpperMgHandler event error:%s", (char *)ev_data);
+        userPtr->device_.aiDataConfig.peerConnect = nullptr;
+    }
+}
 
 
 /**
@@ -361,7 +438,7 @@ void CommDeviceUpper::UpperCmdMgHandler(struct mg_connection *c, int ev, void *e
  * @param [in] ev_data: 事件相关数据
  * @param [in] fn_data: 用户指针
  */
-void CommDeviceUpper::UpperDataMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+void CommDeviceUpper::UpperInterfaceDataMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
 {
     CommDeviceUpper* userPtr = (CommDeviceUpper*)fn_data;
 
@@ -369,10 +446,10 @@ void CommDeviceUpper::UpperDataMgHandler(struct mg_connection *c, int ev, void *
         /* 有客户端连接 */
         char remoteAddr[50] = {0};
         mg_straddr(c, remoteAddr, sizeof(remoteAddr));
-        FWLOG_INFO("UpperMgHandler data port new connection accepted! Remote(%s)", remoteAddr);
+        FWLOG_INFO("UpperMgHandler interface data port new connection accepted! Remote(%s)", remoteAddr);
 
         /* 设置下对端连接句柄，用于外部线程发送 */
-        userPtr->device_.dataPeerConnect = c;
+        userPtr->device_.interfaceDataConfig.peerConnect = c;
 
     } else if (ev == MG_EV_READ) {
 
@@ -381,11 +458,11 @@ void CommDeviceUpper::UpperDataMgHandler(struct mg_connection *c, int ev, void *
     } else if (ev == MG_EV_CLOSE) {
         /* 关闭连接 */
         FWLOG_INFO("UpperMgHandler close connect");
-        userPtr->device_.dataPeerConnect = nullptr;
+        userPtr->device_.interfaceDataConfig.peerConnect = nullptr;
     } else if (ev == MG_EV_ERROR) {
         /* 错误事件 */
         FWLOG_ERROR("UpperMgHandler event error:%s", (char *)ev_data);
-        userPtr->device_.dataPeerConnect = nullptr;
+        userPtr->device_.interfaceDataConfig.peerConnect = nullptr;
     }
 }
 

@@ -41,8 +41,11 @@ typedef enum DeviceIdType_e {
     DEVICE_ID_IF2_BOARD  = 0x21,        /**< 焦面板2 */
     DEVICE_ID_IF3_BOARD  = 0x22,        /**< 焦面板3 */
     DEVICE_ID_AI_BOARD   = 0x30,        /**< AI板 */
+
+    /* 内部ID，用于转发标识 */
     DEVICE_ID_UPPER      = 0x40,        /**< 上位机, 实际协议好像没有上位机设备ID，这里只是主控板用于转发标识，不用与实际组包 */
-    DEVICE_ID_UPPER_DATA = 0x41,        /**< 上位机数据端口，同样不参与组包，只是主控板用于转发标识 */
+    DEVICE_ID_UPPER_DMA_DATA = 0x41,    /**< 上位机DMA数据端口，同样不参与组包，只是主控板用于转发标识 */
+    DEVICE_ID_UPPER_AI_DATA  = 0x42,    /**< 上位机AI数据端口，同上*/
 }DeviceIdType_e;
 
 /**

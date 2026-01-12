@@ -21,9 +21,10 @@ using json = nlohmann::json;
  * @brief 上位机网络配置
  */
 typedef struct NetConfigUpperType_t {
-    std::string NIC;            /**< 使用网卡名称 */
-    std::string ListenCmdPort;  /**< 命令端口 */
-    std::string ListenDataPort; /**< 数据端口 */
+    std::string NIC;                        /**< 使用网卡名称 */
+    std::string ListenCmdPort;              /**< 命令端口 */
+    std::string ListenAiDataPort;           /**< Ai切片数据端口 */
+    std::string ListenInterfaceDataPort;    /**< 接口板原始数据端口 */
 }NetConfigUpperType_t;
 
 /**
@@ -46,8 +47,8 @@ typedef struct NetConfigSaveBoardType_t {
  * @brief 际上惯导网络配置
  */
 typedef struct NetConfigGeosunPosType_t {
-    std::string NIC;            /**< 使用网卡名称 */
-    std::string ListenDataPort; /**< 数据端口 */
+    std::string NIC;                    /**< 使用网卡名称 */
+    std::string ListenPosDataPort;      /**< POS辅助数据端口 */
 }NetConfigGeosunPosType_t;
 
 /**

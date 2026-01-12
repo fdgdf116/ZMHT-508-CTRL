@@ -4,7 +4,8 @@
             "NIC": "eth0",
             "ListenPort": {
                 "CmdPort": "9010",
-                "DataPort": "9011"
+                "AiDataPort": "9011",
+                "InterfaceDataPort": "9012"
             }
         }
     },
@@ -31,7 +32,7 @@
         "TcpServer": {
             "NIC": "eth0",
             "ListenPort": {
-                "DataPort": "8080"
+                "PosDataPort": "8080"
             }
         }
     }

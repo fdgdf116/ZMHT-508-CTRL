@@ -324,7 +324,7 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
             int bytes_to_copy = recvRingBuf_->GetUnitSize();
             static long long total = 0;
 
-            protocolData.devId = DEVICE_ID_UPPER_DATA;
+            protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
             protocolData.dmaDataAddr = (char *)(virtual_addr + recvRingBuf_->GetStartAddr());
             protocolData.dmaDataLen = bytes_to_copy;
 

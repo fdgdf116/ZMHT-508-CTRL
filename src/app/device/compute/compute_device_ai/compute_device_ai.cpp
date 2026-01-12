@@ -406,11 +406,12 @@ void ComputeDeviceAI::AiDataParseThread(void)
 
             /**
              * @note AI板给的遥测设备ID为主控板，这里将其修改为上位机，用于WorkManagerRecvThread正确转发
-             *      实际这里存在问题，上位机无法识别是谁的遥测数据
              */
-            if (protocolData.head == UPPER_NET_CMD_HEAD_TEL || protocolData.head_ == UPPER_NET_CMD_HEAD_IMAGE) {
+            if (protocolData.head == UPPER_NET_CMD_HEAD_TEL) {
                 protocolData.devId = DEVICE_ID_UPPER;
-            }  
+            } else if (protocolData.head_ == UPPER_NET_CMD_HEAD_IMAGE) {
+                protocolData.devId = DEVICE_ID_UPPER_AI_DATA;
+            }
 
 
 #if COMPUTE_DEVICE_AI_DEBUG_EN

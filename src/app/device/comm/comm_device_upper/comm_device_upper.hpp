@@ -31,18 +31,25 @@
 
 
 /**
+ * @brief 上位机设备网络配置结构体
+ */
+typedef struct UpperDeviceNetConfigType_t {
+    struct mg_connection *connect;              /**< Mongoose 连接句柄 */
+    struct mg_connection *peerConnect;          /**< Mongoose 对端连接句柄 */
+    std::string port;                           /**< 监听端口 */
+}UpperDeviceNetConfigType_t;
+
+
+/**
  * @brief 上位机设备结构体
  * @note 存放上位机Net相关参数
  */
 typedef struct UpperDeviceType_t {
-    struct mg_mgr mgr;                      /**< Mongoose 句柄 */
-    struct mg_connection *cmdConnect;       /**< Mongoose 命令连接句柄 */
-    struct mg_connection *cmdPeerConnect;   /**< Mongoose 命令对端连接句柄 */
-    struct mg_connection *dataConnect;      /**< Mongoose 数据连接句柄 */
-    struct mg_connection *dataPeerConnect;  /**< Mongoose 数据对端连接句柄 */
-    std::string ip;                         /**< 设备IP */
-    std::string cmdPort;                    /**< 设备命令Port */
-    std::string dataPort;                   /**< 设备数据Port */
+    struct mg_mgr mgr;                              /**< Mongoose 句柄 */
+    UpperDeviceNetConfigType_t cmdConfig;           /**< 命令端口相关配置 */
+    UpperDeviceNetConfigType_t aiDataConfig;        /**< AI切片数据端口相关配置 */
+    UpperDeviceNetConfigType_t interfaceDataConfig; /**< 接口板原始图像端口相关配置 */
+    std::string ip;                                 /**< 设备IP */
 }UpperDeviceType_t; 
 
 /**
@@ -117,6 +124,13 @@ public:
      */
     int SetProtocolDataDma(UpperDataProtocolType_t &data);
 
+    /**
+     * @brief 写入协议AI切片数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolDataAiSlice(UpperDataProtocolType_t &data);
+
 private:
 
     /**
@@ -133,15 +147,24 @@ private:
      */
     static void UpperCmdMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
 
-
     /**
-     * @brief 上位机Mongoose数据端口事件处理函数
+     * @brief 上位机Mongoose AI切片数据端口事件处理函数
      * @param [in] c: 连接对象句柄
      * @param [in] ev: 事件类型
      * @param [in] ev_data: 事件相关数据
      * @param [in] fn_data: 用户指针
      */
-    static void UpperDataMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+    static void UpperAiMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+
+
+    /**
+     * @brief 上位机Mongoose 接口板原始数据端口事件处理函数
+     * @param [in] c: 连接对象句柄
+     * @param [in] ev: 事件类型
+     * @param [in] ev_data: 事件相关数据
+     * @param [in] fn_data: 用户指针
+     */
+    static void UpperInterfaceDataMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
 
     /**
      * @brief 上位机数据解析线程

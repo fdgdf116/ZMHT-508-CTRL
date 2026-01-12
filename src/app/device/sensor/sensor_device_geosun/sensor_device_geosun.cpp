@@ -93,7 +93,7 @@ int SensorDeviceGeosun::Open()
             break;
         } else {
             device_.ip = hostIp;
-            device_.port = netConfig.geosun_pos.ListenDataPort;
+            device_.port = netConfig.geosun_pos.ListenPosDataPort;
         }
 
 

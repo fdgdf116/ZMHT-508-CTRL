@@ -52,23 +52,26 @@ int ConfigManager::ReadNetConfig(NetConfigType_t &config)
 
             file >> json;
 
-            config.upper.NIC            = json["Upper"]["TcpServer"]["NIC"];
-            config.upper.ListenCmdPort  = json["Upper"]["TcpServer"]["ListenPort"]["CmdPort"];
-            config.upper.ListenDataPort = json["Upper"]["TcpServer"]["ListenPort"]["DataPort"];
+            config.upper.NIC                        = json["Upper"]["TcpServer"]["NIC"];
+            config.upper.ListenCmdPort              = json["Upper"]["TcpServer"]["ListenPort"]["CmdPort"];
+            config.upper.ListenAiDataPort           = json["Upper"]["TcpServer"]["ListenPort"]["AiDataPort"];
+            config.upper.ListenInterfaceDataPort    = json["Upper"]["TcpServer"]["ListenPort"]["InterfaceDataPort"];
 
-            config.ai_board.PeerAddr    = json["AiBoard"]["TcpClient"]["PeerAddr"];
-            config.ai_board.PeerCmdPort = json["AiBoard"]["TcpClient"]["PeerPort"]["CmdPort"];
+            config.ai_board.PeerAddr                = json["AiBoard"]["TcpClient"]["PeerAddr"];
+            config.ai_board.PeerCmdPort             = json["AiBoard"]["TcpClient"]["PeerPort"]["CmdPort"];
 
-            config.save_board.PeerAddr  = json["SaveBoard"]["TcpClient"]["PeerAddr"];
-            config.save_board.PeerCmdPort = json["SaveBoard"]["TcpClient"]["PeerPort"]["CmdPort"];
+            config.save_board.PeerAddr              = json["SaveBoard"]["TcpClient"]["PeerAddr"];
+            config.save_board.PeerCmdPort           = json["SaveBoard"]["TcpClient"]["PeerPort"]["CmdPort"];
 
-            config.geosun_pos.NIC       = json["GeosunPos"]["TcpServer"]["NIC"];
-            config.geosun_pos.ListenDataPort = json["GeosunPos"]["TcpServer"]["ListenPort"]["DataPort"];
+            config.geosun_pos.NIC                   = json["GeosunPos"]["TcpServer"]["NIC"];
+            config.geosun_pos.ListenPosDataPort     = json["GeosunPos"]["TcpServer"]["ListenPort"]["PosDataPort"];
 
 #if CONFIG_MANAGER_DEBUG_EN
             FWLOG_INFO("Read net %s config success!", filePath.c_str());
-            FWLOG_INFO("Upper    : NIC(%s) ListenCmdPort (%s) ListenDataPort(%s).", config.upper.NIC.c_str(), config.upper.ListenCmdPort.c_str(), config.upper.ListenDataPort.c_str());
-            FWLOG_INFO("GeosunPos: NIC(%s) ListenDataPort(%s).", config.geosun_pos.NIC.c_str(), config.geosun_pos.ListenDataPort.c_str());
+            FWLOG_INFO("Upper    : NIC(%s) ListenCmdPort (%s) ListenAiDataPort(%s) ListenInterfaceDataPort.", \
+                        config.upper.NIC.c_str(), config.upper.ListenCmdPort.c_str(), \
+                        config.upper.ListenAiDataPort.c_str(), config.upper.ListenInterfaceDataPort.c_str());
+            FWLOG_INFO("GeosunPos: NIC(%s) ListenPosDataPort(%s).", config.geosun_pos.NIC.c_str(), config.geosun_pos.ListenPosDataPort.c_str());
             FWLOG_INFO("AiBoard  : PeerAddr(%s) PeerCmdPort(%s).", config.ai_board.PeerAddr.c_str(), config.ai_board.PeerCmdPort.c_str());
             FWLOG_INFO("SaveBoard: PeerAddr(%s) PeerCmdPort(%s).", config.save_board.PeerAddr.c_str(), config.save_board.PeerCmdPort.c_str());
 #endif
@@ -106,7 +109,8 @@ int ConfigManager::WriteNetConfig(const NetConfigType_t &config)
   
             json["Upper"]["TcpServer"]["NIC"] = config.upper.NIC;
             json["Upper"]["TcpServer"]["ListenPort"]["CmdPort"] = config.upper.ListenCmdPort;
-            json["Upper"]["TcpServer"]["ListenPort"]["DataPort"] = config.upper.ListenDataPort;
+            json["Upper"]["TcpServer"]["ListenPort"]["AiDataPort"] = config.upper.ListenAiDataPort;
+            json["Upper"]["TcpServer"]["ListenPort"]["InterfaceDataPort"] = config.upper.ListenInterfaceDataPort;
 
             json["AiBoard"]["TcpClient"]["PeerAddr"] = config.ai_board.PeerAddr;
             json["AiBoard"]["TcpClient"]["PeerPort"]["CmdPort"] = config.ai_board.PeerCmdPort;
@@ -115,7 +119,7 @@ int ConfigManager::WriteNetConfig(const NetConfigType_t &config)
             json["SaveBoard"]["TcpClient"]["PeerPort"]["CmdPort"] = config.save_board.PeerCmdPort;
 
             json["GeosunPos"]["TcpServer"]["NIC"] = config.geosun_pos.NIC;
-            json["GeosunPos"]["TcpServer"]["ListenPort"]["DataPort"] = config.geosun_pos.ListenDataPort;
+            json["GeosunPos"]["TcpServer"]["ListenPort"]["PosDataPort"] = config.geosun_pos.ListenPosDataPort;
 
             if (!outFile.is_open()) {
                 FWLOG_ERROR("Cannot open net config file for writing: %s", filePath.c_str());
