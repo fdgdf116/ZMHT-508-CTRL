@@ -543,7 +543,6 @@ int Duart::ReadWithBlock(char* output_buf, int length, int time_out)
 				return 1;
 			}
 		} else {
-			printf("Uart no data to read, select time:%d ms\r\n", time_out);
 			return -1;
 		}
 	}

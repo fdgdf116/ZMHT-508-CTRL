@@ -12,6 +12,7 @@
 #include <cmath>
 #include "thread.hpp"
 #include "h_fpga.h"
+#include "misc_tools.hpp"
 
 
 
@@ -336,10 +337,9 @@ int ComputeDeviceInterface::InterfaceCmdSend()
 #define CMD_NUM 3
 
     int ret = FW_SUCCESS;
-    const char *cmd[CMD_NUM] = {"sem 2", "set 100", "svm 1"};
+    const char *cmd[CMD_NUM] = {"sem 2\r", "set 100\r", "svm 1\r"};
 
-
-    char recv[16] = {0};
+    char recv[128] = {0};
     for(int i = 0; i < CMD_NUM; i++){
         ret = duartUnique_->WriteNoBlock(cmd[i],strlen(cmd[i]));
         if(ret < 0){
@@ -348,15 +348,16 @@ int ComputeDeviceInterface::InterfaceCmdSend()
             break;
         }
 
-        sleep(1);
-
+        memset(recv, 0x00, sizeof(recv));
         duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
-        FWLOG_INFO("Interface camera recv data:%s", recv);
-        if(strcmp(recv, "ok") != 0){
+
+        if(!StrContains(recv, "OK")){
             FWLOG_ERROR("Duart photo ack error!");
             ret = FW_ERROR;
             break;
         }
+
+        FWLOG_INFO("Camera %s config success:%s", cmd[i]);
     }
 
     return ret;
