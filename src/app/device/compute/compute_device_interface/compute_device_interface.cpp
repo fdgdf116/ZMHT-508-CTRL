@@ -58,12 +58,6 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int 
     isvirtual = isvirtual_;
     posAssistDataTranEn = false;
 
-#if 0
-    ddr_ctrl_virtual_addr = hardware::MapAddrPhy2Vir(KBCALIBFILEADDR,FILESIZE);
-    if (!ddr_ctrl_virtual_addr) {
-        FWLOG_ERROR("MapAddrPhy2Vir Kb file map failed!");
-    }
-#endif
 
     /* 获取对应焦面板C2C基地址 */
     switch(interfaceId_) {
@@ -85,6 +79,21 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int 
     pos_data_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + POS_DATA_BASE_ADDR, POS_DATA_BASE_SIZE);
     if (!pos_data_virtual_addr) {
         FWLOG_ERROR("MapAddrPhy2Vir pos data map failed!");
+    }
+
+    cam1_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_1_BASE_ADDR, KB_CALIB_1_BASE_SIZE);
+    if (!cam1_kb_virtual_addr) {
+        FWLOG_ERROR("MapAddrPhy2Vir cam1 Kb file map failed!");
+    }
+
+    cam2_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_2_BASE_ADDR, KB_CALIB_2_BASE_SIZE);
+    if (!cam2_kb_virtual_addr) {
+        FWLOG_ERROR("MapAddrPhy2Vir cam2 Kb file map failed!");
+    }
+
+    cam3_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_3_BASE_ADDR, KB_CALIB_3_BASE_SIZE);
+    if (!cam3_kb_virtual_addr) {
+        FWLOG_ERROR("MapAddrPhy2Vir cam3 Kb file map failed!");
     }
     
     
@@ -112,8 +121,16 @@ ComputeDeviceInterface::~ComputeDeviceInterface()
     sn.clear();
     status = DEVICE_STATUS_UNKNOW;
 
-    if (!ddr_ctrl_virtual_addr) {
-        hardware::UnMapAddrPhy2Vir(ddr_ctrl_virtual_addr, FILESIZE);
+    if (!cam1_kb_virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(cam1_kb_virtual_addr, KB_CALIB_1_BASE_SIZE);
+    }
+
+    if (!cam2_kb_virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(cam2_kb_virtual_addr, KB_CALIB_2_BASE_SIZE);
+    }
+
+    if (!cam3_kb_virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(cam3_kb_virtual_addr, KB_CALIB_3_BASE_SIZE);
     }
 
     if (!system_ctrl_virtual_addr) {
@@ -162,11 +179,20 @@ int ComputeDeviceInterface::Open()
             break;
         }
 
-#if 0
-        if (!SendKBcalib((void *)virtual_addr)) {
-            FWLOG_WARN("Interface send kb calib file failed!");
+        std::string KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE1_NAME;
+        if (!SendKBcalib(KbFilePath, (void *)cam1_kb_virtual_addr)) {
+            FWLOG_WARN("Interface send camera 1 kb calib file failed!");
         }
-#endif
+
+        KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE2_NAME;
+        if (!SendKBcalib(KbFilePath, (void *)cam2_kb_virtual_addr)) {
+            FWLOG_WARN("Interface send camera 2 kb calib file failed!");
+        }
+
+        KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE3_NAME;
+        if (!SendKBcalib(KbFilePath, (void *)cam3_kb_virtual_addr)) {
+            FWLOG_WARN("Interface send camera 3 kb calib file failed!");
+        }
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
         if (!InterfaceThread_) {
@@ -851,31 +877,50 @@ void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &d
 }
 
 
-bool ComputeDeviceInterface::SendKBcalib(void* dst){
-    FILE* fp = std::fopen(KB_CALIB_FILE_PATH, "rb");
-    if (!fp) {
-        std::perror("fopen");
-        return false;
+/**
+ * @brief 发送KB参数文件到指定地址
+ * @param [in] kbFile: KB文件路径
+ * @param [in] dst: 目标地址
+ * @return true:成功 false:失败
+ */
+bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
+{
+
+    FILE *fp = nullptr;
+    bool ret = true;
+    struct stat st = {};
+
+    do {
+        fp = fopen(kbFile.c_str(), "rb");
+        if (!fp) {
+            FWLOG_ERROR("Can't fopen %s file!", kbFile.c_str());
+            ret = false;
+            break;
+        }
+
+        if (stat(kbFile.c_str(), &st) != 0) {
+            FWLOG_ERROR("Can't get %s file stat!", kbFile.c_str());
+            ret = false;
+            break;
+        }
+
+        if (KB_CALIB_FILE_SIZE != st.st_size) {
+            FWLOG_WARN("Kb file size is not match, file(%d) dest(%d)", st.st_size, KB_CALIB_FILE_SIZE);
+        }
+
+        // 直接读到目标地址
+        size_t n = std::fread(dst, 1, st.st_size, fp);
+        if (n != st.st_size) {
+            FWLOG_ERROR("Read size not match, read size(%d) file size(%d)", n, st.st_size);
+            ret = false;
+            break;
+        }
+
+    } while (0);
+
+    if (fp) {
+        fclose(fp);
     }
 
-    // 获取文件大小
-    struct stat st {};
-    if (stat(KB_CALIB_FILE_PATH, &st) != 0) {
-        std::perror("stat");
-        std::fclose(fp);
-        return false;
-    }
-    size_t file_size = (size_t)st.st_size;
-
-
-    // 直接读到目标地址
-    size_t n = std::fread(dst, 1, file_size, fp);
-    if (n != file_size) {
-        std::perror("fread");
-        std::fclose(fp);
-        return false;
-    }
-
-    std::fclose(fp);
-    return true;
+    return ret;
 }

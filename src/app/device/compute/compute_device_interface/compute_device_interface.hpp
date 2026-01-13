@@ -34,11 +34,22 @@
 #define SYSTEM_CTRL_BASE_ADDR                                   (0xA0000000)    /**< 系统控制命令基地址 */
 #define SYSTEM_CTRL_BASE_SIZE                                   (0x10000)       /**< 系统控制命令空间大小 */
 
-#define KBCALIBFILEADDR                                         0x1000000000
+#define KB_CALIB_1_BASE_ADDR                                    (0x00000000)    /**< 相机1 KB文件 基地址 */
+#define KB_CALIB_1_BASE_SIZE                                    (0x10000000)    /**< 相机1 KB文件 空间大小 256M */
 
-#define FILESIZE                                                0x1F400000
+#define KB_CALIB_2_BASE_ADDR                                    (0x10000000)    /**< 相机2 KB文件 基地址 */
+#define KB_CALIB_2_BASE_SIZE                                    (0x10000000)    /**< 相机2 KB文件 空间大小 256M */
 
-#define KB_CALIB_FILE_PATH                                      "../config/CalibConfig/KbCalib.bin" /**< KB文件路径 */
+#define KB_CALIB_3_BASE_ADDR                                    (0x40000000)    /**< 相机3 KB文件 基地址 */
+#define KB_CALIB_3_BASE_SIZE                                    (0x10000000)    /**< 相机3 KB文件 空间大小 256M */
+
+
+#define KB_CALIB_FILE_SIZE                                      (0x1F400000)    /**< KB参数文件大小 */
+
+#define KB_CALIB_FILE_PATH                                      "../config/CalibConfig" /**< KB文件路径 */
+#define KB_CALIB_FILE1_NAME                                     "KbFile1"               /**< KB文件名称 */
+#define KB_CALIB_FILE2_NAME                                     "KbFile2"               /**< KB文件名称 */
+#define KB_CALIB_FILE3_NAME                                     "KbFile3"               /**< KB文件名称 */
 
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
@@ -201,7 +212,13 @@ private:
      */
     static void InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData);
 
-    static bool SendKBcalib(void* dst);
+    /**
+     * @brief 发送KB参数文件到指定地址
+     * @param [in] kbFile: KB文件路径
+     * @param [in] dst: 目标地址
+     * @return true:成功 false:失败
+     */
+    static bool SendKBcalib(std::string kbFile, void* dst);
 
 private:
     
@@ -212,7 +229,10 @@ private:
     bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
     int interfaceId_;                     /**< 焦面板ID */
 
-    int *ddr_ctrl_virtual_addr = NULL;      /**< ddr传输控制虚拟地址,用于传输KB文件 */
+    int *cam1_kb_virtual_addr = NULL;       /**< 相机1 kb文件虚拟地址,用于传输KB文件 */
+    int *cam2_kb_virtual_addr = NULL;       /**< 相机2 kb文件虚拟地址,用于传输KB文件 */
+    int *cam3_kb_virtual_addr = NULL;       /**< 相机3 kb文件虚拟地址,用于传输KB文件 */
+
     int *system_ctrl_virtual_addr = NULL;   /**< 系统控制虚拟地址,用于配置PL端寄存器 */
     int *pos_data_virtual_addr = NULL;      /**< POS辅助数据虚拟地址,用于转发辅助数据 */
 
