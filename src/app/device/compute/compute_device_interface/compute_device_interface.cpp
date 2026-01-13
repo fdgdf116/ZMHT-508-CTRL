@@ -166,6 +166,9 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT, &ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect },
             { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED,  &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
 
+            { INTERFACE_CMD_SET_CAMERA_EXP,             &ComputeDeviceInterface::InterfaceSetCameraExp },
+            { INTERFACE_CMD_SET_CAMERA_DEBUG_MODE,      &ComputeDeviceInterface::InterfaceSetCameraDebugMode },
+
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
@@ -363,7 +366,7 @@ int ComputeDeviceInterface::InterfaceCmdSend()
 #define CMD_NUM 3
 
     int ret = FW_SUCCESS;
-    const char *cmd[CMD_NUM] = {"sem 2\r", "set 100\r", "svm 1\r"};
+    const char *cmd[CMD_NUM] = {"sem 2\r", "set 100\r", "svm 0\r"};
 
     char recv[128] = {0};
     for(int i = 0; i < CMD_NUM; i++){
@@ -663,6 +666,115 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
     } while (0);
 
 }
+
+
+/**
+ * @brief 设置相机曝光回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The InterfaceSetCameraExp callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+    uint8_t selectCamera = data.frame.at(8);
+    uint32_t expTimeUs = (data.frame.at(9) << 24) | (data.frame.at(10) << 16) | \
+                        (data.frame.at(11) << 8) | data.frame.at(12);
+
+    char cmdBuf[64] = {0};
+    char recv[64] = {0};
+    int ret = 0;
+    
+
+    if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
+        FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+        return ;
+    }
+
+    if (expTimeUs < 42 || expTimeUs > 50000000) {
+        FWLOG_ERROR("Invalid exp time param [%d] [42 - 50000000]us", expTimeUs);
+        return ;
+    }
+
+    snprintf(cmdBuf, sizeof(cmdBuf), "set %d\r", expTimeUs);
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+    FWLOG_INFO("InterfaceSetCameraExp Combination cmd:%s", cmdBuf);
+#endif
+
+    computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+
+    ret = computeInterface->duartUnique_->WriteNoBlock(cmdBuf, strlen(cmdBuf));
+    if(ret < 0){
+        FWLOG_ERROR("Duart Send failed %d", ret);
+        return ;
+    }
+
+    memset(recv, 0x00, sizeof(recv));
+    computeInterface->duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
+
+    if(!StrContains(recv, "OK")){
+        FWLOG_ERROR("Duart photo ack error!");
+        return ;
+    }
+
+    FWLOG_INFO("Set interface (%d) camera (%d) exp(%d) success!", computeInterface->interfaceId_, selectCamera, expTimeUs);
+}
+
+
+/**
+ * @brief 设置相机测试模式
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The InterfaceSetCameraDebugMode callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+    uint8_t selectCamera = data.frame.at(8);
+    uint8_t debugMode = data.frame.at(9);
+
+    char cmdBuf[64] = {0};
+    char recv[64] = {0};
+    int ret = 0;
+
+    if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
+        FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+        return ;
+    }
+
+    if (debugMode < 0 || debugMode > 3) {
+        FWLOG_ERROR("Invalid debug mode param [%d], 0:normal image mode, 1-3:debug image mode", debugMode);
+        return ;
+    }
+
+    snprintf(cmdBuf, sizeof(cmdBuf), "svm %d\r", debugMode);
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+    FWLOG_INFO("InterfaceSetCameraDebugMode Combination cmd:%s", cmdBuf);
+#endif
+
+    computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+
+    ret = computeInterface->duartUnique_->WriteNoBlock(cmdBuf, strlen(cmdBuf));
+    if(ret < 0){
+        FWLOG_ERROR("Duart Send failed %d", ret);
+        return ;
+    }
+
+    memset(recv, 0x00, sizeof(recv));
+    computeInterface->duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
+
+    if(!StrContains(recv, "OK")){
+        FWLOG_ERROR("Duart photo ack error!");
+        return ;
+    }
+
+    FWLOG_INFO("Set interface (%d) camera (%d) debug mode(%d) success!", computeInterface->interfaceId_, selectCamera, debugMode);
+}
+
 
 /**
  * @brief 外触发行周期固定参数回调
