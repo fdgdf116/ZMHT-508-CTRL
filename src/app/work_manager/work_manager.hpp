@@ -19,7 +19,7 @@
 #include "compute_device_interface.hpp"
 #include "compute_device_save.hpp"
 
-#define RECV_DATA_QUEUE_SIZE                 (10)    /**< 接收数据队列深度 */
+#define RECV_DATA_QUEUE_SIZE                 (1024)    /**< 接收数据队列深度 */
 
 /**
  * @brief 设备指针参数结构体

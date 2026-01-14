@@ -23,7 +23,6 @@
 
 #define MASTER_CTRL_PRO_DATA_QUEUE_SIZE                   (10)    /**< 主控协议数据处理队列深度 */     
 
-#define FPGA_REG_ADDR                                      0xA0010000
 
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
@@ -133,7 +132,20 @@ private:
     
     static int GetRegistersInPath(const std::string& base_path);
 
-    static void SetFpgaReg();
+    /**
+     * @brief 设置FPGA寄存器 初始化DMA 
+     */
+    void SetDmaInitFpgaReg();
+
+    /**
+     * @brief 设置FPGA寄存器 启动DMA传输
+     */
+    void SetDmaStartFpgaReg();
+
+    /**
+     * @brief 设置FPGA寄存器 停止DMA传输
+     */
+    void SetDmaStopFpgaReg();
 
 private:
 

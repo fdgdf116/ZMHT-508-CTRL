@@ -62,7 +62,7 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
 
     virtual_addr = hardware::MapAddrPhy2Vir(ps_phyaddr_,ddr_size_);
 
-    SetFpgaReg();
+    SetDmaInitFpgaReg();
 
 }
 
@@ -317,26 +317,26 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
 
         inc = dmaHandle_->GetRecvCount() - last_dma_count;
         last_dma_count = dmaHandle_->GetRecvCount();
+
+        FWLOG_INFO("## Get %d block dma data ##", inc);
+
         for(int i = 0; i < inc; i++) { 
-            int* addr = recvRingBuf_->GetProductorAddr();
-            uint8_t* byte_addr = reinterpret_cast<uint8_t*>(addr);
-            
+            uint8_t* base = reinterpret_cast<uint8_t*>(virtual_addr);
+            size_t off_bytes = (size_t)recvRingBuf_->GetStartAddr();
             int bytes_to_copy = recvRingBuf_->GetUnitSize();
             static long long total = 0;
 
-            protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
-            protocolData.dmaDataAddr = (char *)(virtual_addr + recvRingBuf_->GetStartAddr());
-            protocolData.dmaDataLen = bytes_to_copy;
-
             if (compressDownEn_) {
                 /* 数据发送到 WorkManager */
+                protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
+                protocolData.dmaDataAddr = (char *)(base + off_bytes);
+                protocolData.dmaDataLen = bytes_to_copy;
                 WorkManager::GetInstance()->SetProtocolData(protocolData);
             }
             
             total += bytes_to_copy;
 
             recvRingBuf_->ProductorInc(1);
-            uint64_t a = reinterpret_cast<uint64_t>(addr);
         }
 
     }
@@ -451,9 +451,11 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
 
     if (cmd == 0x01) {
+        computeCtrl->SetDmaStartFpgaReg();
         computeCtrl->compressDownEn_ = true;
         FWLOG_INFO("Master ctrl enable compress down!");
     } else if (cmd == 0x00) {
+        computeCtrl->SetDmaStopFpgaReg();
         computeCtrl->compressDownEn_ = false;
         FWLOG_INFO("Master ctrl disable compress down!");
     } else {
@@ -693,9 +695,12 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
     return sent_count;
 }
 
-void ComputeDeviceCtrl::SetFpgaReg(){
+/**
+ * @brief 设置FPGA寄存器 初始化DMA 
+ */
+void ComputeDeviceCtrl::SetDmaInitFpgaReg()
+{
     int regCnt = 0;
-
     for(int ch = 0; ch < 8; ch++)
     {
         std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
@@ -703,6 +708,13 @@ void ComputeDeviceCtrl::SetFpgaReg(){
     }
 
     FWLOG_INFO("InitConfig Success regCnt = %d",regCnt);
+}
+
+/**
+ * @brief 设置FPGA寄存器 启动DMA传输
+ */
+void ComputeDeviceCtrl::SetDmaStartFpgaReg(){
+    int regCnt = 0;
 
     regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0");
 
@@ -711,5 +723,18 @@ void ComputeDeviceCtrl::SetFpgaReg(){
     regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0");
 
     FWLOG_INFO("StartSystem mod_seq_2 Success regCnt = %d",regCnt);
+
+}
+
+/**
+ * @brief 设置FPGA寄存器 停止DMA传输
+ */
+void ComputeDeviceCtrl::SetDmaStopFpgaReg()
+{
+    int regCnt = 0;
+
+    regCnt = GetRegistersInPath("/system/StopSystem/mod_seq_0/reg_seq_0");
+
+    FWLOG_INFO("StartSystem mod_seq_1 Success regCnt = %d",regCnt);
 
 }
