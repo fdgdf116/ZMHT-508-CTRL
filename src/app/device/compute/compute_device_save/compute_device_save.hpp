@@ -105,8 +105,7 @@ typedef enum SaveInternalCMDIdType_e {
     SAVE_INT_CMD_AI_CTRL_START   = 0x0601,      /**< AI板控制开始传输 */
     SAVE_INT_CMD_AI_CTRL_STOP    = 0x0602,      /**< AI板控制停止传输 */
 
-    SAVE_INT_CMD_GET_TELEMETRY_SPEED = 0x0700,      /**< 获取遥测数据 - 速率 */
-    SAVE_INT_CMD_GET_TELEMETRY_SIZE  = 0x0701,      /**< 获取遥测数据 - 容量 */
+    SAVE_INT_CMD_GET_TELEMETRY   = 0x0700,      /**< 获取遥测数据*/
 }SaveInternalCMDIdType_e;
 
 
