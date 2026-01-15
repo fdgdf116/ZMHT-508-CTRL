@@ -10,6 +10,7 @@
 #include <thread>
 #include <chrono>
 #include <cmath>
+#include <string.h>
 #include "thread.hpp"
 #include "h_fpga.h"
 #include "misc_tools.hpp"
@@ -185,16 +186,22 @@ int ComputeDeviceInterface::Open()
         std::string KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE1_NAME;
         if (!SendKBcalib(KbFilePath, (void *)cam1_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 1 kb calib file failed!");
+        } else {
+            FWLOG_INFO("Interface send camera 1 kb calib file success!");
         }
 
         KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE2_NAME;
         if (!SendKBcalib(KbFilePath, (void *)cam2_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 2 kb calib file failed!");
+        } else {
+            FWLOG_INFO("Interface send camera 2 kb calib file success!");
         }
 
         KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE3_NAME;
         if (!SendKBcalib(KbFilePath, (void *)cam3_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 3 kb calib file failed!");
+        } else {
+            FWLOG_INFO("Interface send camera 3 kb calib file success!");
         }
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
@@ -386,7 +393,7 @@ int ComputeDeviceInterface::InterfaceCmdSend()
             break;
         }
 
-        FWLOG_INFO("Camera %s config success:%s", cmd[i]);
+        FWLOG_INFO("Camera config success:%s", cmd[i]);
     }
 
     return ret;

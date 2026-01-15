@@ -44,9 +44,9 @@
 #define KB_CALIB_3_BASE_SIZE                                    (0x10000000)    /**< 相机3 KB文件 空间大小 256M */
 
 
-#define KB_CALIB_FILE_SIZE                                      (0x1F400000)    /**< KB参数文件大小 */
+#define KB_CALIB_FILE_SIZE                                      (0xE4E1C00)    /**< KB参数文件大小 */
 
-#define KB_CALIB_FILE_PATH                                      "../config/CalibConfig" /**< KB文件路径 */
+#define KB_CALIB_FILE_PATH                                      "."                     /**< KB文件路径 */
 #define KB_CALIB_FILE1_NAME                                     "KbFile1"               /**< KB文件名称 */
 #define KB_CALIB_FILE2_NAME                                     "KbFile2"               /**< KB文件名称 */
 #define KB_CALIB_FILE3_NAME                                     "KbFile3"               /**< KB文件名称 */
