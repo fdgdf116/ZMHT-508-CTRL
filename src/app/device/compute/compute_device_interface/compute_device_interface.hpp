@@ -20,6 +20,8 @@
 
 #define COMPUTE_DEVICE_INTERFACE_DEBUG_EN                       (0)         /**< 接口板调试打印开关 */
 
+#define COMPUTE_DEVICE_INTERFACE_KB_TURN_EN                     (1)         /**< 接口板KB参数传输使能，KB参数传输比较耗时，调试时可以把这个关闭*/
+
 #define COMPUTE_DEV_INTERFACE_BAUD                              (115200)    /**< 接口板设备串口波特率 */
 
 #define INTERFACE_PRO_DATA_QUEUE_SIZE                           (10)        /**< 焦面协议数据处理队列深度 */    

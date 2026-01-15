@@ -183,6 +183,7 @@ int ComputeDeviceInterface::Open()
             break;
         }
 
+#if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
         std::string KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE1_NAME;
         if (!SendKBcalib(KbFilePath, (void *)cam1_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 1 kb calib file failed!");
@@ -203,6 +204,7 @@ int ComputeDeviceInterface::Open()
         } else {
             FWLOG_INFO("Interface send camera 3 kb calib file success!");
         }
+#endif
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
         if (!InterfaceThread_) {
