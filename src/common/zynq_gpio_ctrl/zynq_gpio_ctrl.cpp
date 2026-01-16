@@ -113,7 +113,9 @@ int ZynqGpioCtrl::ZynqGpioInit(void)
             }
         }
 
+#if ZYNQ_GPIO_DEBUG_EN
         FWLOG_INFO("Gpio %d init success!", gpioID);
+#endif
         
     } while (0);
 

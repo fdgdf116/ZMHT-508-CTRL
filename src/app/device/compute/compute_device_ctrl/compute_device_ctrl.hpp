@@ -14,6 +14,8 @@
 #include "block_queue.hpp"
 #include "h_sgdma.h"
 #include "m_ringbuf.h"
+#include "zynq_gpio_ctrl.hpp"
+
 
 #include <map>
 #include <functional>
@@ -35,6 +37,31 @@ typedef struct MasterCtrlTelemetryType_t {
     uint8_t photo_power_status;             /**< 相机上下电状态 */
     uint8_t save_power_status;              /**< 存储板上下电状态 */
 }MasterCtrlTelemetryType_t;
+
+/**
+ * @brief 主控板GPIO控制表
+ */
+typedef struct MasterCtrlGpioCtrlListType_t {
+
+    std::unique_ptr<ZynqGpioCtrl>  save_power;          /**< 存储板电源 */
+    std::unique_ptr<ZynqGpioCtrl>  interface1_power;    /**< 接口板1电源 */
+    std::unique_ptr<ZynqGpioCtrl>  interface2_power;    /**< 接口板2电源 */
+    std::unique_ptr<ZynqGpioCtrl>  interface3_power;    /**< 接口板3电源 */
+    std::unique_ptr<ZynqGpioCtrl>  ai_power;            /**< AI板电源 */
+
+    std::unique_ptr<ZynqGpioCtrl>  camera1_power;       /**< 相机1电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera2_power;       /**< 相机2电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera3_power;       /**< 相机3电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera4_power;       /**< 相机4电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera5_power;       /**< 相机5电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera6_power;       /**< 相机6电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera7_power;       /**< 相机7电源 */
+    std::unique_ptr<ZynqGpioCtrl>  camera8_power;       /**< 相机8电源 */
+
+    std::unique_ptr<ZynqGpioCtrl>  corrective_dev_power;    /**< 矫正仪器电源 */        
+    std::unique_ptr<ZynqGpioCtrl>  pos_power;               /**< POS电源 */
+
+}MasterCtrlGpioCtrlListType_t;
 
 
 class ComputeDeviceCtrl : public ComputeDevice {
@@ -103,6 +130,22 @@ private:
      */
     void MasterCtrlDmaRecvThread(void);
 
+
+    /**
+     * @brief 主控板单个GPIO初始化辅助函数
+     * @param [in] info: GPIO信息结构体
+     * @param [out] gpio_ptr: GPIO控制对象的unique_ptr引用
+     * @return 参考app_config.h错误码定义
+     */
+    int MasterCtrlZynqGpioInit(ZynqGpioCtrlInfoType_t &info, 
+                                std::unique_ptr<ZynqGpioCtrl> &gpio_ptr);
+
+    /**
+     * @brief 主控板GPIO初始化
+     * @return 参考app_config.h错误码定义
+     */
+    int MasterCtrlGpioInit(void);
+
     /**
      * @brief 电源控制回调
      * @param [in] data: 协议数据
@@ -168,6 +211,9 @@ private:
     int *virtual_addr = NULL;
 
     bool compressDownEn_;    /**< 压缩下传使能 */
+
+    MasterCtrlGpioCtrlListType_t masterCtrlGpioList_;   /**< 主控板GPIO控制表 */            
+
 };
 
 #endif

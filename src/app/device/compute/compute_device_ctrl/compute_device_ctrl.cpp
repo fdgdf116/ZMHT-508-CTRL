@@ -135,6 +135,13 @@ int ComputeDeviceCtrl::Open()
             MasterCtrlDmaRecvThreadQuite_ = false;
         }
 
+        ret = MasterCtrlGpioInit();
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("MasterCtrl gpio init failed!");
+            ret = FW_ERROR;
+            break;
+        }
+
 
         FWLOG_INFO("Start init compute device Master Ctrl Resources success.");     
 
@@ -347,73 +354,243 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
 }
 
 
+
+/**
+ * @brief 主控板单个GPIO初始化辅助函数
+ * @param [in] info: GPIO信息结构体
+ * @param [out] gpio_ptr: GPIO控制对象的unique_ptr引用
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceCtrl::MasterCtrlZynqGpioInit(ZynqGpioCtrlInfoType_t &info, 
+                                             std::unique_ptr<ZynqGpioCtrl> &gpio_ptr)
+{
+    gpio_ptr = std::make_unique<ZynqGpioCtrl>(info);
+    if (!gpio_ptr) {
+        FWLOG_ERROR("%s gpio make failed!", info.gpio_fun_name.c_str());
+        return FW_ERROR;
+    }
+    
+    int ret = gpio_ptr->ZynqGpioInit();
+    if (ret != FW_SUCCESS) {
+        FWLOG_ERROR("%s gpio init failed!", info.gpio_fun_name.c_str());
+        gpio_ptr.reset();
+        return FW_ERROR;
+    }
+    
+    FWLOG_INFO("%s gpio init success, offset: %d, id: %d", 
+                info.gpio_fun_name.c_str(), info.gpio_offset_id, 
+                info.gpio_base_id + info.gpio_offset_id);
+    return FW_SUCCESS;
+}
+
+/**
+ * @brief 主控板GPIO初始化
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
+{
+#define MASTER_CTRL_BORD_PS_GPIO_BASE       (274)   /**< 主控板PS GPIO 基地址 - 该值从系统中读取来的 */
+    
+    int ret = FW_SUCCESS;
+    ZynqGpioCtrlInfoType_t info = {};
+    
+    // 统一设置GPIO基础属性
+    info.gpio_direction = ZYNQ_GPIO_DIRECTION_OUT;  // 所有GPIO都配置为输出
+    info.gpio_base_id = MASTER_CTRL_BORD_PS_GPIO_BASE;
+    
+    do {
+        // 1. 存储板电源
+        info.gpio_offset_id = 37;
+        info.gpio_fun_name = "save board power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.save_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 2. 接口板1电源
+        info.gpio_offset_id = 27;
+        info.gpio_fun_name = "interface1 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.interface1_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 3. 接口板2电源
+        info.gpio_offset_id = 29;
+        info.gpio_fun_name = "interface2 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.interface2_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 4. 接口板3电源
+        info.gpio_offset_id = 36;
+        info.gpio_fun_name = "interface3 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.interface3_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 5. AI板电源
+        info.gpio_offset_id = 59;
+        info.gpio_fun_name = "ai board power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.ai_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 6. 相机1电源
+        info.gpio_offset_id = 28;
+        info.gpio_fun_name = "camera1 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera1_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 7. 相机2电源
+        info.gpio_offset_id = 34;
+        info.gpio_fun_name = "camera2 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera2_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 8. 相机3电源
+        info.gpio_offset_id = 32;
+        info.gpio_fun_name = "camera3 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera3_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 9. 相机4电源
+        info.gpio_offset_id = 58;
+        info.gpio_fun_name = "camera4 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera4_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 10. 相机5电源
+        info.gpio_offset_id = 43;
+        info.gpio_fun_name = "camera5 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera5_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 11. 相机6电源
+        info.gpio_offset_id = 42;
+        info.gpio_fun_name = "camera6 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera6_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 12. 相机7电源
+        info.gpio_offset_id = 39;
+        info.gpio_fun_name = "camera7 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera7_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 13. 相机8电源
+        info.gpio_offset_id = 26;
+        info.gpio_fun_name = "camera8 power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera8_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 14. 矫正仪器电源
+        info.gpio_offset_id = 30;
+        info.gpio_fun_name = "corrective device power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.corrective_dev_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        // 15. POS电源
+        info.gpio_offset_id = 31;
+        info.gpio_fun_name = "pos power";
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.pos_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        FWLOG_INFO("All master control GPIOs initialized successfully");
+        
+    } while (0);
+
+    return ret;
+}
+
+
 /**
  * @brief 电源控制回调
  * @param [in] data: 协议数据
  */
 void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *userData)
 {
-
-    int regValue = 0;
-    int regAddr = 0;
     uint8_t cmd = data.frame.at(8);
+    uint32_t value = (cmd == 0xFF) ? 1 : 0;
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
 
     FWLOG_INFO("The MasterCtrlPower callback enter!");
 
     do {
-        auto fpgaMan = hardware::FpgaMan::GetInstance();
-        if (!fpgaMan) {
-            FWLOG_ERROR("Get hardware::FpgaMan instance failed!");
-            break;
-        }
 
         switch(data.cmdId){
             case CTRL_CMD_POWER_CAMERA: {
 
+                /* 设置相机全部上电 */
+                computeCtrl->masterCtrlGpioList_.camera1_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera2_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera3_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera4_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera5_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera6_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera7_power->ZynqGpioSetValue(value);
+                computeCtrl->masterCtrlGpioList_.camera8_power->ZynqGpioSetValue(value);
+                FWLOG_INFO("All camera set %d value success!", value);
 
                 /* 设置相机上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.photo_power_status = cmd;
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_1: {
-                regValue = (cmd == 0xFF) ? 1 : 0;
-                regAddr = 0x0100;
-                fpgaMan->WriteFpga(regAddr, regValue);
-                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                computeCtrl->masterCtrlGpioList_.interface1_power->ZynqGpioSetValue(value);
+
+                FWLOG_INFO("Interface 1 set %d value success!", value);
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_2: {
-                regValue = (cmd == 0xFF) ? 1 : 0;
-                regAddr = 0x0104;
-                fpgaMan->WriteFpga(regAddr, regValue);
-                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                computeCtrl->masterCtrlGpioList_.interface2_power->ZynqGpioSetValue(value);
+
+                FWLOG_INFO("Interface 2 set %d value success!", value);
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_3: {
-                regValue = (cmd == 0xFF) ? 1 : 0;
-                regAddr = 0x0108;
-                fpgaMan->WriteFpga(regAddr, regValue);
-                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                computeCtrl->masterCtrlGpioList_.interface3_power->ZynqGpioSetValue(value);
+
+                FWLOG_INFO("Interface 3 set %d value success!", value);
                 break;
             }
             case CTRL_CMD_POWER_SAVE: {
-                regValue = (cmd == 0xFF) ? 1 : 0;
-                regAddr = 0x0110;
-                fpgaMan->WriteFpga(regAddr, regValue);
+                computeCtrl->masterCtrlGpioList_.save_power->ZynqGpioSetValue(value);
 
                 /* 设置存储板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.save_power_status = cmd;
 
-                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                FWLOG_INFO("Save board set %d value success!", value);
                 break;
             }
             case CTRL_CMD_POWER_AI:
-                regValue = (cmd == 0xFF) ? 1 : 0;
-                regAddr = 0x010C;
-                fpgaMan->WriteFpga(regAddr, regValue);
-                FWLOG_INFO("Write fpga addr:%04x, value:%d\r\n", regAddr, regValue);
+                computeCtrl->masterCtrlGpioList_.ai_power->ZynqGpioSetValue(value);
+
+                FWLOG_INFO("Ai board set %d value success!", value);
                 break;
 
             default: {
