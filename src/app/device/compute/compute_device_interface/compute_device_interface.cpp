@@ -173,7 +173,6 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
-            { INTERFACE_CMD_CAMERA_POWER_CTRL,          &ComputeDeviceInterface::InterfaceCameraPowerCtrl},
         };
 
         ret = duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
@@ -972,30 +971,6 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
     memcpy((char *)computeInterface->pos_data_virtual_addr + 0xC4, &value, sizeof(double));
 }
 
-
-
-/**
- * @brief 相机电源控制回调
- * @param [in] data: 协议数据
- */
-void ComputeDeviceInterface::InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData)
-{
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = data.frame.at(8);
-    uint32_t value = 0;
-
-    if (cmd == 0xFF) {
-        value = 0xFF;
-        memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x38, &value, sizeof(uint32_t));
-
-    } else if(cmd == 0x00){
-        value = 0x00;
-        memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x38, &value, sizeof(uint32_t));
-
-    } else {
-        FWLOG_ERROR("InterfaceCameraPowerCtrl unknow cmd value:%02X", cmd);
-    }
-}
 
 
 /**

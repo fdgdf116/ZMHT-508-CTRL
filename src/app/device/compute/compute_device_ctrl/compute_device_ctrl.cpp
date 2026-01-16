@@ -372,19 +372,6 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
         switch(data.cmdId){
             case CTRL_CMD_POWER_CAMERA: {
 
-                UpperDataProtocolType_t tempData = {0};
-                tempData.frame = data.frame;
-                tempData.cmdId = INTERFACE_CMD_CAMERA_POWER_CTRL;
-                
-                // 将命令转发给三个焦面板，由焦面板串口控制相机上下电
-                tempData.devId = DEVICE_ID_IF1_BOARD;
-                WorkManager::GetInstance()->SetProtocolData(tempData);
-
-                tempData.devId = DEVICE_ID_IF2_BOARD;
-                WorkManager::GetInstance()->SetProtocolData(tempData);
-
-                tempData.devId = DEVICE_ID_IF3_BOARD;
-                WorkManager::GetInstance()->SetProtocolData(tempData);
 
                 /* 设置相机上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.photo_power_status = cmd;

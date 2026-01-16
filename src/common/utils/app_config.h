@@ -107,8 +107,6 @@ typedef enum InterfaceCtrlCMDIdType_e {
     INTERFACE_CMD_SET_CAMERA_DEBUG_MODE         = 0x0601,       /**< 设置相机测试模式 */
 
     /* 内部命令，用于主控板workmanager内部转发 */
-    INTERFACE_CMD_CAMERA_POWER_CTRL             = 0xF000,       /**< 相机电源控制 */
-
     INTERFACE_CMD_MES_WS_RAW_SEND               = 0x0005,       /**< POS ws原始数据发送 */
     INTERFACE_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,       /**< POS gnss格式数据发送 */
     INTERFACE_CMD_MES_POS_RES_SEND              = 0x00D0,       /**< POS 结果数据发送 */

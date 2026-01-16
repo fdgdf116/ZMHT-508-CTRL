@@ -222,12 +222,6 @@ private:
     static void InterfaceMesPosResSend(UpperDataProtocolType_t &data, void *userData);
 
     /**
-     * @brief 相机电源控制回调
-     * @param [in] data: 协议数据
-     */
-    static void InterfaceCameraPowerCtrl(UpperDataProtocolType_t &data, void *userData);
-
-    /**
      * @brief 发送KB参数文件到指定地址
      * @param [in] kbFile: KB文件路径
      * @param [in] dst: 目标地址
