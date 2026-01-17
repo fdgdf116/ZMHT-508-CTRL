@@ -142,6 +142,15 @@ int ComputeDeviceCtrl::Open()
             break;
         }
 
+        // 2048 * 0.6 = 1228
+        const int fanSpeed = 1228;
+        ret = MasterCtrlFanCtrl(fanSpeed);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("MasterCtrl fan speed %d failed!", fanSpeed);
+            ret = FW_ERROR;
+            break;
+        }
+
 
         FWLOG_INFO("Start init compute device Master Ctrl Resources success.");     
 
@@ -526,6 +535,43 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
     return ret;
 }
 
+
+
+/**
+ * @brief 主控板风扇控制
+ * @param [in] speed: 风扇转速 0 - 2048
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceCtrl::MasterCtrlFanCtrl(int speed)
+{
+#define MASTER_CTRL_FAN_CTRL_ADDR       (0xa0000000)    /**< 主控风扇控制寄存器地址 */
+    int ret = FW_SUCCESS;
+    int *master_ctrl_fan = nullptr;
+    int fanSpeed = speed;
+
+    do {
+        if (fanSpeed < 0 || fanSpeed > 2048) {
+            FWLOG_ERROR("Invalid param, fan %d speed not [0 - 2048]", fanSpeed);
+            ret = FW_ERROR;
+            break;
+        }
+
+        master_ctrl_fan = hardware::MapAddrPhy2Vir(MASTER_CTRL_FAN_CTRL_ADDR, sizeof(uint32_t));
+        if (!master_ctrl_fan) {
+            FWLOG_ERROR("Map master ctrl fan phy addr failed:%x", MASTER_CTRL_FAN_CTRL_ADDR);
+            ret = FW_ERROR;
+            break;
+        }
+
+        memcpy((void *)master_ctrl_fan, &fanSpeed, sizeof(int));
+        FWLOG_INFO("Master ctrl set fan speed %d success!", fanSpeed);
+
+        hardware::UnMapAddrPhy2Vir(master_ctrl_fan, sizeof(uint32_t));
+
+    } while (0);
+
+    return ret;
+}
 
 /**
  * @brief 电源控制回调

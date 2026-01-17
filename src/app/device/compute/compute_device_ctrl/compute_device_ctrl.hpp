@@ -146,6 +146,14 @@ private:
      */
     int MasterCtrlGpioInit(void);
 
+
+    /**
+     * @brief 主控板风扇控制
+     * @param [in] speed: 风扇转速 0 - 2048
+     * @return 参考app_config.h错误码定义
+     */
+    int MasterCtrlFanCtrl(int speed);
+
     /**
      * @brief 电源控制回调
      * @param [in] data: 协议数据
