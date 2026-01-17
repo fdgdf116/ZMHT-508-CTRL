@@ -14,6 +14,7 @@
 #include "thread.hpp"
 #include "h_fpga.h"
 #include "misc_tools.hpp"
+#include "config_manager.hpp"
 
 
 
@@ -183,25 +184,11 @@ int ComputeDeviceInterface::Open()
         }
 
 #if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
-        std::string KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE1_NAME;
-        if (!SendKBcalib(KbFilePath, (void *)cam1_kb_virtual_addr)) {
-            FWLOG_WARN("Interface send camera 1 kb calib file failed!");
-        } else {
-            FWLOG_INFO("Interface send camera 1 kb calib file success!");
-        }
-
-        KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE2_NAME;
-        if (!SendKBcalib(KbFilePath, (void *)cam2_kb_virtual_addr)) {
-            FWLOG_WARN("Interface send camera 2 kb calib file failed!");
-        } else {
-            FWLOG_INFO("Interface send camera 2 kb calib file success!");
-        }
-
-        KbFilePath = KB_CALIB_FILE_PATH + std::string("/") + KB_CALIB_FILE3_NAME;
-        if (!SendKBcalib(KbFilePath, (void *)cam3_kb_virtual_addr)) {
-            FWLOG_WARN("Interface send camera 3 kb calib file failed!");
-        } else {
-            FWLOG_INFO("Interface send camera 3 kb calib file success!");
+        ret = InterfaceKbFileTrans();
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Interface %02x Kb file trans failed!", interfaceId_);
+            ret = FW_ERROR;
+            break;
         }
 #endif
 
@@ -297,6 +284,75 @@ int ComputeDeviceInterface::SetProtocolData(UpperDataProtocolType_t &data)
     return ret;
 }
 
+
+/**
+ * @brief KB文件传输
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceInterface::InterfaceKbFileTrans(void)
+{
+
+    int ret = FW_SUCCESS;
+
+    KbFileConfigType_t config = {};
+    std::string Cam1KbFilePath = "";
+    std::string Cam2KbFilePath = "";
+    std::string Cam3KbFilePath = "";
+
+    do {
+
+        ret = ConfigManager::ReadKbCalibFileConfig(config);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Can't read kb file path info!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        switch (interfaceId_) {
+            case DEVICE_ID_IF1_BOARD: {
+                Cam1KbFilePath = config.interface1.Camera1KbFilePath;
+                Cam2KbFilePath = config.interface1.Camera2KbFilePath;
+                Cam3KbFilePath = config.interface1.Camera3KbFilePath;
+                break;
+            }
+            
+            case DEVICE_ID_IF2_BOARD: {
+                Cam1KbFilePath = config.interface2.Camera1KbFilePath;
+                Cam2KbFilePath = config.interface2.Camera2KbFilePath;
+                Cam3KbFilePath = config.interface2.Camera3KbFilePath;
+                break;
+            };
+
+            case DEVICE_ID_IF3_BOARD: {
+                Cam1KbFilePath = config.interface3.Camera1KbFilePath;
+                Cam2KbFilePath = config.interface3.Camera2KbFilePath;
+                Cam3KbFilePath = config.interface3.Camera3KbFilePath;
+                break;
+            };
+        }
+
+        if (!SendKBcalib(Cam1KbFilePath.c_str(), (void *)cam1_kb_virtual_addr)) {
+            FWLOG_WARN("Interface send camera 1 kb calib file failed!");
+        } else {
+            FWLOG_INFO("Interface send camera 1 kb calib file success!");
+        }
+
+        if (!SendKBcalib(Cam2KbFilePath.c_str(), (void *)cam2_kb_virtual_addr)) {
+            FWLOG_WARN("Interface send camera 2 kb calib file failed!");
+        } else {
+            FWLOG_INFO("Interface send camera 2 kb calib file success!");
+        }
+
+        if (!SendKBcalib(Cam3KbFilePath.c_str(), (void *)cam3_kb_virtual_addr)) {
+            FWLOG_WARN("Interface send camera 3 kb calib file failed!");
+        } else {
+            FWLOG_INFO("Interface send camera 3 kb calib file success!");
+        }
+
+    } while (0);
+
+    return ret;
+}
 
 
 /**
