@@ -79,6 +79,14 @@ public:
      */
     int ZynqGpioGetValue(uint32_t &value);
 
+private:
+    /**
+     * @brief 检查GPIO节点是否已存在
+     * @param [in] gpioID: GPIO ID
+     * @return bool true: 已存在, false: 不存在
+     */
+    bool checkGpioExists(int gpioID);
+
 
 private:
     ZynqGpioCtrlInfoType_t info_;       /**< GPIO信息 */

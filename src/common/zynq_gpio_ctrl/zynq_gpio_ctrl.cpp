@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
+#include <sys/stat.h>
 
 #include "zynq_gpio_ctrl.hpp"
 #include "fw_log.hpp"
@@ -38,6 +39,28 @@ ZynqGpioCtrl::~ZynqGpioCtrl()
 }
 
 /**
+ * @brief 检查GPIO节点是否已存在
+ * @param [in] gpioID: GPIO ID
+ * @return bool true: 已存在, false: 不存在
+ */
+bool ZynqGpioCtrl::checkGpioExists(int gpioID)
+{
+    char path[128] = {0};
+    struct stat st;
+    
+    // 检查GPIO目录是否存在
+    snprintf(path, sizeof(path), "/sys/class/gpio/gpio%d", gpioID);
+    
+    if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+        FWLOG_INFO("GPIO%d already exists", gpioID);
+        return true;
+    }
+    
+    return false;
+}
+
+
+/**
  * @brief ZYNQ GPIO初始化
  * @return int
  * @retval 参考app_config.h中错误码定义
@@ -49,34 +72,41 @@ int ZynqGpioCtrl::ZynqGpioInit(void)
     int gpioID = info_.gpio_base_id + info_.gpio_offset_id;
     int temp_fd = -1;
     ssize_t write_len = 0;
+    bool gpioAlreadyExported = false;
 
     do {
-        temp_fd = open(ZYNQ_GPIO_EXPORT_NODE, O_WRONLY);
-        if (temp_fd < 0) {
-            FWLOG_ERROR("Can't open export node %s! Error: %s", 
-                       ZYNQ_GPIO_EXPORT_NODE, strerror(errno));
-            ret = FW_ERROR;
-            break;
-        }
+        // 如果节点已经被导出了，跳过导出步骤
+        gpioAlreadyExported = checkGpioExists(gpioID);
+        if (!gpioAlreadyExported) {
 
-        snprintf(buf, sizeof(buf), "%d", gpioID);
-        FWLOG_INFO("Export %s func gpio, id: %d + %d = %d", 
-                  info_.gpio_fun_name.c_str(), 
-                  info_.gpio_base_id, 
-                  info_.gpio_offset_id, 
-                  gpioID);
+            temp_fd = open(ZYNQ_GPIO_EXPORT_NODE, O_WRONLY);
+            if (temp_fd < 0) {
+                FWLOG_ERROR("Can't open export node %s! Error: %s", 
+                        ZYNQ_GPIO_EXPORT_NODE, strerror(errno));
+                ret = FW_ERROR;
+                break;
+            }
 
-        write_len = write(temp_fd, buf, strlen(buf));
-        if (write_len < 0) {
-            FWLOG_ERROR("Write export failed! Error: %s", strerror(errno));
-            ret = FW_ERROR;
+            snprintf(buf, sizeof(buf), "%d", gpioID);
+            FWLOG_INFO("Export %s func gpio, id: %d + %d = %d", 
+                    info_.gpio_fun_name.c_str(), 
+                    info_.gpio_base_id, 
+                    info_.gpio_offset_id, 
+                    gpioID);
+
+            write_len = write(temp_fd, buf, strlen(buf));
+            if (write_len < 0) {
+                FWLOG_ERROR("Write export failed! Error: %s", strerror(errno));
+                ret = FW_ERROR;
+                close(temp_fd);
+                break;
+            }
             close(temp_fd);
-            break;
-        }
-        close(temp_fd);
-        temp_fd = -1;
+            temp_fd = -1;
 
-        usleep(100000); // 等待100ms，确保节点创建完成
+            usleep(100000); // 等待100ms，确保节点创建完成
+
+        }
 
         snprintf(buf, sizeof(buf), ZYNQ_GPIO_DIRECTION_NODE, gpioID);
         temp_fd = open(buf, O_RDWR);
