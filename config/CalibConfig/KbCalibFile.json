@@ -1,0 +1,19 @@
+{
+    "Interface1": {
+        "Camera1KbFilePath": "./KbFile1",
+        "Camera2KbFilePath": "./KbFile2",
+        "Camera3KbFilePath": "./KbFile3"
+    },
+
+    "Interface2": {
+        "Camera1KbFilePath": "./KbFile4",
+        "Camera2KbFilePath": "./KbFile5",
+        "Camera3KbFilePath": "./KbFile6"
+    },
+
+    "Interface3": {
+        "Camera1KbFilePath": "./KbFile7",
+        "Camera2KbFilePath": "./KbFile8",
+        "Camera3KbFilePath": "./KbFile9"
+    }
+}

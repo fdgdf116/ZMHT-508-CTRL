@@ -16,6 +16,7 @@ using json = nlohmann::json;
 #define CONFIG_MANAGER_DEBUG_EN     (0)     /**< 配置管理模块打印 */
 
 #define NET_CONFIG_FILE_PATH        "../config/NetConfig/NetConfig.json"    /**< 网络配置文件路径 */
+#define KB_FILE_CONFIG_PATH         "../config/CalibConfig/KbCalibFile.json"    /**< KB参数配置文件路径 */
 
 /**
  * @brief 上位机网络配置
@@ -61,6 +62,24 @@ typedef struct NetConfigType_t {
     NetConfigGeosunPosType_t    geosun_pos;     /**< 际上惯导 */
 }NetConfigType_t;
 
+/**
+ * @brief 接口板KB参数路径
+ */
+typedef struct KbFileInterfaceType_t {
+    std::string Camera1KbFilePath;              /**< 相机1 Kb文件路径 */
+    std::string Camera2KbFilePath;              /**< 相机2 Kb文件路径 */
+    std::string Camera3KbFilePath;              /**< 相机3 Kb文件路径 */
+}KbFileInterfaceType_t;
+
+/**
+ * @brief KB参数配置信息
+ */
+typedef struct KbFileConfigType_t {
+    KbFileInterfaceType_t interface1;           /**< 接口板1 */
+    KbFileInterfaceType_t interface2;           /**< 接口板2 */
+    KbFileInterfaceType_t interface3;           /**< 接口板3 */
+}KbFileConfigType_t;
+
 
 class ConfigManager
 {
@@ -89,6 +108,20 @@ public:
      * @return 参考app_config.h错误码定义
      */
     static int WriteNetConfig(const NetConfigType_t &config);
+
+    /**
+     * @brief 读取KB文件配置信息
+     * @param [out] config: 读取到的配置信息
+     * @return 参考app_config.h错误码定义
+     */
+    static int ReadKbCalibFileConfig(KbFileConfigType_t &config);
+
+    /**
+     * @brief 写入KB文件配置信息
+     * @param [in] config: 待写入的配置信息
+     * @return 参考app_config.h错误码定义
+     */
+    static int WriteKbCalibFileConfig(const KbFileConfigType_t &config);
 
 };
 

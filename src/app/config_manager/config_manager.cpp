@@ -143,3 +143,121 @@ int ConfigManager::WriteNetConfig(const NetConfigType_t &config)
     return ret;
 }
 
+
+/**
+ * @brief 读取KB文件配置信息
+ * @param [out] config: 读取到的配置信息
+ * @return 参考app_config.h错误码定义
+ */
+int ConfigManager::ReadKbCalibFileConfig(KbFileConfigType_t &config)
+{
+    int ret = FW_SUCCESS;
+
+    std::string filePath = KB_FILE_CONFIG_PATH;
+    std::ifstream file(filePath);
+    json json;
+    
+    try {
+
+        do {
+            if (!file.is_open()) {
+                FWLOG_ERROR("Cannot open kb file config file:%s", filePath.c_str());
+                ret = FW_ERROR;
+                break;
+            }
+
+            file >> json;
+            
+            config.interface1.Camera1KbFilePath    = json["Interface1"]["Camera1KbFilePath"];
+            config.interface1.Camera2KbFilePath    = json["Interface1"]["Camera2KbFilePath"];
+            config.interface1.Camera3KbFilePath    = json["Interface1"]["Camera3KbFilePath"];
+
+            config.interface2.Camera1KbFilePath    = json["Interface2"]["Camera1KbFilePath"];
+            config.interface2.Camera2KbFilePath    = json["Interface2"]["Camera2KbFilePath"];
+            config.interface2.Camera3KbFilePath    = json["Interface2"]["Camera3KbFilePath"];
+
+            config.interface3.Camera1KbFilePath    = json["Interface3"]["Camera1KbFilePath"];
+            config.interface3.Camera2KbFilePath    = json["Interface3"]["Camera2KbFilePath"];
+            config.interface3.Camera3KbFilePath    = json["Interface3"]["Camera3KbFilePath"];
+
+#if CONFIG_MANAGER_DEBUG_EN
+            FWLOG_INFO("Interface1 Camera1KbFilePath:%s", config.interface1.Camera1KbFilePath.c_str());
+            FWLOG_INFO("Interface1 Camera2KbFilePath:%s", config.interface1.Camera2KbFilePath.c_str());
+            FWLOG_INFO("Interface1 Camera3KbFilePath:%s", config.interface1.Camera3KbFilePath.c_str());
+            
+            FWLOG_INFO("Interface2 Camera1KbFilePath:%s", config.interface2.Camera1KbFilePath.c_str());
+            FWLOG_INFO("Interface2 Camera2KbFilePath:%s", config.interface2.Camera2KbFilePath.c_str());
+            FWLOG_INFO("Interface2 Camera3KbFilePath:%s", config.interface2.Camera3KbFilePath.c_str());
+            
+            FWLOG_INFO("Interface3 Camera1KbFilePath:%s", config.interface3.Camera1KbFilePath.c_str());
+            FWLOG_INFO("Interface3 Camera2KbFilePath:%s", config.interface3.Camera2KbFilePath.c_str());
+            FWLOG_INFO("Interface3 Camera3KbFilePath:%s", config.interface3.Camera3KbFilePath.c_str());
+#endif
+
+        } while (0);
+
+    } catch(const std::exception& e) {
+        FWLOG_ERROR("Nlohmann::json: parse %s json file failed, throw exception %s", filePath.c_str(), e.what());
+        ret = FW_ERROR;
+    }
+
+    if (file.is_open()) {
+        file.close();
+    }
+
+    return ret;
+}
+
+/**
+ * @brief 写入KB文件配置信息
+ * @param [in] config: 待写入的配置信息
+ * @return 参考app_config.h错误码定义
+ */
+int ConfigManager::WriteKbCalibFileConfig(const KbFileConfigType_t &config)
+{
+    int ret = FW_SUCCESS;
+
+    std::string filePath = KB_FILE_CONFIG_PATH;
+    std::ofstream outFile(filePath);
+    json json;
+    
+    try {
+
+        do {
+
+            json["Interface1"]["Camera1KbFilePath"] = config.interface1.Camera1KbFilePath;
+            json["Interface1"]["Camera2KbFilePath"] = config.interface1.Camera2KbFilePath;
+            json["Interface1"]["Camera3KbFilePath"] = config.interface1.Camera3KbFilePath;
+
+            json["Interface2"]["Camera1KbFilePath"] = config.interface2.Camera1KbFilePath;
+            json["Interface2"]["Camera2KbFilePath"] = config.interface2.Camera2KbFilePath;
+            json["Interface2"]["Camera3KbFilePath"] = config.interface2.Camera3KbFilePath;
+
+            json["Interface3"]["Camera1KbFilePath"] = config.interface3.Camera1KbFilePath;
+            json["Interface3"]["Camera2KbFilePath"] = config.interface3.Camera2KbFilePath;
+            json["Interface3"]["Camera3KbFilePath"] = config.interface3.Camera3KbFilePath;
+  
+
+            if (!outFile.is_open()) {
+                FWLOG_ERROR("Cannot open kb file config file for writing: %s", filePath.c_str());
+                ret = FW_ERROR;
+                break;
+            }
+
+            outFile << json.dump(4);
+
+        } while (0);
+
+    } catch(const std::exception& e) {
+        FWLOG_ERROR("Nlohmann::json: write %s json file failed, throw exception %s", filePath.c_str(), e.what());
+        ret = FW_ERROR;
+    }
+
+    if (outFile.is_open()) {
+        outFile.close();
+    }
+
+    return ret;
+}
+
+
