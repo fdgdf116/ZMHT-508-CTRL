@@ -133,6 +133,13 @@ public:
     int SetProtocolData(UpperDataProtocolType_t &data);
 
 private:
+
+    /**
+     * @brief KB文件传输
+     * @return 参考app_config.h错误码定义
+     */
+    int InterfaceKbFileTrans(void);
+
     /**
      * @brief 接口板线程
      */

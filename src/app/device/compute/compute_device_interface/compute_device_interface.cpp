@@ -7,6 +7,7 @@
 
 #include "compute_device_interface.hpp"
 #include "sensor_device_geosun.hpp"
+#include "work_manager.hpp"
 #include <thread>
 #include <chrono>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include "h_fpga.h"
 #include "misc_tools.hpp"
 #include "config_manager.hpp"
+#include "util.h"
 
 
 
@@ -697,6 +699,99 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     FWLOG_INFO("The InterfaceGetTelemetry callback enter!");
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
+    unsigned char telemetryBuf[256] = {0};
+    UpperDataProtocolType_t telemetryProData = {0};
+    int pos = 0;
+    uint16_t tmp = 0;
+    int crcOffset = 0;
+
+    const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_TEL);
+    static uint16_t countNum = 0;
+    /**
+     * @note 遥测数据总长12字节, 2+2+1+1+2+46+2
+     */
+    const uint8_t cmdLen = 56;
+    uint8_t crc = 0;
+    
+    uint32_t CL0_Traffic = 0;
+    uint32_t CL1_Traffic = 0;
+    uint32_t CL2_Traffic = 0;
+
+    uint16_t CL0_Status = 0;
+    uint16_t CL1_Status = 0;
+    uint16_t CL2_Status = 0;
+
+    uint32_t GT_Traffic[7] = {0};
+
+    /* 从指定地址中获取接口板遥测数据 */
+    memcpy(&CL0_Traffic, computeInterface->system_ctrl_virtual_addr + 0x3C, sizeof(uint32_t));
+    memcpy(&CL1_Traffic, computeInterface->system_ctrl_virtual_addr + 0x40, sizeof(uint32_t));
+    memcpy(&CL2_Traffic, computeInterface->system_ctrl_virtual_addr + 0x44, sizeof(uint32_t));
+
+    memcpy(&CL0_Status, computeInterface->system_ctrl_virtual_addr + 0x48, sizeof(uint16_t));
+    memcpy(&CL1_Status, computeInterface->system_ctrl_virtual_addr + 0x4C, sizeof(uint16_t));
+    memcpy(&CL2_Status, computeInterface->system_ctrl_virtual_addr + 0x50, sizeof(uint16_t));   
+
+    for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
+        memcpy(&GT_Traffic[i], computeInterface->system_ctrl_virtual_addr + ((i + 1) * 0x400) + 0x14, sizeof(uint32_t));
+    }
+
+    /* 组包 */
+    memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
+
+    memcpy(telemetryBuf + pos, &frameHead, sizeof(uint16_t));
+    pos += sizeof(uint16_t);
+
+    crcOffset = pos;
+
+    tmp = ntohs(countNum);
+    memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
+    pos += sizeof(uint16_t);
+
+    memcpy(telemetryBuf + pos, &cmdLen, sizeof(uint8_t));
+    pos += sizeof(uint8_t);
+    memcpy(telemetryBuf + pos, &data.devId, sizeof(uint8_t));
+    pos += sizeof(uint8_t);
+
+    tmp = ntohs(data.cmdId);
+    memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
+    pos += sizeof(uint16_t);
+
+    memcpy(telemetryBuf + pos, &CL0_Traffic, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+    memcpy(telemetryBuf + pos, &CL1_Traffic, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+    memcpy(telemetryBuf + pos, &CL2_Traffic, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+    memcpy(telemetryBuf + pos, &CL0_Status, sizeof(uint16_t));
+    pos += sizeof(uint16_t);
+    memcpy(telemetryBuf + pos, &CL1_Status, sizeof(uint16_t));
+    pos += sizeof(uint16_t);
+    memcpy(telemetryBuf + pos, &CL2_Status, sizeof(uint16_t));
+    pos += sizeof(uint16_t);
+    for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
+        memcpy(telemetryBuf + pos, &GT_Traffic[i], sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+    }
+
+    crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
+    memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));
+    pos += sizeof(uint8_t);
+
+    countNum ++;
+
+    telemetryProData.frame.clear();
+    telemetryProData.frame.insert(telemetryProData.frame.end(), telemetryBuf, telemetryBuf + pos);
+
+
+    /**
+     * @note 这里修改telemetryProData的设备ID为上位机，用于WorkManagerRecvThread能够正确转发
+     *       实际telemetryProData.frame原始数据内设备ID依然是焦面板ID
+     */
+    telemetryProData.devId = DEVICE_ID_UPPER;
+
+    /* 数据发送到 WorkManager */
+    WorkManager::GetInstance()->SetProtocolData(telemetryProData);
 
     
 }
