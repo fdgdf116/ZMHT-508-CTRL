@@ -21,7 +21,7 @@
 
     "SaveBoard": {
         "TcpClient": {
-            "PeerAddr": "172.17.46.12",
+            "PeerAddr": "172.17.123.12",
             "PeerPort": {
                 "CmdPort": "9009"
             }
