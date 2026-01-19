@@ -327,14 +327,12 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
             continue;
         }
 
-#if COMPUTE_DEVICE_CTRL_DEBUG_EN
-        FWLOG_INFO("Get master ctrl dma interupt.");
-#endif
-
         inc = dmaHandle_->GetRecvCount() - last_dma_count;
         last_dma_count = dmaHandle_->GetRecvCount();
 
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
         FWLOG_INFO("## Get %d block dma data ##", inc);
+#endif
 
         for(int i = 0; i < inc; i++) { 
             uint8_t* base = reinterpret_cast<uint8_t*>(virtual_addr);

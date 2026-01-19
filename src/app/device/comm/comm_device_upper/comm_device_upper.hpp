@@ -11,6 +11,9 @@
 #include <thread>
 #include <vector>
 #include <queue>
+#include <fstream>
+#include <iostream>
+#include <string>
 
 
 #include "comm_device.hpp"
@@ -191,6 +194,11 @@ private:
 
     std::unique_ptr<BlockQueue<UpperDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
+
+    std::queue<std::vector<char>> dmaSendQueue_;
+    
+    // 【新增】保护队列的互斥锁
+    std::mutex dmaMutex_;
 };
 
 
