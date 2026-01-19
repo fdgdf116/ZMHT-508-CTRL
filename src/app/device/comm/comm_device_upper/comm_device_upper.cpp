@@ -43,6 +43,11 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
         FWLOG_ERROR("rawDataParseVector_ make failed!");
     }
     rawDataParseVector_->reserve(UPPER_RAW_DATA_PARSE_VECTOR_SIZE);
+
+    dmaSendQueue_ = std::make_unique<BlockQueue<std::vector<char>>>(UPPER_DMA_DATA_QUEUE_SIZE);
+    if (!dmaSendQueue_) {
+        FWLOG_ERROR("dmaSendQueue_ make failed!");
+    }
 }
 
 /**
@@ -204,10 +209,7 @@ int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
  */
 int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
 {
-    // 1. 基础检查
     if (!device_.interfaceDataConfig.peerConnect) {
-        // 如果还没有客户端连接，直接丢弃数据，防止队列爆满OOM
-        // FWLOG_WARN("No client connected, drop DMA data.");
         return FW_ERROR;
     }
 
@@ -215,26 +217,16 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
         return FW_ERROR;
     }
 
-    // 2. 准备数据容器并进行深拷贝
-    // 必须拷贝！因为 WorkManager 传过来的是指针，指向的内存可能会被底层 DMA 线程复用。
     std::vector<char> buffer(data.dmaDataLen);
     memcpy(buffer.data(), data.dmaDataAddr, data.dmaDataLen);
 
-    // // 3. 加锁入队
-    {
-        std::lock_guard<std::mutex> lock(dmaMutex_);
-        
-        if (dmaSendQueue_.size() > 1024) {
-            FWLOG_WARN("DMA send queue full, drop packet!");
-            // 丢弃最旧的或者直接不入队，这里选择丢弃最旧的
-            dmaSendQueue_.pop();
-        }
-        
-        dmaSendQueue_.push(std::move(buffer));
+    if (dmaSendQueue_->full()) {
+        std::vector<char> temp;
+        dmaSendQueue_->wait(temp);
+        FWLOG_WARN("DMA send queue full, drop packet!");
     }
 
-    // 4. (可选) 如果你希望 Mongoose 线程尽快响应，可以调用 wakeup
-    // mg_mgr_wakeup(device_.interfaceDataConfig.peerConnect);
+    dmaSendQueue_->push_back(std::move(buffer));
 
     return FW_SUCCESS;
 }
@@ -457,49 +449,28 @@ void CommDeviceUpper::UpperInterfaceDataMgHandler(struct mg_connection *c, int e
         /* 关闭连接 */
         FWLOG_INFO("UpperMgHandler close connect");
         userPtr->device_.interfaceDataConfig.peerConnect = nullptr;
+        userPtr->dmaSendQueue_->clear();
     } else if (ev == MG_EV_ERROR) {
         /* 错误事件 */
         FWLOG_INFO("UpperMgHandler close connect");
     
         // 1. 停止入队标志
         userPtr->device_.interfaceDataConfig.peerConnect = nullptr;
-
-        // 2. 【新增】强制清空发送队列，释放所有积压内存
-        {
-            std::lock_guard<std::mutex> lock(userPtr->dmaMutex_);
-            
-            // 使用 swap 技巧快速清空队列并释放内存
-            std::queue<std::vector<char>> empty;
-            std::swap(userPtr->dmaSendQueue_, empty);
-            
-            FWLOG_INFO("Connection closed. Cleared DMA queue memory.");
-        }
+        userPtr->dmaSendQueue_->clear();
     } else if (ev == MG_EV_POLL) {
-        // 每次轮询时，尝试发送队列里的数据
-        // 我们可以限制每次发送的包数，或者全部发完
         while (true) {
             std::vector<char> dataToSend;
-            
-            // 1. 加锁取数据
-            {
-                std::lock_guard<std::mutex> lock(userPtr->dmaMutex_);
-                if (userPtr->dmaSendQueue_.empty()) {
-                    break; // 没数据了，退出循环
-                }
-                
-                // Mongoose 内部有发送缓冲区大小限制，如果堆积太多还没发出去，就先别往里塞了
-                // c->send.len 是当前 Mongoose 缓存的待发送数据量
-                if (c->send.len > 100 * 1024 * 1024) { 
-                    // 比如积压了 10MB 还没发，就先等等，下一轮 poll 再来
-                    break; 
-                }
-
-                dataToSend = std::move(userPtr->dmaSendQueue_.front());
-                userPtr->dmaSendQueue_.pop();
+            if (userPtr->dmaSendQueue_->empty()) {
+                break;
             }
 
-            // 2. 调用 mg_send (此时在 Mongoose 线程内，绝对安全)
-            // FWLOG_INFO("Sending DMA data size: %lu", dataToSend.size());
+            // mongoose send iobuf中缓存数据过多
+            if (c->send.len > 100 * 1024 * 1024) { 
+                break; 
+            }
+            
+            userPtr->dmaSendQueue_->wait(dataToSend);
+
             mg_send(c, dataToSend.data(), dataToSend.size());
         }
     }

@@ -31,7 +31,7 @@
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
 #define UPPER_DMA_DATA_BUF_SIZE                     (64 * 1024) /**< DMA数据分包buf大小 */
-
+#define UPPER_DMA_DATA_QUEUE_SIZE                   (1024)  /**< DMA数据队列大小 */
 
 /**
  * @brief 上位机设备网络配置结构体
@@ -195,10 +195,7 @@ private:
     std::unique_ptr<BlockQueue<UpperDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
 
-    std::queue<std::vector<char>> dmaSendQueue_;
-    
-    // 【新增】保护队列的互斥锁
-    std::mutex dmaMutex_;
+    std::unique_ptr<BlockQueue<std::vector<char>>>  dmaSendQueue_;  /**< DMA发送队列 */
 };
 
 
