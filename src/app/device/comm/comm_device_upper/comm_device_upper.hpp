@@ -30,8 +30,8 @@
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
-#define UPPER_DMA_DATA_BUF_SIZE                     (64 * 1024) /**< DMA数据分包buf大小 */
 #define UPPER_DMA_DATA_QUEUE_SIZE                   (1024)  /**< DMA数据队列大小 */
+#define UPPER_AI_DATA_QUEUE_SIZE                    (1024)  /**< AI切片数据队列大小 */
 
 /**
  * @brief 上位机设备网络配置结构体
@@ -196,6 +196,7 @@ private:
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
 
     std::unique_ptr<BlockQueue<std::vector<char>>>  dmaSendQueue_;  /**< DMA发送队列 */
+    std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  aiSendQueue_;   /**< AI切片数据发送队列 */
 };
 
 

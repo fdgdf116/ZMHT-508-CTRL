@@ -48,6 +48,11 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
     if (!dmaSendQueue_) {
         FWLOG_ERROR("dmaSendQueue_ make failed!");
     }
+
+    aiSendQueue_ = std::make_unique<BlockQueue<std::vector<uint8_t>>>(UPPER_AI_DATA_QUEUE_SIZE);
+    if (!aiSendQueue_) {
+        FWLOG_ERROR("aiSendQueue_ make failed!");
+    }
 }
 
 /**
@@ -238,28 +243,23 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
  */
 int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
 {
-    int ret = FW_SUCCESS;
+    if (!device_.aiDataConfig.peerConnect) {
+        return FW_ERROR;
+    }
 
-    do {
+    if (data.frame.empty()) {
+        return FW_ERROR;
+    }
 
-        if (!device_.aiDataConfig.peerConnect) {
-            FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
-            ret = FW_ERROR;
-            break;
-        }
+    if (aiSendQueue_->full()) {
+        std::vector<uint8_t> temp;
+        aiSendQueue_->wait(temp);
+        FWLOG_WARN("Ai data send queue full, drop packet!");
+    }
 
-        /* 原始数据透传 */
-        if (!mg_send(device_.aiDataConfig.peerConnect, data.frame.data(), data.frame.size())) {
-            FWLOG_ERROR("Upper device mg_send failed!");
-            ret = FW_ERROR;
-        } else {
-            ret = FW_SUCCESS;
-        }
-        break;
+    aiSendQueue_->push_back(std::move(data.frame));
 
-    } while (0);
-
-    return ret;
+    return FW_SUCCESS;
 }
 
 
@@ -413,10 +413,28 @@ void CommDeviceUpper::UpperAiMgHandler(struct mg_connection *c, int ev, void *ev
         /* 关闭连接 */
         FWLOG_INFO("UpperMgHandler close connect");
         userPtr->device_.aiDataConfig.peerConnect = nullptr;
+        userPtr->aiSendQueue_->clear();
     } else if (ev == MG_EV_ERROR) {
         /* 错误事件 */
         FWLOG_ERROR("UpperMgHandler event error:%s", (char *)ev_data);
         userPtr->device_.aiDataConfig.peerConnect = nullptr;
+        userPtr->aiSendQueue_->clear();
+    } else if (ev == MG_EV_POLL) {
+        while (true) {
+            std::vector<uint8_t> dataToSend;
+            if (userPtr->aiSendQueue_->empty()) {
+                break;
+            }
+
+            // mongoose send iobuf中缓存数据过多
+            if (c->send.len > 100 * 1024 * 1024) { 
+                break; 
+            }
+            
+            userPtr->aiSendQueue_->wait(dataToSend);
+
+            mg_send(c, dataToSend.data(), dataToSend.size());
+        }
     }
 }
 
