@@ -218,7 +218,7 @@ private:
     int unit_size_;
     int *virtual_addr = NULL;
 
-    bool compressDownEn_;    /**< 压缩下传使能 */
+    std::atomic<bool> compressDownEn_;    /**< 压缩下传使能 */
 
     MasterCtrlGpioCtrlListType_t masterCtrlGpioList_;   /**< 主控板GPIO控制表 */            
 

@@ -342,7 +342,7 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
             int bytes_to_copy = recvRingBuf_->GetUnitSize();
             static long long total = 0;
 
-            if (compressDownEn_) {
+            if (compressDownEn_.load()) {
                 /* 数据发送到 WorkManager */
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
                 protocolData.dmaDataAddr = (char *)(base + off_bytes);
