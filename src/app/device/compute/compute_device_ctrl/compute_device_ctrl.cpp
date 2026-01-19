@@ -398,7 +398,7 @@ int ComputeDeviceCtrl::MasterCtrlZynqGpioInit(ZynqGpioCtrlInfoType_t &info,
  */
 int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
 {
-#define MASTER_CTRL_BORD_PS_GPIO_BASE       (274)   /**< 主控板PS GPIO 基地址 - 该值从系统中读取来的 */
+#define MASTER_CTRL_BORD_PS_GPIO_BASE       (306)   /**< 主控板PS GPIO 基地址 - 该值从系统中读取来的 */
     
     int ret = FW_SUCCESS;
     ZynqGpioCtrlInfoType_t info = {};
