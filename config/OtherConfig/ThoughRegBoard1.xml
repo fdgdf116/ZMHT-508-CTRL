@@ -1,11 +1,25 @@
 <?xml version='20251024.05' encoding='utf-8'?>
 <system>
-
-    <StartSystem name="StartSystem">
-        <mod_seq_0 name="SetChDisable" description="disable_all_interface_input">
-        </mod_seq_0>
-        <mod_seq_1 name="SetStorageBoard" description="initial_storage_axis_mux">
-            <reg_seq_0  num="24">
+    <InitConfig name="InitConfig">
+        <mod_seq_0 name="storage_module_num_1" description="capture">
+            <reg_seq_0 name="ch0" description="original" num="15">
+                <reg_1 name="rx_aurora_rst_pb" delay="10" val="0x00000001" addr="0x00a0010144"/>
+                <reg_2 name="rx_aurora_rst_pb" delay="10" val="0x00000000" addr="0x00a0010144"/>         
+                <reg_3 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000400"/>
+                <reg_4 name="col_invalid_len_inner" delay="0" val="0x0006306" addr="0x00A2000404"/>
+                <reg_5 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000408"/>
+                <reg_6 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200040C"/>
+                <reg_7 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000410"/>
+                <reg_8 name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000414"/>
+                <reg_9 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000418"/>
+                <reg_10 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200041C"/>
+                <reg_11 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000420"/>
+                <reg_12 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000424"/>
+                <reg_13 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000428"/>
+                <reg_14 name="pack_length" delay="0" val="0x00000400" addr="0x00A200042C"/>
+                <reg_15 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000430"/>
+            </reg_seq_0>
+            <reg_seq_1  num="10">
                 <reg_1  name="col_valid_len_dma" delay="0" val="0x00400000" addr="0x00A200004C"/>
                 <reg_2  name="col_invalid_len_dma" delay="0" val="0x00000002" addr="0x00A2000050"/>
                 <reg_3  name="m_axis_on_config" delay="0" val="0x00000001" addr="0x00A2000054"/>
@@ -14,24 +28,12 @@
                 <reg_6  name="storage_rx_en_all" delay="0" val="0x00000000" addr="0x00A2000040"/>
                 <reg_7  name="soft_reset_n" delay="10" val="0x00000000" addr="0x00A200003C"/>
                 <reg_8  name="soft_reset_n" delay="10" val="0x00000001" addr="0x00A200003C"/>
-                <reg_9  name="rx0_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3000030"/>
-                <reg_10 name="rx1_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3010030"/>
-                <reg_11 name="rx2_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3020030"/>
-                <reg_12 name="rx3_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3030030"/>
-                <reg_13 name="rx4_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3040030"/>
-                <reg_14 name="rx5_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3050030"/>
-                <reg_15 name="rx6_dma_soft_reset" delay="0" val="0x00017006" addr="0x00A3060030"/>
-                <reg_16 name="rx7_dma_soft_reset" delay="10" val="0x00017006" addr="0x00A3070030"/>
-                <reg_17 name="rx0_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3000030"/>
-                <reg_18 name="rx1_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3010030"/>
-                <reg_19 name="rx2_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3020030"/>
-                <reg_20 name="rx3_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3030030"/>
-                <reg_21 name="rx4_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3040030"/>
-                <reg_22 name="rx5_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3050030"/>
-                <reg_23 name="rx6_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3060030"/>
-                <reg_24 name="rx7_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00A3070030"/>
-            </reg_seq_0>
-        </mod_seq_1>
+                <reg_9  name="rx0_dma_soft_reset" delay="0" val="0x00017006" addr="0x00b1000030"/>
+                <reg_10 name="rx0_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00b1000030"/>
+            </reg_seq_1>
+        </mod_seq_0>
+    </InitConfig>
+    <StartSystem name="StartSystem">
         <mod_seq_2 name="SetThroughCaptureChEnable" description="enable_through_capture_inout">
             <reg_seq_0 num="2">
                 <reg_1 name="dma_start" delay="1000" val="0x00000001" addr="0x00A2000048"/>
@@ -39,417 +41,16 @@
             </reg_seq_0>
         </mod_seq_2>
     </StartSystem>
-
-    <InitConfig name="InitConfig">
-        <mod_seq_0 name="storage_module_num_1" description="capture">
-            <reg_seq_0 name="ch0" description="original" num="28">
-                <reg_1 name="rx_aurora_rst_pb" delay="10" val="0x00000001" addr="0x0082000400"/>
-                <reg_2 name="rx_aurora_pma_init" delay="100" val="0x00000001" addr="0x0082000404"/>
-                <reg_3 name="rx_aurora_pma_init" delay="100" val="0x00000000" addr="0x0082000404"/>
-                <reg_4 name="rx_aurora_rst_pb" delay="10" val="0x00000000" addr="0x0082000400"/>         
-                <reg_5 name="tx_col_valid_len" delay="10" val="0x00000080" addr="0x0082000084"/>
-                <reg_6 name="tx_col_invalid_len" delay="10" val="0x00000080" addr="0x0082000088"/>
-                <reg_7 name="gt_rxalign_rstn" delay="100" val="0x00000000" addr="0x0082000010"/>
-                <reg_8 name="gt_rxalign_rstn" delay="100" val="0x00000001" addr="0x0082000010"/>
-                <reg_9 name="tx_en" delay="10" val="0x00000001" addr="0x0082000080"/>
-                <reg_10 name="START_HEAD" 				delay="10" val="0x00000002" addr="0x00820000E0"/>
-                <reg_11 name="END_HEAD" 				delay="10" val="0x00000002" addr="0x00820000E4"/>	
-                <reg_12 name="START_CHAR_low" 			delay="10" val="0x90EB1657" addr="0x00820000C4"/>
-                <reg_13 name="START_CHAR_high"		    delay="10" val="0xEB90146f" addr="0x00820000C8"/>
-                <reg_14 name="END_CHAR_low" 			delay="10" val="0xfdfefdfe" addr="0x00820000CC"/>
-                <reg_15 name="END_CHAR_high" 			delay="10" val="0xfdfefdfe" addr="0x00820000D0"/>				
-                <reg_16 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000400"/>
-                <reg_17 name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2000404"/>
-                <reg_18 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000408"/>
-                <reg_19 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200040C"/>
-                <reg_20 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000410"/>
-                <reg_21 name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000414"/>
-                <reg_22 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000418"/>
-                <reg_23 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200041C"/>
-                <reg_24 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000420"/>
-                <reg_25 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000424"/>
-                <reg_26 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000428"/>
-                <reg_27 name="pack_length" delay="0" val="0x00000400" addr="0x00A200042C"/>
-                <reg_28 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000430"/>
-            </reg_seq_0>
-            <reg_seq_1 name="ch1" description="original" num="13">
-                <reg_1 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000800"/>
-                <reg_2 name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2000804"/>
-                <reg_3 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000808"/>
-                <reg_4 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200080C"/>
-                <reg_5 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000810"/>
-                <reg_6 name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000814"/>
-                <reg_7 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000818"/>
-                <reg_8 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200081C"/>
-                <reg_9 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000820"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000824"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000828"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200082C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000830"/>
-            </reg_seq_1>
-            <reg_seq_2 name="ch2" description="original" num="13">
-                <reg_1  name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000c00"/>
-                <reg_2  name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2000c04"/>
-                <reg_3  name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000c08"/>
-                <reg_4  name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A2000c0C"/>
-                <reg_5  name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000c10"/>
-                <reg_6  name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000c14"/>
-                <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000c18"/>
-                <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A2000c1C"/>
-                <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000c20"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000c24"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000c28"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A2000c2C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000c30"/>
-            </reg_seq_2>
-            <reg_seq_3 name="ch3" description="original" num="13">
-                <reg_1  name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2001000"/>
-                <reg_2  name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2001004"/>
-                <reg_3  name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2001008"/>
-                <reg_4  name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200100C"/>
-                <reg_5  name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2001010"/>
-                <reg_6  name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2001014"/>
-                <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001018"/>
-                <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200101C"/>
-                <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001020"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2001024"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001028"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200102C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001030"/>
-            </reg_seq_3>
-            <reg_seq_4 name="ch4" description="original" num="13">
-                <reg_1  name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2001400"/>
-                <reg_2  name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2001404"/>
-                <reg_3  name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2001408"/>
-                <reg_4  name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200140C"/>
-                <reg_5  name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2001410"/>
-                <reg_6  name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2001414"/>
-                <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001418"/>
-                <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200141C"/>
-                <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001420"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2001424"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001428"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200142C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001430"/>
-            </reg_seq_4>
-            <reg_seq_5 name="ch5" description="original" num="13">
-                <reg_1  name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2001800"/>
-                <reg_2  name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2001804"/>
-                <reg_3  name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2001808"/>
-                <reg_4  name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200180C"/>
-                <reg_5  name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2001810"/>
-                <reg_6  name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2001814"/>
-                <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001818"/>
-                <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200181C"/>
-                <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001820"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2001824"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001828"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200182C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001830"/>
-            </reg_seq_5>
-            <reg_seq_6 name="ch6" description="original" num="13">
-                <reg_1  name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2001c00"/>
-                <reg_2  name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2001c04"/>
-                <reg_3  name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2001c08"/>
-                <reg_4  name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A2001c0C"/>
-                <reg_5  name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2001c10"/>
-                <reg_6  name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2001c14"/>
-                <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001c18"/>
-                <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A2001c1C"/>
-                <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001c20"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2001c24"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001c28"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A2001c2C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001c30"/>
-            </reg_seq_6>
-            <reg_seq_7 name="ch7" description="original" num="13">
-                <reg_1  name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2002000"/>
-                <reg_2  name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2002004"/>
-                <reg_3  name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2002008"/>
-                <reg_4  name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200200C"/>
-                <reg_5  name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2002010"/>
-                <reg_6  name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2002014"/>
-                <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2002018"/>
-                <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200201C"/>
-                <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2002020"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2002024"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2002028"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200202C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2002030"/>
-            </reg_seq_7>
-        </mod_seq_0>
-        <mod_seq name="tlkmodule_num_0" description="original">
-            <reg_seq name="ch0"/>
-            <reg_seq name="ch1"/>
-            <reg_seq name="ch2"/>
-            <reg_seq name="ch3"/>
-        </mod_seq>
-        <mod_seq name="tlkmodule_num_1" description="quick_view">
-            <reg_seq name="ch0"/>
-            <reg_seq name="ch1"/>
-            <reg_seq name="ch2"/>
-            <reg_seq name="ch3"/>
-        </mod_seq>
-        <mod_seq name="tlkmodule_num_2" description="aux_type">
-            <reg_seq name="ch0"/>
-            <reg_seq name="ch1"/>
-            <reg_seq name="ch2"/>
-            <reg_seq name="ch3"/>
-        </mod_seq>
-    </InitConfig>
     <StopSystem name="StopSystem">
         <mod_seq_0 name="stopSystem">
-            <reg_seq_0 num="1">
-                <reg_1  name="rx0_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2000438"/>
-                <reg_2  name="rx1_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2000838"/>
-                <reg_3  name="rx2_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2000c38"/>
-                <reg_4  name="rx3_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2001038"/>
-                <reg_5  name="rx4_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2001438"/>
-                <reg_6  name="rx5_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2001838"/>
-                <reg_7  name="rx6_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2001c38"/>
-                <reg_8  name="rx7_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2002038"/>
-                <reg_9  name="reg_write_scratch" delay="2000" val="0xdeadbeff" addr="0x00A2000008"/>
-                <reg_10 name="rx0_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2000438"/>
-                <reg_11 name="rx1_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2000838"/>
-                <reg_12 name="rx2_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2000c38"/>
-                <reg_13 name="rx3_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2001038"/>
-                <reg_14 name="rx4_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2001438"/>
-                <reg_15 name="rx5_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2001838"/>
-                <reg_16 name="rx6_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2001c38"/>
-                <reg_17 name="rx7_pkg_timeout_en" delay="0" val="0x00000000" addr="0x00A2002038"/>
-                <reg_18 name="reg_write_scratch" delay="10" val="0xdeadbeff" addr="0x00A2000008"/>
-                <reg_19 name="storage_rx_en_all" delay="0" val="0x00000000" addr="0x00A2000040"/>
-                <reg_20 name="storage_dma_start" delay="0" val="0x00000000" addr="0x00A2000048"/>
-                <reg_21 name="soft_reset_n" delay="0" val="0x00000000" addr="0x00A200003C"/>
-                <reg_22 name="soft_reset_n" delay="0" val="0x00000001" addr="0x00A200003C"/>
+            <reg_seq_0 num="5">
+                <reg_1 name="reg_write_scratch" delay="10" val="0xdeadbeff" addr="0x00A2000008"/>
+                <reg_2 name="storage_rx_en_all" delay="0" val="0x00000000" addr="0x00A2000040"/>
+                <reg_3 name="storage_dma_start" delay="0" val="0x00000000" addr="0x00A2000048"/>
+                <reg_4 name="soft_reset_n" delay="0" val="0x00000000" addr="0x00A200003C"/>
+                <reg_5 name="soft_reset_n" delay="0" val="0x00000001" addr="0x00A200003C"/>
             </reg_seq_0>
         </mod_seq_0>
     </StopSystem>
-
     
-    <PortFiber name="PortFiber">
-		<mod_seq name="1_25Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00002020" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000200" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a39" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000239" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000239" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c3" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00000100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000023e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000013" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000f" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00000300" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00001000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000400" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000001" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000004e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000021f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00125000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="2Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00004040" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000212" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000005" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a39" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000239" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000239" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c3" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00003002" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000023e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000013" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000f" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00003100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00000000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000b00" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c1" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c1" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000002" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000007e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000037f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00200000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="2_5Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00002020" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000200" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a49" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000249" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000249" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c2" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00000100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000022e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000f" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00000300" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00001000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000400" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000001" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000004e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000021f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00250000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="3_125Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00004040" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000212" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000004" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a49" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000249" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000249" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c2" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00000102" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000022e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000f" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00000100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00001000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000800" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000002" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x00000062" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000021f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00312500" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="4Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00004040" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000212" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000005" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a49" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000249" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000249" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c2" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00003002" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000022e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000f" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00003100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00000000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000b00" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c1" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c1" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000002" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000007e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000037f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00400000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="5Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00002020" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000200" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a59" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000259" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000259" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c1" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00000100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000021e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000e" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00000300" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00001000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000400" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000001" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000004e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000021f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00500000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="6_25Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00004040" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000212" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000004" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a59" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000259" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000259" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c1" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00000102" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000021e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000e" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800029C" val="0x00000100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002A0" val="0x00001000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000800" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000002" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x00000062" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000021f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00625000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="8Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00004040" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800030c" val="0x00003500" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002b4" val="0x00000550" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000212" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000005" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a59" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000259" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000259" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c1" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00003002" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000021e8" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001BC" val="0x0000000e" name="drp_chnl" delay="0"/>
-				<reg addr="0x008800029C" val="0x00003100" name="drp_chnl" delay="0"/>
-				<reg addr="0x00880002A0" val="0x00000000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000b00" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c1" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c1" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000002" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000007e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000037f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x00800000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-		<mod_seq name="10Gbps" description="fiber_drp">
-			<reg_seq>
-                <reg addr="0x0088000458" val="0x00002020" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000248" val="0x0000fb1c" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800030C" val="0x00003500" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880002B4" val="0x00000550" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880003EC" val="0x00000200" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000374" val="0x00000003" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880004D4" val="0x00004a69" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000290" val="0x00000269" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000040" val="0x00000269" name="drp_chnl" delay="0"/>
-                <reg addr="0x008800018C" val="0x000000c0" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088000198" val="0x00003135" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001D4" val="0x00000100" name="drp_chnl" delay="0"/>
-                <reg addr="0x00880001F0" val="0x000020e8" name="drp_chnl" delay="0"/>
-				<reg addr="0x0088000228" val="0x00000003" name="drp_chnl" delay="0"/>
-				<reg addr="0x00880001BC" val="0x0000000e" name="drp_chnl" delay="0"/>
-				<reg addr="0x008800023C" val="0x00000323" name="drp_chnl" delay="0"/>
-				<reg addr="0x008800029C" val="0x00000300" name="drp_chnl" delay="0"/>
-				<reg addr="0x00880002A0" val="0x00001000" name="drp_chnl" delay="0"/>
-                <reg addr="0x0088010034" val="0x00000400" name="drp_common" delay="0"/>
-				<reg addr="0x0088010044" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x008801006C" val="0x000087c3" name="drp_common" delay="0"/>
-				<reg addr="0x00880100C0" val="0x00000001" name="drp_common" delay="0"/>
-				<reg addr="0x0088010050" val="0x0000004e" name="drp_common" delay="0"/>
-				<reg addr="0x0088010064" val="0x0000021f" name="drp_common" delay="0"/>
-				<reg addr="0x008200000c" val="0x01000000" name="rd_wr_test" delay="0"/>
-            </reg_seq>
-		</mod_seq>
-	</PortFiber>
 </system>

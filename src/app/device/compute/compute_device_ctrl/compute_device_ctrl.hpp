@@ -201,10 +201,10 @@ private:
 private:
 
     std::thread *MasterCtrlThread_;        /**< 主控板线程句柄 */
-    bool MasterCtrlThreadQuite_;           /**< 主控板线程退出标志 */
+    std::atomic<bool> MasterCtrlThreadQuite_;           /**< 主控板线程退出标志 */
 
     std::thread *MasterCtrlDmaRecvThread_; /**< 主控板DMA接收线程句柄 */ 
-    bool MasterCtrlDmaRecvThreadQuite_;    /**< 主控板DMA接收线程退出标志 */
+    std::atomic<bool> MasterCtrlDmaRecvThreadQuite_;    /**< 主控板DMA接收线程退出标志 */
 
     MasterCtrlTelemetryType_t telemetryData;    /**< 主控板遥测数据 */
 

@@ -125,16 +125,6 @@ int ComputeDeviceCtrl::Open()
             MasterCtrlThreadQuite_ = false;
         }
 
-
-        MasterCtrlDmaRecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDmaRecvThread, this));
-        if (!MasterCtrlDmaRecvThread_) {
-            FWLOG_ERROR("Thread MasterCtrlDmaRecvThread create failed!");
-            ret = FW_ERROR;
-            break;
-        } else {
-            MasterCtrlDmaRecvThreadQuite_ = false;
-        }
-
         ret = MasterCtrlGpioInit();
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MasterCtrl gpio init failed!");
@@ -292,6 +282,7 @@ void ComputeDeviceCtrl::MasterCtrlThread(void)
  */
 void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
 {   
+    FWLOG_INFO("MasterCtrlDmaRecvThread Enter!");
     int ret = 0;
     int inc = 0;
     dma_info_packet info;
@@ -358,6 +349,7 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
     dmaHandle_->StopDma();
 
     dmaHandle_->DeInit();
+    FWLOG_INFO("MasterCtrlDmaRecvThread Exit!");
 }
 
 
@@ -659,10 +651,25 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
 
     if (cmd == 0x01) {
+
+        computeCtrl->MasterCtrlDmaRecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDmaRecvThread, computeCtrl));
+        if (!computeCtrl->MasterCtrlDmaRecvThread_) {
+            FWLOG_ERROR("Thread MasterCtrlDmaRecvThread create failed!");
+            computeCtrl->MasterCtrlDmaRecvThreadQuite_ = true;
+            return ;
+        } else {
+            computeCtrl->MasterCtrlDmaRecvThreadQuite_ = false;
+        }
+
+
         computeCtrl->SetDmaStartFpgaReg();
         computeCtrl->compressDownEn_ = true;
         FWLOG_INFO("Master ctrl enable compress down!");
     } else if (cmd == 0x00) {
+
+        computeCtrl->MasterCtrlDmaRecvThreadQuite_ = true;
+        DestoryThread(computeCtrl->MasterCtrlDmaRecvThread_);
+
         computeCtrl->SetDmaStopFpgaReg();
         computeCtrl->compressDownEn_ = false;
         FWLOG_INFO("Master ctrl disable compress down!");
@@ -802,9 +809,6 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
         ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
         ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
 
-        if((addr >> 24) != 0x00A2){
-            continue;
-        }
         do {
             int fd = open("/dev/mem",O_RDWR);
             if (fd < 0) {
@@ -909,7 +913,7 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
 void ComputeDeviceCtrl::SetDmaInitFpgaReg()
 {
     int regCnt = 0;
-    for(int ch = 0; ch < 8; ch++)
+    for(int ch = 0; ch < 2; ch++)
     {
         std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
         regCnt = GetRegistersInPath(path);
@@ -923,10 +927,6 @@ void ComputeDeviceCtrl::SetDmaInitFpgaReg()
  */
 void ComputeDeviceCtrl::SetDmaStartFpgaReg(){
     int regCnt = 0;
-
-    regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0");
-
-    FWLOG_INFO("StartSystem mod_seq_1 Success regCnt = %d",regCnt);
 
     regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0");
 
