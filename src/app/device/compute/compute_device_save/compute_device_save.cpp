@@ -952,7 +952,9 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
     int msgLen = sizeof(SaveRequestType_t) + data.len;
 
     char payloadDirPath[256] = {0};
-    uint8_t payloadType = data.frame.at(8);
+    uint32_t payloadType = data.frame.at(8);
+
+    int pos = 0;
 
 
     do {
@@ -966,24 +968,28 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
 
         SaveRequestType_t *request = (SaveRequestType_t *)msg;
         request->cmd_code = ntohl(SAVE_INTERNAL_CMD_HEAD);
-        request->length = ntohl(0x4);
         request->count = ntohs(0x01);
         request->index = ntohs(0x301);
         request->crc = ntohl(0x01);
-
-        /* msg_data fulfill */
 
         /**
          * @note 获取删除文件的绝对路径，路径字符串长度 = len(除去帧头的数据长度) - 7(帧计数2 帧长1 设备id1 指令id2 类型1) - 1(校验1)
          */
         memcpy(payloadDirPath, data.frame.data() + 9, data.len - 8);
 
+        request->length = ntohl(strlen(payloadDirPath) + 4);
+
         FWLOG_INFO("Delete %s type", (payloadType == 0xAA) ? "file" : ((payloadType == 0xBB) ? "dir" : "unknow"));
         FWLOG_INFO("Delete file dir path:%s", payloadDirPath);
-        memcpy(msg + sizeof(SaveRequestType_t), payloadDirPath, strlen(payloadDirPath));
-        // *(unsigned int *)(msg+sizeof(Request)) = (msg_ori+(sizeof(Request_508_proc)));
 
-        if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
+        pos = sizeof(SaveRequestType_t);
+        memcpy(msg + pos, &payloadType, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+
+        memcpy(msg + pos, payloadDirPath, strlen(payloadDirPath));
+        pos += strlen(payloadDirPath);
+
+        if (!mg_send(computeSave->device_.peerConnect, msg, pos)) {
             FWLOG_ERROR("Save device mg_send failed!");
             goto RET_FREE;
         }
@@ -1111,9 +1117,9 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
     uint8_t telemetryData[128] = {0};
 
     uint32_t head = ntohl(SAVE_INTERNAL_CMD_HEAD);
-    uint32_t len = ntohs(0x02);
+    uint32_t len = ntohl(0x02);
     static uint16_t count = 0;
-    uint16_t index = SAVE_INT_CMD_GET_TELEMETRY;
+    uint16_t index = ntohs(SAVE_INT_CMD_GET_TELEMETRY);
     uint32_t crc = ntohl(0x0);
     uint16_t payload = 0x00;
 
