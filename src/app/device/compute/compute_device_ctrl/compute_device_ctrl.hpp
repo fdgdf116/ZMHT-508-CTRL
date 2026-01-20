@@ -26,6 +26,18 @@
 #define MASTER_CTRL_PRO_DATA_QUEUE_SIZE                   (10)    /**< 主控协议数据处理队列深度 */     
 
 
+#define MASTER_CTRL_DMA_BASE                              (0x0400000000)            /**< DMA缓冲区物理地址基地址 */
+#define MASTER_CTRL_DMA0_BUF_ADDR                         (0 * 500 * 1024 * 1024)   /**< DMA0缓冲区偏移 */
+#define MASTER_CTRL_DMA1_BUF_ADDR                         (1 * 500 * 1024  *1024)   /**< DMA1缓冲区偏移 */
+#define MASTER_CTRL_DMA2_BUF_ADDR                         (2 * 500 * 1024  *1024)   /**< DMA2缓冲区偏移 */
+
+#define MASTER_CTRL_DMA0_BUF_SIZE                         (0x4000000)               /**< DMA缓冲区大小 */
+#define MASTER_CTRL_DMA1_BUF_SIZE                         (0x4000000)
+#define MASTER_CTRL_DMA2_BUF_SIZE                         (0x4000000)
+
+#define MASTER_CTRL_DMA_UNIT_SIZE                         (0x400000)                /**< DMA ringbuf块大小 */
+
+
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
 
@@ -63,6 +75,18 @@ typedef struct MasterCtrlGpioCtrlListType_t {
 
 }MasterCtrlGpioCtrlListType_t;
 
+/**
+ * @brief 主控板DMA结构体
+ */
+typedef struct MasterCtrlDmaTpye_t {
+    std::unique_ptr<hardware::Sgdma>    dmaHandle;      /**< sgdma句柄 */
+    std::unique_ptr<mode::FpgaBuf>      recvRingBuf;    /**< 环形缓冲区句柄 */
+
+    unsigned long ps_phyaddr;                           /**< 缓冲区物理地址 */
+    unsigned long ddr_size;                             /**< 缓冲区大小 */
+    int unit_size;                                      /**< 缓冲区分块大小 */
+    int *virtual_addr = NULL;                           /**< 缓冲区虚拟地址 */
+}MasterCtrlDmaTpye_t;
 
 class ComputeDeviceCtrl : public ComputeDevice {
 public:
@@ -126,9 +150,21 @@ private:
     void MasterCtrlThread(void);
 
     /**
-     * @brief 主控板DMA接收线程
+     * @brief 主控板DMA0接收线程
      */
-    void MasterCtrlDmaRecvThread(void);
+    void MasterCtrlDma0RecvThread(void);
+
+
+    /**
+     * @brief 主控板DMA1接收线程
+     */
+    void MasterCtrlDma1RecvThread(void);
+
+
+    /**
+     * @brief 主控板DMA2接收线程
+     */
+    void MasterCtrlDma2RecvThread(void);
 
 
     /**
@@ -203,8 +239,14 @@ private:
     std::thread *MasterCtrlThread_;        /**< 主控板线程句柄 */
     std::atomic<bool> MasterCtrlThreadQuite_;           /**< 主控板线程退出标志 */
 
-    std::thread *MasterCtrlDmaRecvThread_; /**< 主控板DMA接收线程句柄 */ 
-    std::atomic<bool> MasterCtrlDmaRecvThreadQuite_;    /**< 主控板DMA接收线程退出标志 */
+    std::thread *MasterCtrlDma0RecvThread_;                 /**< 主控板DMA0接收线程句柄 */ 
+    std::atomic<bool> MasterCtrlDma0RecvThreadQuite_;       /**< 主控板DMA0接收线程退出标志 */
+
+    std::thread *MasterCtrlDma1RecvThread_;                 /**< 主控板DMA1接收线程句柄 */ 
+    std::atomic<bool> MasterCtrlDma1RecvThreadQuite_;       /**< 主控板DMA1接收线程退出标志 */
+
+    std::thread *MasterCtrlDma2RecvThread_;                 /**< 主控板DMA2接收线程句柄 */ 
+    std::atomic<bool> MasterCtrlDma2RecvThreadQuite_;       /**< 主控板DMA2接收线程退出标志 */
 
     MasterCtrlTelemetryType_t telemetryData;    /**< 主控板遥测数据 */
 
@@ -212,11 +254,10 @@ private:
 
     std::map<MasterCtrlCMDIdType_e, MasterCtrlCallback> masterCtrlMap_; /**< 主控回调函数表 */
 
-    std::unique_ptr<hardware::Sgdma>    dmaHandle_;
-    std::unique_ptr<mode::FpgaBuf>      recvRingBuf_;
-    unsigned long pl_phyaddr_,ps_phyaddr_,ddr_size_;
-    int unit_size_;
-    int *virtual_addr = NULL;
+
+    MasterCtrlDmaTpye_t masterCtrlDma0_;
+    MasterCtrlDmaTpye_t masterCtrlDma1_;
+    MasterCtrlDmaTpye_t masterCtrlDma2_;
 
     std::atomic<bool> compressDownEn_;    /**< 压缩下传使能 */
 

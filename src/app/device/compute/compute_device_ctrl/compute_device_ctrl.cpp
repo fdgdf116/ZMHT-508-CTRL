@@ -27,8 +27,12 @@
  */
 ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
                                         MasterCtrlThreadQuite_(true),
-                                        MasterCtrlDmaRecvThread_(nullptr),
-                                        MasterCtrlDmaRecvThreadQuite_(true)
+                                        MasterCtrlDma0RecvThread_(nullptr),
+                                        MasterCtrlDma0RecvThreadQuite_(true),
+                                        MasterCtrlDma1RecvThread_(nullptr),
+                                        MasterCtrlDma1RecvThreadQuite_(true),
+                                        MasterCtrlDma2RecvThread_(nullptr),
+                                        MasterCtrlDma2RecvThreadQuite_(true)                                  
 {
     manufacturer = "ZMVision Technology";
     model = "Master Ctrl Board";
@@ -43,24 +47,56 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
         FWLOG_ERROR("dataQueue_ make failed!");
     }
 
-    dmaHandle_ = std::make_unique<hardware::Sgdma>(0, hardware::Sgdma::S2MM);
-    if (!dmaHandle_) {
-        FWLOG_ERROR("dmaHandle_ make failed!");
+    /* -------- DMA0 ------- */
+    masterCtrlDma0_.dmaHandle = std::make_unique<hardware::Sgdma>(0, hardware::Sgdma::S2MM);
+    if (!masterCtrlDma0_.dmaHandle) {
+        FWLOG_ERROR("dma0 dmaHandle make failed!");
     }
 
-    /**
-     * @todo: 参考14sar_sync_board程序，xml读取地址, 地址时从xml读取的，这里暂时直接获取
-     */
-    ps_phyaddr_ = 0x0400000000; // 通道0：0x1100000000， 通道1：0x1200000000
-    ddr_size_   = 0x4000000;
-    unit_size_  = 0x400000;
+    masterCtrlDma0_.ps_phyaddr = MASTER_CTRL_DMA_BASE + MASTER_CTRL_DMA0_BUF_ADDR;
+    masterCtrlDma0_.ddr_size   = MASTER_CTRL_DMA0_BUF_SIZE;
+    masterCtrlDma0_.unit_size  = MASTER_CTRL_DMA_UNIT_SIZE;
 
-    recvRingBuf_ = std::make_unique<mode::FpgaBuf>((int *)ps_phyaddr_, (long long)ddr_size_, unit_size_);
-    if (!dmaHandle_) {
-        FWLOG_ERROR("dmaHandle_ make failed!");
+    masterCtrlDma0_.recvRingBuf = std::make_unique<mode::FpgaBuf>((int *)masterCtrlDma0_.ps_phyaddr, (long long)masterCtrlDma0_.ddr_size, masterCtrlDma0_.unit_size);
+    if (!masterCtrlDma0_.recvRingBuf) {
+        FWLOG_ERROR("dma0 recvRingBuf make failed!");
     }
 
-    virtual_addr = hardware::MapAddrPhy2Vir(ps_phyaddr_,ddr_size_);
+    masterCtrlDma0_.virtual_addr = hardware::MapAddrPhy2Vir(masterCtrlDma0_.ps_phyaddr, masterCtrlDma0_.ddr_size);
+
+    /* -------- DMA1 ------- */
+    masterCtrlDma1_.dmaHandle = std::make_unique<hardware::Sgdma>(1, hardware::Sgdma::S2MM);
+    if (!masterCtrlDma1_.dmaHandle) {
+        FWLOG_ERROR("dma1 dmaHandle make failed!");
+    }
+
+    masterCtrlDma1_.ps_phyaddr = MASTER_CTRL_DMA_BASE + MASTER_CTRL_DMA1_BUF_ADDR;
+    masterCtrlDma1_.ddr_size   = MASTER_CTRL_DMA1_BUF_SIZE;
+    masterCtrlDma1_.unit_size  = MASTER_CTRL_DMA_UNIT_SIZE;
+
+    masterCtrlDma1_.recvRingBuf = std::make_unique<mode::FpgaBuf>((int *)masterCtrlDma1_.ps_phyaddr, (long long)masterCtrlDma1_.ddr_size, masterCtrlDma1_.unit_size);
+    if (!masterCtrlDma1_.recvRingBuf) {
+        FWLOG_ERROR("dma1 recvRingBuf make failed!");
+    }
+
+    masterCtrlDma1_.virtual_addr = hardware::MapAddrPhy2Vir(masterCtrlDma1_.ps_phyaddr, masterCtrlDma1_.ddr_size);
+
+    /* -------- DMA2 ------- */
+    masterCtrlDma2_.dmaHandle = std::make_unique<hardware::Sgdma>(2, hardware::Sgdma::S2MM);
+    if (!masterCtrlDma2_.dmaHandle) {
+        FWLOG_ERROR("dma2 dmaHandle make failed!");
+    }
+
+    masterCtrlDma2_.ps_phyaddr = MASTER_CTRL_DMA_BASE + MASTER_CTRL_DMA2_BUF_ADDR;
+    masterCtrlDma2_.ddr_size   = MASTER_CTRL_DMA2_BUF_SIZE;
+    masterCtrlDma2_.unit_size  = MASTER_CTRL_DMA_UNIT_SIZE;
+
+    masterCtrlDma2_.recvRingBuf = std::make_unique<mode::FpgaBuf>((int *)masterCtrlDma2_.ps_phyaddr, (long long)masterCtrlDma2_.ddr_size, masterCtrlDma2_.unit_size);
+    if (!masterCtrlDma2_.recvRingBuf) {
+        FWLOG_ERROR("dma2 recvRingBuf make failed!");
+    }
+
+    masterCtrlDma2_.virtual_addr = hardware::MapAddrPhy2Vir(masterCtrlDma2_.ps_phyaddr, masterCtrlDma2_.ddr_size);
 
     SetDmaInitFpgaReg();
 
@@ -77,8 +113,16 @@ ComputeDeviceCtrl::~ComputeDeviceCtrl()
     sn.clear();
     status = DEVICE_STATUS_UNKNOW;
 
-    if (virtual_addr) {
-        hardware::UnMapAddrPhy2Vir(virtual_addr, ddr_size_);
+    if (masterCtrlDma0_.virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(masterCtrlDma0_.virtual_addr, masterCtrlDma0_.ddr_size);
+    }
+
+    if (masterCtrlDma1_.virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(masterCtrlDma1_.virtual_addr, masterCtrlDma1_.ddr_size);
+    }
+
+    if (masterCtrlDma2_.virtual_addr) {
+        hardware::UnMapAddrPhy2Vir(masterCtrlDma2_.virtual_addr, masterCtrlDma2_.ddr_size);
     }
     
 }
@@ -159,9 +203,13 @@ int ComputeDeviceCtrl::Open()
 int ComputeDeviceCtrl::Close()
 {
     MasterCtrlThreadQuite_ = true;
-    MasterCtrlDmaRecvThreadQuite_ = true;
+    MasterCtrlDma0RecvThreadQuite_ = true;
+    MasterCtrlDma1RecvThreadQuite_ = true;
+    MasterCtrlDma2RecvThreadQuite_ = true;
     DestoryThread(MasterCtrlThread_);
-    DestoryThread(MasterCtrlDmaRecvThread_);
+    DestoryThread(MasterCtrlDma0RecvThread_);
+    DestoryThread(MasterCtrlDma1RecvThread_);
+    DestoryThread(MasterCtrlDma2RecvThread_);
 
     FWLOG_INFO("Start release compute device Master Ctrl Resources.");
     return 0;
@@ -278,11 +326,11 @@ void ComputeDeviceCtrl::MasterCtrlThread(void)
 
 
 /**
- * @brief 主控板DMA接收线程
+ * @brief 主控板DMA0接收线程
  */
-void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
+void ComputeDeviceCtrl::MasterCtrlDma0RecvThread(void)
 {   
-    FWLOG_INFO("MasterCtrlDmaRecvThread Enter!");
+    FWLOG_INFO("MasterCtrlDma0RecvThread Enter!");
     int ret = 0;
     int inc = 0;
     dma_info_packet info;
@@ -290,45 +338,45 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
 
     UpperDataProtocolType_t protocolData = {};
 
-    ret = dmaHandle_->Init();
+    ret = masterCtrlDma0_.dmaHandle->Init();
     if (ret < 0) {
-        FWLOG_ERROR("MasterCtrlDmaRecvThread DMA init failed");
-        MasterCtrlDmaRecvThreadQuite_ = true;
+        FWLOG_ERROR("MasterCtrlDma0RecvThread DMA init failed");
+        MasterCtrlDma0RecvThreadQuite_ = true;
         return ;
     } else {
-        FWLOG_INFO("Dma init is ok!");
+        FWLOG_INFO("Dma0 init is ok!");
     }
 
-    recvRingBuf_->Reset();
-    dmaHandle_->NewDmaInfo(&info, 0);
-    int * productor_addr = recvRingBuf_->GetProductorAddr();
+    masterCtrlDma0_.recvRingBuf->Reset();
+    masterCtrlDma0_.dmaHandle->NewDmaInfo(&info, 0);
+    int * productor_addr = masterCtrlDma0_.recvRingBuf->GetProductorAddr();
 
-    dmaHandle_->InsertEntry(&info, productor_addr, recvRingBuf_->GetUnitSize());
-    info.entry_num = recvRingBuf_->GetCapacity();
+    masterCtrlDma0_.dmaHandle->InsertEntry(&info, productor_addr, masterCtrlDma0_.recvRingBuf->GetUnitSize());
+    info.entry_num = masterCtrlDma0_.recvRingBuf->GetCapacity();
 
-    int last_dma_count = dmaHandle_->GetRecvCount();
+    int last_dma_count = masterCtrlDma0_.dmaHandle->GetRecvCount();
 
-    dmaHandle_->SendDmaInfo(&info);
+    masterCtrlDma0_.dmaHandle->SendDmaInfo(&info);
 
 
-    while (!MasterCtrlDmaRecvThreadQuite_)
+    while (!MasterCtrlDma0RecvThreadQuite_)
     {
-        ret = dmaHandle_->SelectBlock();
+        ret = masterCtrlDma0_.dmaHandle->SelectBlock();
         if (ret <= 0) {
             continue;
         }
 
-        inc = dmaHandle_->GetRecvCount() - last_dma_count;
-        last_dma_count = dmaHandle_->GetRecvCount();
+        inc = masterCtrlDma0_.dmaHandle->GetRecvCount() - last_dma_count;
+        last_dma_count = masterCtrlDma0_.dmaHandle->GetRecvCount();
 
 #if COMPUTE_DEVICE_CTRL_DEBUG_EN
-        FWLOG_INFO("## Get %d block dma data ##", inc);
+        FWLOG_INFO("## Get %d block dma0 data ##", inc);
 #endif
 
         for(int i = 0; i < inc; i++) { 
-            uint8_t* base = reinterpret_cast<uint8_t*>(virtual_addr);
-            size_t off_bytes = (size_t)recvRingBuf_->GetStartAddr();
-            int bytes_to_copy = recvRingBuf_->GetUnitSize();
+            uint8_t* base = reinterpret_cast<uint8_t*>(masterCtrlDma0_.virtual_addr);
+            size_t off_bytes = (size_t)masterCtrlDma0_.recvRingBuf->GetStartAddr();
+            int bytes_to_copy = masterCtrlDma0_.recvRingBuf->GetUnitSize();
             static long long total = 0;
 
             if (compressDownEn_.load()) {
@@ -341,16 +389,171 @@ void ComputeDeviceCtrl::MasterCtrlDmaRecvThread(void)
             
             total += bytes_to_copy;
 
-            recvRingBuf_->ProductorInc(1);
+            masterCtrlDma0_.recvRingBuf->ProductorInc(1);
         }
 
     }
 
-    dmaHandle_->StopDma();
+    masterCtrlDma0_.dmaHandle->StopDma();
 
-    dmaHandle_->DeInit();
-    FWLOG_INFO("MasterCtrlDmaRecvThread Exit!");
+    masterCtrlDma0_.dmaHandle->DeInit();
+    FWLOG_INFO("MasterCtrlDma0RecvThread Exit!");
 }
+
+
+
+/**
+ * @brief 主控板DMA1接收线程
+ */
+void ComputeDeviceCtrl::MasterCtrlDma1RecvThread(void)
+{   
+    FWLOG_INFO("MasterCtrlDma1RecvThread Enter!");
+    int ret = 0;
+    int inc = 0;
+    dma_info_packet info;
+    int recvCount = 0;
+
+    UpperDataProtocolType_t protocolData = {};
+
+    ret = masterCtrlDma1_.dmaHandle->Init();
+    if (ret < 0) {
+        FWLOG_ERROR("MasterCtrlDma1RecvThread DMA init failed");
+        MasterCtrlDma1RecvThreadQuite_ = true;
+        return ;
+    } else {
+        FWLOG_INFO("Dma1 init is ok!");
+    }
+
+    masterCtrlDma1_.recvRingBuf->Reset();
+    masterCtrlDma1_.dmaHandle->NewDmaInfo(&info, 0);
+    int * productor_addr = masterCtrlDma1_.recvRingBuf->GetProductorAddr();
+
+    masterCtrlDma1_.dmaHandle->InsertEntry(&info, productor_addr, masterCtrlDma1_.recvRingBuf->GetUnitSize());
+    info.entry_num = masterCtrlDma1_.recvRingBuf->GetCapacity();
+
+    int last_dma_count = masterCtrlDma1_.dmaHandle->GetRecvCount();
+
+    masterCtrlDma1_.dmaHandle->SendDmaInfo(&info);
+
+
+    while (!MasterCtrlDma1RecvThreadQuite_)
+    {
+        ret = masterCtrlDma1_.dmaHandle->SelectBlock();
+        if (ret <= 0) {
+            continue;
+        }
+
+        inc = masterCtrlDma1_.dmaHandle->GetRecvCount() - last_dma_count;
+        last_dma_count = masterCtrlDma1_.dmaHandle->GetRecvCount();
+
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+        FWLOG_INFO("## Get %d block dma1 data ##", inc);
+#endif
+
+        for(int i = 0; i < inc; i++) { 
+            uint8_t* base = reinterpret_cast<uint8_t*>(masterCtrlDma1_.virtual_addr);
+            size_t off_bytes = (size_t)masterCtrlDma1_.recvRingBuf->GetStartAddr();
+            int bytes_to_copy = masterCtrlDma1_.recvRingBuf->GetUnitSize();
+            static long long total = 0;
+
+            if (compressDownEn_.load()) {
+                /* 数据发送到 WorkManager */
+                protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
+                protocolData.dmaDataAddr = (char *)(base + off_bytes);
+                protocolData.dmaDataLen = bytes_to_copy;
+                WorkManager::GetInstance()->SetProtocolData(protocolData);
+            }
+            
+            total += bytes_to_copy;
+
+            masterCtrlDma1_.recvRingBuf->ProductorInc(1);
+        }
+
+    }
+
+    masterCtrlDma1_.dmaHandle->StopDma();
+
+    masterCtrlDma1_.dmaHandle->DeInit();
+    FWLOG_INFO("MasterCtrlDma1RecvThread Exit!");
+}
+
+
+
+/**
+ * @brief 主控板DMA2接收线程
+ */
+void ComputeDeviceCtrl::MasterCtrlDma2RecvThread(void)
+{   
+    FWLOG_INFO("MasterCtrlDma2RecvThread Enter!");
+    int ret = 0;
+    int inc = 0;
+    dma_info_packet info;
+    int recvCount = 0;
+
+    UpperDataProtocolType_t protocolData = {};
+
+    ret = masterCtrlDma2_.dmaHandle->Init();
+    if (ret < 0) {
+        FWLOG_ERROR("MasterCtrlDma2RecvThread DMA init failed");
+        MasterCtrlDma2RecvThreadQuite_ = true;
+        return ;
+    } else {
+        FWLOG_INFO("Dma2 init is ok!");
+    }
+
+    masterCtrlDma2_.recvRingBuf->Reset();
+    masterCtrlDma2_.dmaHandle->NewDmaInfo(&info, 0);
+    int * productor_addr = masterCtrlDma2_.recvRingBuf->GetProductorAddr();
+
+    masterCtrlDma2_.dmaHandle->InsertEntry(&info, productor_addr, masterCtrlDma2_.recvRingBuf->GetUnitSize());
+    info.entry_num = masterCtrlDma2_.recvRingBuf->GetCapacity();
+
+    int last_dma_count = masterCtrlDma2_.dmaHandle->GetRecvCount();
+
+    masterCtrlDma2_.dmaHandle->SendDmaInfo(&info);
+
+
+    while (!MasterCtrlDma2RecvThreadQuite_)
+    {
+        ret = masterCtrlDma2_.dmaHandle->SelectBlock();
+        if (ret <= 0) {
+            continue;
+        }
+
+        inc = masterCtrlDma2_.dmaHandle->GetRecvCount() - last_dma_count;
+        last_dma_count = masterCtrlDma2_.dmaHandle->GetRecvCount();
+
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+        FWLOG_INFO("## Get %d block dma2 data ##", inc);
+#endif
+
+        for(int i = 0; i < inc; i++) { 
+            uint8_t* base = reinterpret_cast<uint8_t*>(masterCtrlDma2_.virtual_addr);
+            size_t off_bytes = (size_t)masterCtrlDma2_.recvRingBuf->GetStartAddr();
+            int bytes_to_copy = masterCtrlDma2_.recvRingBuf->GetUnitSize();
+            static long long total = 0;
+
+            if (compressDownEn_.load()) {
+                /* 数据发送到 WorkManager */
+                protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
+                protocolData.dmaDataAddr = (char *)(base + off_bytes);
+                protocolData.dmaDataLen = bytes_to_copy;
+                WorkManager::GetInstance()->SetProtocolData(protocolData);
+            }
+            
+            total += bytes_to_copy;
+
+            masterCtrlDma2_.recvRingBuf->ProductorInc(1);
+        }
+
+    }
+
+    masterCtrlDma2_.dmaHandle->StopDma();
+
+    masterCtrlDma2_.dmaHandle->DeInit();
+    FWLOG_INFO("MasterCtrlDma2RecvThread Exit!");
+}
+
 
 
 
@@ -652,13 +855,32 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
 
     if (cmd == 0x01) {
 
-        computeCtrl->MasterCtrlDmaRecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDmaRecvThread, computeCtrl));
-        if (!computeCtrl->MasterCtrlDmaRecvThread_) {
-            FWLOG_ERROR("Thread MasterCtrlDmaRecvThread create failed!");
-            computeCtrl->MasterCtrlDmaRecvThreadQuite_ = true;
+        computeCtrl->MasterCtrlDma0RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma0RecvThread, computeCtrl));
+        if (!computeCtrl->MasterCtrlDma0RecvThread_) {
+            FWLOG_ERROR("Thread MasterCtrlDma0RecvThread create failed!");
+            computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
             return ;
         } else {
-            computeCtrl->MasterCtrlDmaRecvThreadQuite_ = false;
+            computeCtrl->MasterCtrlDma0RecvThreadQuite_ = false;
+        }
+
+
+        computeCtrl->MasterCtrlDma1RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma1RecvThread, computeCtrl));
+        if (!computeCtrl->MasterCtrlDma1RecvThread_) {
+            FWLOG_ERROR("Thread MasterCtrlDma1RecvThread create failed!");
+            computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
+            return ;
+        } else {
+            computeCtrl->MasterCtrlDma1RecvThreadQuite_ = false;
+        }
+
+        computeCtrl->MasterCtrlDma2RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma2RecvThread, computeCtrl));
+        if (!computeCtrl->MasterCtrlDma2RecvThread_) {
+            FWLOG_ERROR("Thread MasterCtrlDma2RecvThread create failed!");
+            computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
+            return ;
+        } else {
+            computeCtrl->MasterCtrlDma2RecvThreadQuite_ = false;
         }
 
 
@@ -667,8 +889,14 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
         FWLOG_INFO("Master ctrl enable compress down!");
     } else if (cmd == 0x00) {
 
-        computeCtrl->MasterCtrlDmaRecvThreadQuite_ = true;
-        DestoryThread(computeCtrl->MasterCtrlDmaRecvThread_);
+        computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
+        DestoryThread(computeCtrl->MasterCtrlDma0RecvThread_);
+
+        computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
+        DestoryThread(computeCtrl->MasterCtrlDma1RecvThread_);
+
+        computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
+        DestoryThread(computeCtrl->MasterCtrlDma2RecvThread_);
 
         computeCtrl->SetDmaStopFpgaReg();
         computeCtrl->compressDownEn_ = false;
@@ -913,11 +1141,14 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
 void ComputeDeviceCtrl::SetDmaInitFpgaReg()
 {
     int regCnt = 0;
-    for(int ch = 0; ch < 2; ch++)
+    for(int ch = 0; ch < 3; ch++)
     {
         std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
-        regCnt = GetRegistersInPath(path);
+        regCnt += GetRegistersInPath(path);
     }
+
+    std::string path = "/system/InitConfig/mod_seq_0/reg_seq_000";
+    regCnt += GetRegistersInPath(path);
 
     FWLOG_INFO("InitConfig Success regCnt = %d",regCnt);
 }
