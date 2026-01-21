@@ -1,6 +1,5 @@
-#!/bin/bash
 
-FW_APP_HOME_DIR="/home/app/path"            # APP根目录
+FW_APP_HOME_DIR="/run/media/mmcblk1p1/master_ctrl/app"            # APP根目录
 FW_BIN_DIR="${FW_APP_HOME_DIR}/bin"         # 执行文件目录
 FW_CONF_DIR="${FW_APP_HOME_DIR}/config"     # 配置文件目录
 FW_LIB_DIR="${FW_APP_HOME_DIR}/lib"         # 库文件目录

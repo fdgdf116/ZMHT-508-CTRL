@@ -37,7 +37,7 @@ int ConfigManager::ReadNetConfig(NetConfigType_t &config)
 {
     int ret = FW_SUCCESS;
 
-    std::string filePath = NET_CONFIG_FILE_PATH;
+    std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + NET_CONFIG_FILE_PATH;
     std::ifstream file(filePath);
     json json;
     
@@ -99,7 +99,7 @@ int ConfigManager::WriteNetConfig(const NetConfigType_t &config)
 {
     int ret = FW_SUCCESS;
 
-    std::string filePath = NET_CONFIG_FILE_PATH;
+    std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + NET_CONFIG_FILE_PATH;
     std::ofstream outFile(filePath);
     json json;
     
@@ -153,7 +153,7 @@ int ConfigManager::ReadKbCalibFileConfig(KbFileConfigType_t &config)
 {
     int ret = FW_SUCCESS;
 
-    std::string filePath = KB_FILE_CONFIG_PATH;
+    std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + KB_FILE_CONFIG_PATH;
     std::ifstream file(filePath);
     json json;
     
@@ -217,7 +217,7 @@ int ConfigManager::WriteKbCalibFileConfig(const KbFileConfigType_t &config)
 {
     int ret = FW_SUCCESS;
 
-    std::string filePath = KB_FILE_CONFIG_PATH;
+    std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + KB_FILE_CONFIG_PATH;
     std::ofstream outFile(filePath);
     json json;
     

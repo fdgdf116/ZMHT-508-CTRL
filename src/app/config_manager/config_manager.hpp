@@ -15,9 +15,6 @@ using json = nlohmann::json;
 
 #define CONFIG_MANAGER_DEBUG_EN     (0)     /**< 配置管理模块打印 */
 
-#define NET_CONFIG_FILE_PATH        "../config/NetConfig/NetConfig.json"    /**< 网络配置文件路径 */
-#define KB_FILE_CONFIG_PATH         "../config/CalibConfig/KbCalibFile.json"    /**< KB参数配置文件路径 */
-
 /**
  * @brief 上位机网络配置
  */

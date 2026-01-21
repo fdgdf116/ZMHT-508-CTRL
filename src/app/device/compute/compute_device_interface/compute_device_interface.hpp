@@ -48,11 +48,6 @@
 
 #define KB_CALIB_FILE_SIZE                                      (0xE4E1C00)    /**< KB参数文件大小 */
 
-#define KB_CALIB_FILE_PATH                                      "."                     /**< KB文件路径 */
-#define KB_CALIB_FILE1_NAME                                     "KbFile1"               /**< KB文件名称 */
-#define KB_CALIB_FILE2_NAME                                     "KbFile2"               /**< KB文件名称 */
-#define KB_CALIB_FILE3_NAME                                     "KbFile3"               /**< KB文件名称 */
-
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 

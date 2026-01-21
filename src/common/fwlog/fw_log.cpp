@@ -10,6 +10,8 @@
 #include <sstream>
 #include <iomanip>
 
+#include "app_config.h"
+
 #include "fw_log.hpp"
 #include "file_operation.hpp"
 
@@ -40,16 +42,18 @@ FWLog::~FWLog()
 bool FWLog::FWLogInit()
 {
     bool ret = true;
-
+    std::string configFilePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + FWLOG_ZLOG_CONF_FILE;
+    std::string logPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + FWLOG_FILE_SAVE_PATH;
+    
     do {
-        if (!fileExists(FWLOG_ZLOG_CONF_FILE)) {
-            ret = FWLogReloadConfig(FWLOG_ZLOG_CONF_FILE);
+        if (!fileExists(configFilePath.c_str())) {
+            ret = FWLogReloadConfig(configFilePath.c_str());
             if (!ret) {
                 ret = false;
                 break;
             }
             
-            ret = CreateFolder(FWLOG_FILE_SAVE_PATH);
+            ret = CreateFolder(logPath.c_str());
             if (!ret) {
                 ret = false;
                 break;
@@ -59,9 +63,9 @@ bool FWLog::FWLogInit()
             ;
         }
 
-        int rc = dzlog_init(FWLOG_ZLOG_CONF_FILE, "default");
+        int rc = dzlog_init(configFilePath.c_str(), "default");
         if (rc) {
-            fprintf(stderr, "FWLogInit dzlog_init failed, please check file %s.\n", FWLOG_ZLOG_CONF_FILE);
+            fprintf(stderr, "FWLogInit dzlog_init failed, please check file %s.\n", configFilePath.c_str());
             ret = false;
             break;
         }
@@ -84,7 +88,8 @@ bool FWLog::FWLogReloadConfig(const char *configPath)
 {
     bool ret = true;
     char config[1024];
-    std::string path = FWLOG_FILE_SAVE_PATH + std::string("/") + FWLOG_FILE_SAVE_NAME;
+    std::string logPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + FWLOG_FILE_SAVE_PATH;
+    std::string path = logPath + std::string("/") + FWLOG_FILE_SAVE_NAME;
     std::string name = FWLOG_FILE_SAVE_NAME;
 
     do {

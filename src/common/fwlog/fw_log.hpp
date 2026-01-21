@@ -59,13 +59,6 @@
 #include "u_single.h"
 
 /**
- * @todo 这些参数需要根据实际设备路径来定
- */
-#define FWLOG_ZLOG_CONF_FILE        "../config/OtherConfig/zlog.conf"       /**< zlog配置文件路径 */
-#define FWLOG_FILE_SAVE_NAME        "fwlog"                                 /**< zlog日志文件名称 */
-#define FWLOG_FILE_SAVE_PATH        "./log"                                 /**< zlog日志文件路径 */
-
-/**
  * @brief 日志等级枚举
  */
 typedef enum FwLogLevelType_e {

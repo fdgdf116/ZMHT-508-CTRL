@@ -1162,7 +1162,8 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
  */
 int ComputeDeviceSave::GetRegistersInPath(const std::string& base_path, char * msg_data)
 {
-    HardwareXml x_hw(SAVE_BOARD_XML_PATH);
+    std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + SAVE_BOARD_XML_PATH; 
+    HardwareXml x_hw(xmlPath.c_str());
 
     FWLOG_INFO("Get xml path: %s", base_path.c_str());
 

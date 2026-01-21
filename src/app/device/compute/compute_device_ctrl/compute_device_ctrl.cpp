@@ -1026,7 +1026,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
 int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
 {
-    HardwareXml x_hw(MASTER_CTRL_BOARD_XML_PTAH);
+    std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + MASTER_CTRL_BOARD_XML_PTAH;
+    HardwareXml x_hw(xmlPath.c_str());
 
     FWLOG_INFO("Get xml path: %s", base_path.c_str());
 
