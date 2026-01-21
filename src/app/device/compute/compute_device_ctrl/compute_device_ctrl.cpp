@@ -42,6 +42,8 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
     
     compressDownEn_ = false;
 
+    telemetryData = {0};
+
     dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(MASTER_CTRL_PRO_DATA_QUEUE_SIZE);
     if (!dataQueue_) {
         FWLOG_ERROR("dataQueue_ make failed!");
