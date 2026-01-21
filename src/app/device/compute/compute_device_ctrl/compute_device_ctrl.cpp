@@ -804,18 +804,24 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
             case CTRL_CMD_POWER_INTERFACE_1: {
                 computeCtrl->masterCtrlGpioList_.interface1_power->ZynqGpioSetValue(value);
 
+                /* 设置接口板上下电状态，用于遥测回复 */
+                computeCtrl->telemetryData.interface1_status = cmd;
                 FWLOG_INFO("Interface 1 set %d value success!", value);
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_2: {
                 computeCtrl->masterCtrlGpioList_.interface2_power->ZynqGpioSetValue(value);
 
+                /* 设置接口板上下电状态，用于遥测回复 */
+                computeCtrl->telemetryData.interface2_status = cmd;
                 FWLOG_INFO("Interface 2 set %d value success!", value);
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_3: {
                 computeCtrl->masterCtrlGpioList_.interface3_power->ZynqGpioSetValue(value);
 
+                /* 设置接口板上下电状态，用于遥测回复 */
+                computeCtrl->telemetryData.interface3_status = cmd;
                 FWLOG_INFO("Interface 3 set %d value success!", value);
                 break;
             }
@@ -831,6 +837,8 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
             case CTRL_CMD_POWER_AI:
                 computeCtrl->masterCtrlGpioList_.ai_power->ZynqGpioSetValue(value);
 
+                /* 设置接口板上下电状态，用于遥测回复 */
+                computeCtrl->telemetryData.ai_status = cmd;
                 FWLOG_INFO("Ai board set %d value success!", value);
                 break;
 
@@ -934,7 +942,7 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
     /**
      * @note 遥测数据总长12字节,去除头2个字节,因此len长度应该是10
      */
-    const uint8_t cmdLen = 10;
+    const uint8_t cmdLen = 14;
 
     uint8_t crc = 0;
     int crcOffset = 0;
@@ -950,7 +958,11 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         MasterCtrlTelemetryType_t telemetry = {
             .crc_status = 0,
             .photo_power_status = computeCtrl->telemetryData.photo_power_status,
-            .save_power_status = computeCtrl->telemetryData.save_power_status
+            .save_power_status = computeCtrl->telemetryData.save_power_status,
+            .interface1_status = computeCtrl->telemetryData.interface1_status,
+            .interface2_status = computeCtrl->telemetryData.interface2_status,
+            .interface3_status = computeCtrl->telemetryData.interface3_status,
+            .ai_status = computeCtrl->telemetryData.ai_status
         };
 
         memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
@@ -981,6 +993,14 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         pos += sizeof(uint8_t);
         memcpy(telemetryBuf + pos, &telemetry.save_power_status, sizeof(uint8_t));
         pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &telemetry.interface1_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);      
+        memcpy(telemetryBuf + pos, &telemetry.interface2_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &telemetry.interface3_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &telemetry.ai_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);          
 
         crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
         memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));

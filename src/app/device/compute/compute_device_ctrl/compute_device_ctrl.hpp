@@ -48,6 +48,10 @@ typedef struct MasterCtrlTelemetryType_t {
     uint8_t crc_status;                     /**< 遥测校验 */
     uint8_t photo_power_status;             /**< 相机上下电状态 */
     uint8_t save_power_status;              /**< 存储板上下电状态 */
+    uint8_t interface1_status;              /**< 接口板1上下电状态 */
+    uint8_t interface2_status;              /**< 接口板2上下电状态 */
+    uint8_t interface3_status;              /**< 接口板3上下电状态 */
+    uint8_t ai_status;                      /**< AI板上下电状态 */ 
 }MasterCtrlTelemetryType_t;
 
 /**
