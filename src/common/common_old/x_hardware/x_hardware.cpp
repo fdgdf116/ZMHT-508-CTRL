@@ -6,15 +6,7 @@
 #define DEBUG_X86_REG 1
 #define DEBUG_X86 0
 
-#ifdef DEBUG_X86
-static const char *frame_conf = "../config/OtherConfig/ThoughRegBoard1.xml";
-#elif DEBUG_X86_REG
-static const char *frame_conf = "../config/OtherConfig/ThoughRegBoard1.xml";	// TODO: 暂时使用相对路径，系统定型后使用绝对路径
-#else
-static const char *frame_conf = "hardware.xml";
-#endif
-
-HardwareXml::HardwareXml()
+HardwareXml::HardwareXml(const char *xmlPath) : frame_conf(xmlPath)
 {
 	xml_ = new XmlInterface(frame_conf);
 	File file;
@@ -162,5 +154,3 @@ int HardwareXml::GetChannelNum()
 
 	return num;
 }
-
-IMPLEMENT_SINGLETON(HardwareXml);

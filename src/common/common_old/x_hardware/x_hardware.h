@@ -1,6 +1,5 @@
 #ifndef XMLPRASE_HW_CONF_H_
 #define XMLPRASE_HW_CONF_H_
-#include "u_single.h"
 #include "xml_interface.h"
 #include "u_thread.h"
 #include <string>
@@ -9,7 +8,7 @@ using namespace std;
 
 class HardwareXml {
 public:
-	HardwareXml();
+	HardwareXml(const char *xmlPath);
 	~HardwareXml();
 	bool IsValid();
 	int GetContentByInt(const char *XpathNode , int* value);
@@ -24,7 +23,7 @@ public:
 private:
 	XmlInterface *xml_;
 	Mutex mutex_;
-	DECLARE_SINGLETON(HardwareXml);
+	const char *frame_conf;
 };
 
 #endif /* XMLPRASE_SEND_CONF_H_ */

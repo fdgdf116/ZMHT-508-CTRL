@@ -1004,16 +1004,13 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
 int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
 {
-    HardwareXml* x_hw = HardwareXml::GetInstance();
-    if (!x_hw) {
-        FWLOG_ERROR("Get hardware xml instance failed!");
-        return -1;
-    }
+    HardwareXml x_hw(MASTER_CTRL_BOARD_XML_PTAH);
+
     FWLOG_INFO("Get xml path: %s", base_path.c_str());
 
     int sent_count = 0;
     int ret = 0, num = 100;
-    ret |= x_hw->GetAttributeByInt(base_path.data(), "num", &num);
+    ret |= x_hw.GetAttributeByInt(base_path.data(), "num", &num);
 
     FWLOG_INFO("Get num: %d", num);
     if (ret != 0) {
@@ -1031,11 +1028,11 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
         std::string name;
         
         ret = 0;
-        ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
-        ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+        ret |= x_hw.GetAttributeByString(path.data(), "name", &name);
+        ret |= x_hw.GetAttributeByInt(path.data(), "delay", &delay);
 
-        ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
-        ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+        ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
+        ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
 
         do {
             int fd = open("/dev/mem",O_RDWR);
@@ -1079,7 +1076,7 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
     // 如果数字索引没找到，尝试获取子节点列表
     if (sent_count == 0) {
         std::list<std::string> reg_nodes;
-        if (x_hw->GetChildList((char*)base_path.c_str(), &reg_nodes) == 0) {
+        if (x_hw.GetChildList((char*)base_path.c_str(), &reg_nodes) == 0) {
             for (const auto& node : reg_nodes) {
                 std::string path = base_path + "/" + node;
                 
@@ -1089,11 +1086,11 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
                 std::string name;
                 
                 int ret = 0;
-                ret |= x_hw->GetAttributeByString(path.data(), "name", &name);
-                ret |= x_hw->GetAttributeByInt(path.data(), "delay", &delay);
+                ret |= x_hw.GetAttributeByString(path.data(), "name", &name);
+                ret |= x_hw.GetAttributeByInt(path.data(), "delay", &delay);
 
-                ret |= x_hw->GetAttributeByInt64(path.data(), "addr", &addr);
-                ret |= x_hw->GetAttributeByInt(path.data(), "val", &val);
+                ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
+                ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
 
                 do {
                     int fd = open("/dev/mem",O_RDWR);

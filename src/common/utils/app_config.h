@@ -20,6 +20,9 @@
 #define UPPER_COMM_TYPE_NAME                    "Upper_Comm"            /**< 上位机通信类型名称 */
 #define GEOSUN_POS_TYPE_NAME                    "Geosun_Pos"            /**< 际上惯导类型名称 */
 
+#define SAVE_BOARD_XML_PATH                     "../config/OtherConfig/SaveRegBoard.xml"        /**< 存储板XML文件路径 */
+#define MASTER_CTRL_BOARD_XML_PTAH              "../config/OtherConfig/MasterCtrlRegBoard.xml"  /**< 主控板XML文件路径 */
+
 
 #define HOST_NET_INTERFACE_NAME                 "eth0"                  /**< 主机网卡名称 */
 
