@@ -90,7 +90,6 @@ bool FWLog::FWLogReloadConfig(const char *configPath)
     char config[1024];
     std::string logPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + FWLOG_FILE_SAVE_PATH;
     std::string path = logPath + std::string("/") + FWLOG_FILE_SAVE_NAME;
-    std::string name = FWLOG_FILE_SAVE_NAME;
 
     do {
 
@@ -107,7 +106,7 @@ bool FWLog::FWLogReloadConfig(const char *configPath)
             "[rules]\n"
             "*.*    >stdout; simple\n"
             "*.*    \"%s.log\", 1MB * 10 ~ \"%s.log.#r\"; simple\n",
-            path.c_str(), name.c_str()
+            path.c_str(), path.c_str()
         );
 
 
