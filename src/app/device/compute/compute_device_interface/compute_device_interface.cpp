@@ -708,9 +708,9 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_TEL);
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长12字节, 2+2+1+1+2+46+2
+     * @note 遥测数据总长53字节, 2+1+1+2+46+1
      */
-    const uint8_t cmdLen = 56;
+    const uint8_t cmdLen = 53;
     uint8_t crc = 0;
     
     uint32_t CL0_Traffic = 0;
