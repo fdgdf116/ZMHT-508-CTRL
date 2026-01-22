@@ -186,6 +186,14 @@ private:
      */
     int MasterCtrlGpioInit(void);
 
+    /**
+     * @brief 接口板复位
+     * @note 接口板上下电C2C会断开,需要重新复位接口板
+     * @param [in] interfaceId: 接口板ID, 0-2
+     * @return 参考app_config.h错误码定义
+     */
+    int MasterCtrlResetInterfaceBoard(int interfaceId);
+
 
     /**
      * @brief 主控板风扇控制

@@ -731,6 +731,51 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
 }
 
 
+/**
+ * @brief 接口板复位
+ * @note 接口板上下电C2C会断开,需要重新复位接口板
+ * @param [in] interfaceId: 接口板ID, 0-2
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+
+        if (interfaceId != 0 && interfaceId != 1 && interfaceId != 2) {
+            FWLOG_ERROR("Invalid param, interface id mast [0 - 2]!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        auto FpgaMan = hardware::FpgaMan::GetInstance();
+        if (!FpgaMan) {
+            FWLOG_ERROR("Can't get fpgaman instance");
+            ret = FW_ERROR;
+            break;
+        }
+        
+        FpgaMan->WriteFpga((0x10 + interfaceId) * 4, 0);
+        usleep(1000 * 100);
+
+        FpgaMan->WriteFpga((0x10 + interfaceId) * 4, 1);
+        usleep(1000 * 100);
+
+        FpgaMan->WriteFpga((0x20 + interfaceId) * 4, 0);
+        usleep(1000 * 100);
+
+        FpgaMan->WriteFpga((0x20 + interfaceId) * 4, 1);
+        usleep(1000 * 100);
+
+        FWLOG_INFO("Master ctrl reset interface %d .", interfaceId + 1);
+    } while (0);
+
+    return ret;
+}
+
+
+
 
 /**
  * @brief 主控板风扇控制
@@ -761,9 +806,12 @@ int ComputeDeviceCtrl::MasterCtrlFanCtrl(int speed)
         memcpy((void *)master_ctrl_fan, &fanSpeed, sizeof(int));
         FWLOG_INFO("Master ctrl set fan speed %d success!", fanSpeed);
 
-        hardware::UnMapAddrPhy2Vir(master_ctrl_fan, sizeof(uint32_t));
 
     } while (0);
+
+    if (master_ctrl_fan) {
+        hardware::UnMapAddrPhy2Vir(master_ctrl_fan, sizeof(uint32_t));
+    }
 
     return ret;
 }
@@ -804,6 +852,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
             case CTRL_CMD_POWER_INTERFACE_1: {
                 computeCtrl->masterCtrlGpioList_.interface1_power->ZynqGpioSetValue(value);
 
+                /* 如果重新上下电,需要复位接口板 */
+                if (cmd == 0xFF) {
+                    computeCtrl->MasterCtrlResetInterfaceBoard(0);
+                }
+
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.interface1_status = cmd;
                 FWLOG_INFO("Interface 1 set %d value success!", value);
@@ -812,6 +865,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
             case CTRL_CMD_POWER_INTERFACE_2: {
                 computeCtrl->masterCtrlGpioList_.interface2_power->ZynqGpioSetValue(value);
 
+                /* 如果重新上下电,需要复位接口板 */
+                if (cmd == 0xFF) {
+                    computeCtrl->MasterCtrlResetInterfaceBoard(1);
+                }
+
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.interface2_status = cmd;
                 FWLOG_INFO("Interface 2 set %d value success!", value);
@@ -819,6 +877,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
             }
             case CTRL_CMD_POWER_INTERFACE_3: {
                 computeCtrl->masterCtrlGpioList_.interface3_power->ZynqGpioSetValue(value);
+
+                /* 如果重新上下电,需要复位接口板 */
+                if (cmd == 0xFF) {
+                    computeCtrl->MasterCtrlResetInterfaceBoard(2);
+                }
 
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.interface3_status = cmd;
