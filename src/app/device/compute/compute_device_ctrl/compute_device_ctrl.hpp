@@ -229,7 +229,7 @@ private:
     static void MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, void *userData);
 
     
-    static int GetRegistersInPath(const std::string& base_path);
+    static int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
 
     /**
      * @brief 设置FPGA寄存器 初始化DMA 

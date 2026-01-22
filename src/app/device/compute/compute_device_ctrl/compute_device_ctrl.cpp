@@ -1087,9 +1087,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 }
 
 
-int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
+int ComputeDeviceCtrl::GetRegistersInPath(const std::string xmlPath, const std::string& base_path)
 {
-    std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + MASTER_CTRL_BOARD_XML_PTAH;
     HardwareXml x_hw(xmlPath.c_str());
 
     FWLOG_INFO("Get xml path: %s", base_path.c_str());
@@ -1223,15 +1222,17 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string& base_path)
  */
 void ComputeDeviceCtrl::SetDmaInitFpgaReg()
 {
+    std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + MASTER_CTRL_BOARD_XML_PTAH;
+    
     int regCnt = 0;
     for(int ch = 0; ch < 3; ch++)
     {
         std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
-        regCnt += GetRegistersInPath(path);
+        regCnt += GetRegistersInPath(xmlPath, path);
     }
 
     std::string path = "/system/InitConfig/mod_seq_0/reg_seq_000";
-    regCnt += GetRegistersInPath(path);
+    regCnt += GetRegistersInPath(xmlPath, path);
 
     FWLOG_INFO("InitConfig Success regCnt = %d",regCnt);
 }
@@ -1241,8 +1242,9 @@ void ComputeDeviceCtrl::SetDmaInitFpgaReg()
  */
 void ComputeDeviceCtrl::SetDmaStartFpgaReg(){
     int regCnt = 0;
+    std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + MASTER_CTRL_BOARD_XML_PTAH;
 
-    regCnt = GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0");
+    regCnt = GetRegistersInPath(xmlPath, "/system/StartSystem/mod_seq_2/reg_seq_0");
 
     FWLOG_INFO("StartSystem mod_seq_2 Success regCnt = %d",regCnt);
 
@@ -1254,8 +1256,10 @@ void ComputeDeviceCtrl::SetDmaStartFpgaReg(){
 void ComputeDeviceCtrl::SetDmaStopFpgaReg()
 {
     int regCnt = 0;
+    std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + MASTER_CTRL_BOARD_XML_PTAH;
 
-    regCnt = GetRegistersInPath("/system/StopSystem/mod_seq_0/reg_seq_0");
+
+    regCnt = GetRegistersInPath(xmlPath, "/system/StopSystem/mod_seq_0/reg_seq_0");
 
     FWLOG_INFO("StartSystem mod_seq_1 Success regCnt = %d",regCnt);
 
