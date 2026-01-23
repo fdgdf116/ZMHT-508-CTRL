@@ -1,0 +1,97 @@
+<?xml version='20260122.00_interface_board_3' encoding='utf-8'?>
+<system>
+    <InitConfig name="InitConfig">
+        <mod_seq name="interface_boar" description="interface_boar">
+            <reg_seq_0 name="initialization" description="rst_and_insrc" num="9">
+                <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x12A000000C"/>
+                <reg_2 name="all_rx_en" delay="1" val="0x00000000" addr="0x12A0000038"/> 
+                <reg_3 name="insrc_en" delay="1" val="0x00000000" addr="0x12A0000024"/> 
+                <reg_4 name="insrc_sel" delay="1" val="0x00000000" addr="0x12A0000064"/> 
+                <reg_5 name="insrc_mode" delay="1" val="0x00000000" addr="0x12A000006C"/> 
+                <reg_6 name="insrc_col" delay="1" val="0x000005DC" addr="0x12A0000028"/> 
+                <reg_7 name="line_row" delay="1" val="0x00001388" addr="0x12A0000060"/>
+                <reg_8 name="line_space" delay="1" val="0x00011364" addr="0x12A000002C"/>
+                <reg_9 name="soft_rstn" delay="1" val="0x00000001" addr="0x12A000000C"/>
+            </reg_seq_0>
+            <reg_seq_1 name="master_control_cl0" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000400"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0000404"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0000408"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A000040C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0000410"/>
+            </reg_seq_1>
+            <reg_seq_2 name="ai_cl0" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000800"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0000804"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0000808"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A000080C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0000810"/>
+            </reg_seq_2>
+            <reg_seq_3 name="ai_cl1" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000C00"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0000C04"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0000C08"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A0000C0C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0000C10"/>
+            </reg_seq_3>
+            <reg_seq_4 name="ai_cl2" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001000"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0001004"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0001008"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A000100C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0001010"/>
+            </reg_seq_4>
+            <reg_seq_5 name="storage_cl0" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001400"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0001404"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0001408"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A000140C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0001410"/>
+            </reg_seq_5>
+            <reg_seq_6 name="storage_cl1" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001800"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0001804"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0001808"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A000180C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0001810"/>
+            </reg_seq_6>
+            <reg_seq_7 name="storage_cl2" num="5">
+                <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001C00"/>
+                <reg_2 name="sample_en" delay="1" val="0x00000001" addr="0x12A0001C04"/>
+                <reg_3 name="frame_mask" delay="1" val="0x00000000" addr="0x12A0001C08"/>
+                <reg_4 name="frame_mask_result" delay="1" val="0x00000000" addr="0x12A0001C0C"/>
+                <reg_5 name="pack_length" delay="1" val="0x00000400" addr="0x12A0001C10"/>
+            </reg_seq_7>
+        </mod_seq>
+    </InitConfig>
+
+    <StartSystem name="StartSystem">
+        <reg_seq_0 name="StartSystem" num="9">
+            <reg_1 name="rx_en" delay="1" val="0x00000001" addr="0x12A0000400"/> 
+            <reg_2 name="rx_en" delay="1" val="0x00000001" addr="0x12A0000800"/>
+            <reg_3 name="rx_en" delay="1" val="0x00000001" addr="0x12A0000C00"/>
+            <reg_4 name="rx_en" delay="1" val="0x00000001" addr="0x12A0001000"/>
+            <reg_5 name="rx_en" delay="1" val="0x00000001" addr="0x12A0001400"/>
+            <reg_6 name="rx_en" delay="1" val="0x00000001" addr="0x12A0001800"/>
+            <reg_7 name="rx_en" delay="1" val="0x00000001" addr="0x12A0001C00"/>
+            <reg_8 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000024"/> 
+            <reg_9 name="all_rx_en" delay="1" val="0x00000001" addr="0x12A0000038"/> 
+        </reg_seq_0>
+    </StartSystem>
+
+    <StopSystem name="StopSystem">
+        <reg_seq_0 name="StopSystem" num="11">
+            <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x12A000000C"/>
+            <reg_2 name="all_rx_en" delay="1" val="0x00000000" addr="0x12A0000038"/> 
+            <reg_3 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000400"/> 
+            <reg_4 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000800"/>
+            <reg_5 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000C00"/>
+            <reg_6 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001000"/>
+            <reg_7 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001400"/>
+            <reg_8 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001800"/>
+            <reg_9 name="rx_en" delay="1" val="0x00000000" addr="0x12A0001C00"/>
+            <reg_10 name="rx_en" delay="1" val="0x00000000" addr="0x12A0000024"/> 
+            <reg_11 name="soft_rstn" delay="1" val="0x00000001" addr="0x12A000000C"/>
+        </reg_seq_0>
+    </StopSystem>
+</system>

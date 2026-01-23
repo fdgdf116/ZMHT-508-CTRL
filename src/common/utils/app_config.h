@@ -25,6 +25,10 @@
 
 #define SAVE_BOARD_XML_PATH                     "config/OtherConfig/SaveRegBoard.xml"        /**< 存储板XML文件路径 */
 #define MASTER_CTRL_BOARD_XML_PTAH              "config/OtherConfig/MasterCtrlRegBoard.xml"  /**< 主控板XML文件路径 */
+#define INTERFACE_BOARD_1_XML_PATH              "config/OtherConfig/interfaceRegBoard1.xml"  /**< 接口板1 XML文件路径 */
+#define INTERFACE_BOARD_2_XML_PATH              "config/OtherConfig/interfaceRegBoard2.xml"  /**< 接口板2 XML文件路径 */
+#define INTERFACE_BOARD_3_XML_PATH              "config/OtherConfig/interfaceRegBoard3.xml"  /**< 接口板3 XML文件路径 */
+
 
 #define NET_CONFIG_FILE_PATH                    "config/NetConfig/NetConfig.json"           /**< 网络配置文件路径 */
 #define KB_FILE_CONFIG_PATH                     "config/CalibConfig/KbCalibFile.json"       /**< KB参数配置文件路径 */

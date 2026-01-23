@@ -17,6 +17,7 @@
 #include "misc_tools.hpp"
 #include "config_manager.hpp"
 #include "util.h"
+#include "x_hardware.h"
 
 
 
@@ -1227,7 +1228,8 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
         return ;
     }
 #endif
-    // TODO: Init XML
+
+    //computeInterface->SetInterfaceFpgaInitReg();
         
     computeInterface->powerUpOrDown = true; 
 #undef  MASTER_CTRL_FPGA_REG_BASE
@@ -1300,4 +1302,125 @@ bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
     }
 
     return ret;
+}
+
+
+
+/**
+ * @brief 设置接口板FPGA初始化寄存器
+ */
+void ComputeDeviceInterface::SetInterfaceFpgaInitReg(void)
+{
+    std::string xmlPath = "";
+    std::string xmlFileName = "";
+    int regCnt = 0;
+
+    switch (interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: xmlFileName = INTERFACE_BOARD_1_XML_PATH; break;
+        case DEVICE_ID_IF2_BOARD: xmlFileName = INTERFACE_BOARD_2_XML_PATH; break;
+        case DEVICE_ID_IF3_BOARD: xmlFileName = INTERFACE_BOARD_3_XML_PATH; break;
+        default:                  xmlFileName = INTERFACE_BOARD_1_XML_PATH; break;
+    }
+
+    xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + xmlFileName;
+    
+    for(int ch = 0; ch < 8; ch++)
+    {
+        std::string path = "/system/InitConfig/mod_seq/reg_seq_" + std::to_string(ch);
+        regCnt += GetRegistersInPath(xmlPath, path);
+    }
+
+    FWLOG_INFO("InitConfig Success regCnt = %d",regCnt);
+}
+
+
+
+int ComputeDeviceInterface::GetRegistersInPath(const std::string xmlPath, const std::string& base_path)
+{
+    HardwareXml x_hw(xmlPath.c_str());
+
+    FWLOG_INFO("Get xml path: %s", base_path.c_str());
+
+    int sent_count = 0;
+    int ret = 0, num = 100;
+    ret |= x_hw.GetAttributeByInt(base_path.data(), "num", &num);
+
+    FWLOG_INFO("Get num: %d", num);
+    if (ret != 0) {
+        FWLOG_ERROR("base_path: %s not find", base_path.c_str());
+        return -1;
+    }
+
+    num = num > 100 ? 100 : num;
+    for (int reg_idx = 1; reg_idx <= num; reg_idx++) {  // 假设最多100个寄存器
+        std::string path = base_path + "/reg_" + std::to_string(reg_idx);
+        
+        uint64_t addr = 0;
+        int val = 0;
+        int delay = 0;
+        std::string name;
+        
+        ret = 0;
+        ret |= x_hw.GetAttributeByString(path.data(), "name", &name);
+        ret |= x_hw.GetAttributeByInt(path.data(), "delay", &delay);
+
+        ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
+        ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
+
+        // DevmemWrite(addr, val);
+
+        if (ret != 0) {
+            // 这个索引不存在，停止遍历
+            if (reg_idx > 1) break;  // 至少找到了1个寄存器
+            // log("reg %d not find\r\n", reg_idx);
+            continue;
+        }
+        
+ 
+        FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
+        if (delay > 0) {
+            FWLOG_INFO(" (delay=%dms)", delay);
+            // usleep(delay * 1000);
+        }
+        
+        sent_count++;
+    }
+    
+    // 如果数字索引没找到，尝试获取子节点列表
+    if (sent_count == 0) {
+        std::list<std::string> reg_nodes;
+        if (x_hw.GetChildList((char*)base_path.c_str(), &reg_nodes) == 0) {
+            for (const auto& node : reg_nodes) {
+                std::string path = base_path + "/" + node;
+                
+                unsigned long addr = 0;
+                int val = 0;
+                int delay = 0;
+                std::string name;
+                
+                int ret = 0;
+                ret |= x_hw.GetAttributeByString(path.data(), "name", &name);
+                ret |= x_hw.GetAttributeByInt(path.data(), "delay", &delay);
+
+                ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
+                ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
+
+                // DevmemWrite(addr, val);
+                
+                if (ret == 0) {
+                    // write_register(addr, val);
+                    FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
+                    if (delay > 0) {
+                        FWLOG_INFO(" (delay=%dms)", delay);
+                        // usleep(delay * 1000);
+                    }
+                    
+                    sent_count++;
+                }
+            }
+        }
+    }
+    
+    FWLOG_INFO("Send Total %d regusters", sent_count);
+    return sent_count;
 }

@@ -245,6 +245,13 @@ private:
      */
     static bool SendKBcalib(std::string kbFile, void* dst);
 
+    /**
+     * @brief 设置接口板FPGA初始化寄存器
+     */
+    void SetInterfaceFpgaInitReg(void);
+
+    int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
+
 private:
     
     int index;

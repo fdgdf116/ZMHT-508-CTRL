@@ -65,7 +65,7 @@ inline uint32_t DevmemRead(uint64_t address)
 inline void DevmemWrite(uint64_t address, uint32_t value) 
 {
     char cmd[128];
-    snprintf(cmd, sizeof(cmd), "devmem 0x%016X 32 0x%08X", address, value);
+    snprintf(cmd, sizeof(cmd), "devmem 0x%016" PRIX64 " 32 0x%08X", address, value);
     FWLOG_INFO("Devmem Write cmd:%s", cmd);
     system(cmd);
 }

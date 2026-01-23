@@ -1139,7 +1139,7 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string xmlPath, const std::
     for (int reg_idx = 1; reg_idx <= num; reg_idx++) {  // 假设最多100个寄存器
         std::string path = base_path + "/reg_" + std::to_string(reg_idx);
         
-        unsigned long addr = 0;
+        uint64_t addr = 0;
         int val = 0;
         int delay = 0;
         std::string name;
