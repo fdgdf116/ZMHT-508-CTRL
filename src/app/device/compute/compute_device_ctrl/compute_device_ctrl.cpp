@@ -742,6 +742,10 @@ int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
 {
 #define MASTER_CTRL_FPGA_REG_BASE                  (0xA0010000)     /**< 主控板FPGA寄存器基地址 */
     int ret = FW_SUCCESS;
+    uint64_t intf_rstn_reg = 0;
+    uint64_t c2c_aresetn_reg = 0;
+    uint64_t pma_init_reg = 0;
+    uint64_t rst_pb_reg = 0;
 
     do {
 
@@ -751,17 +755,44 @@ int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
             break;
         }
 
-        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x10 + interfaceId) * 4), 0);
-        usleep(1000 * 500);
+        switch (interfaceId) {
+            case 0: {
+                intf_rstn_reg = MASTER_CTRL_FPGA_REG_BASE + (0x10 * 4);
+                c2c_aresetn_reg = MASTER_CTRL_FPGA_REG_BASE + (0x20 * 4);
+                pma_init_reg = MASTER_CTRL_FPGA_REG_BASE + (0x50 * 4);
+                rst_pb_reg = MASTER_CTRL_FPGA_REG_BASE + (0x51 * 4);
+                break;
+            }
+            case 1: {
+                intf_rstn_reg = MASTER_CTRL_FPGA_REG_BASE + (0x11 * 4);
+                c2c_aresetn_reg = MASTER_CTRL_FPGA_REG_BASE + (0x21 * 4);
+                pma_init_reg = MASTER_CTRL_FPGA_REG_BASE + (0x52 * 4);
+                rst_pb_reg = MASTER_CTRL_FPGA_REG_BASE + (0x53 * 4);
+                break;
+            }
+            case 2: {
+                intf_rstn_reg = MASTER_CTRL_FPGA_REG_BASE + (0x12 * 4);
+                c2c_aresetn_reg = MASTER_CTRL_FPGA_REG_BASE + (0x22 * 4);
+                pma_init_reg = MASTER_CTRL_FPGA_REG_BASE + (0x54 * 4);
+                rst_pb_reg = MASTER_CTRL_FPGA_REG_BASE + (0x55 * 4);
+                break;
+            }
+        }
 
-        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x10 + interfaceId) * 4), 1);
-        usleep(1000 * 200);
+        DevmemWrite(intf_rstn_reg,   0);
+        DevmemWrite(pma_init_reg,    1);
+        DevmemWrite(c2c_aresetn_reg, 0);
+        DevmemWrite(rst_pb_reg,      1);
+        sleep(1);
 
-        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x20 + interfaceId) * 4), 0);
-        usleep(1000 * 500);
-
-        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x20 + interfaceId) * 4), 1);
-        usleep(1000 * 200);
+        DevmemWrite(intf_rstn_reg,   1);
+        sleep(2);
+        DevmemWrite(pma_init_reg,    0);
+        sleep(1);
+        DevmemWrite(c2c_aresetn_reg, 1);
+        sleep(1);
+        DevmemWrite(rst_pb_reg,      0);
+        sleep(1);
 
         FWLOG_INFO("Master ctrl reset interface %d", interfaceId + 1);
     } while (0);
