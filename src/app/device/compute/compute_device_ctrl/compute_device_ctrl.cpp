@@ -12,6 +12,7 @@
 #include "util.h"
 #include "work_manager.hpp"
 #include "x_hardware.h"
+#include "misc_tools.hpp"
 
 #include <thread>
 #include <chrono>
@@ -739,6 +740,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
  */
 int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
 {
+#define MASTER_CTRL_FPGA_REG_BASE                  (0xA0010000)     /**< 主控板FPGA寄存器基地址 */
     int ret = FW_SUCCESS;
 
     do {
@@ -749,28 +751,21 @@ int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
             break;
         }
 
-        auto FpgaMan = hardware::FpgaMan::GetInstance();
-        if (!FpgaMan) {
-            FWLOG_ERROR("Can't get fpgaman instance");
-            ret = FW_ERROR;
-            break;
-        }
-        
-        FpgaMan->WriteFpga((0x10 + interfaceId) * 4, 0);
-        usleep(1000 * 100);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x10 + interfaceId) * 4), 0);
+        usleep(1000 * 500);
 
-        FpgaMan->WriteFpga((0x10 + interfaceId) * 4, 1);
-        usleep(1000 * 100);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x10 + interfaceId) * 4), 1);
+        usleep(1000 * 200);
 
-        FpgaMan->WriteFpga((0x20 + interfaceId) * 4, 0);
-        usleep(1000 * 100);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x20 + interfaceId) * 4), 0);
+        usleep(1000 * 500);
 
-        FpgaMan->WriteFpga((0x20 + interfaceId) * 4, 1);
-        usleep(1000 * 100);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_BASE + ((0x20 + interfaceId) * 4), 1);
+        usleep(1000 * 200);
 
-        FWLOG_INFO("Master ctrl reset interface %d .", interfaceId + 1);
+        FWLOG_INFO("Master ctrl reset interface %d", interfaceId + 1);
     } while (0);
-
+#undef MASTER_CTRL_FPGA_REG_BASE
     return ret;
 }
 
@@ -827,6 +822,8 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
 
+    UpperDataProtocolType_t protocolData = {0};
+
     FWLOG_INFO("The MasterCtrlPower callback enter!");
 
     do {
@@ -857,6 +854,17 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                     computeCtrl->MasterCtrlResetInterfaceBoard(0);
                 }
 
+                /* 给接口板发送上下电信号 */
+                if (cmd == 0xFF) {
+                    protocolData.devId = DEVICE_ID_IF1_BOARD;
+                    protocolData.cmdId = INTERFACE_CMD_POWER_UP;
+                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                } else {
+                    protocolData.devId = DEVICE_ID_IF1_BOARD;
+                    protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
+                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                }
+
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.interface1_status = cmd;
                 FWLOG_INFO("Interface 1 set %d value success!", value);
@@ -868,6 +876,18 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 /* 如果重新上下电,需要复位接口板 */
                 if (cmd == 0xFF) {
                     computeCtrl->MasterCtrlResetInterfaceBoard(1);
+                }
+
+
+                /* 给接口板发送上下电信号 */
+                if (cmd == 0xFF) {
+                    protocolData.devId = DEVICE_ID_IF2_BOARD;
+                    protocolData.cmdId = INTERFACE_CMD_POWER_UP;
+                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                } else {
+                    protocolData.devId = DEVICE_ID_IF2_BOARD;
+                    protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
+                    WorkManager::GetInstance()->SetProtocolData(protocolData);
                 }
 
                 /* 设置接口板上下电状态，用于遥测回复 */
@@ -882,6 +902,18 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 if (cmd == 0xFF) {
                     computeCtrl->MasterCtrlResetInterfaceBoard(2);
                 }
+
+                /* 给接口板发送上下电信号 */
+                if (cmd == 0xFF) {
+                    protocolData.devId = DEVICE_ID_IF3_BOARD;
+                    protocolData.cmdId = INTERFACE_CMD_POWER_UP;
+                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                } else {
+                    protocolData.devId = DEVICE_ID_IF3_BOARD;
+                    protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
+                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                }
+
 
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.interface3_status = cmd;

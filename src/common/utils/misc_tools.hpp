@@ -3,6 +3,9 @@
 
 #include <string.h>
 #include <stdbool.h>
+#include <stdlib.h>
+
+#include "fw_log.hpp"
 
 
 
@@ -22,6 +25,50 @@ inline bool StrContains(const char *str, const char *substr)
     return strstr(str, substr) != NULL;
 }
 
+
+
+
+/**
+ * @brief 执行devmem命令读取物理地址
+ * @param [in] address: 物理地址
+ * @return 读取的值
+ */
+inline uint32_t DevmemRead(uint64_t address) 
+
+{
+    char cmd[128];
+    char buffer[128];
+    uint32_t result = 0;
+    
+    snprintf(cmd, sizeof(cmd), "devmem 0x%016X 32", address);
+    FWLOG_INFO("Devmem Read cmd:%s", cmd);
+    
+    FILE* fp = popen(cmd, "r");
+    if (fp == NULL) {
+        FWLOG_ERROR("devmem read popen failed!:%s", cmd);
+        return 0;
+    }
+    
+    if (fgets(buffer, sizeof(buffer), fp) != NULL) {
+        result = strtoul(buffer, NULL, 0);
+    }
+    
+    pclose(fp);
+    return result;
+}
+
+/**
+ * @brief 执行devmem命令写入物理地址
+ * @param [in] address: 物理地址
+ * @param [in] value: 写入的值
+ */
+inline void DevmemWrite(uint64_t address, uint32_t value) 
+{
+    char cmd[128];
+    snprintf(cmd, sizeof(cmd), "devmem 0x%016X 32 0x%08X", address, value);
+    FWLOG_INFO("Devmem Write cmd:%s", cmd);
+    system(cmd);
+}
 
 
 #endif

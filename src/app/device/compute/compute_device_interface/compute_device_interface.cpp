@@ -61,6 +61,7 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int 
     index = index_;
     isvirtual = isvirtual_;
     posAssistDataTranEn = false;
+    powerUpOrDown = false;
 
 
     /* 获取对应焦面板C2C基地址 */
@@ -176,23 +177,11 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
+
+            { INTERFACE_CMD_POWER_UP,                   &ComputeDeviceInterface::InterfacePowerUp },
+            { INTERFACE_CMD_POWER_DOWN,                 &ComputeDeviceInterface::InterfacePowerDown },
         };
 
-        ret = duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
-        if (ret != 0) {
-            FWLOG_ERROR("hardware::Duart Init failed!");
-            ret = FW_ERROR;
-            break;
-        }
-
-#if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
-        ret = InterfaceKbFileTrans();
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Interface %02x Kb file trans failed!", interfaceId_);
-            ret = FW_ERROR;
-            break;
-        }
-#endif
 
         InterfaceThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfaceThread, this));
         if (!InterfaceThread_) {
@@ -473,6 +462,10 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
     uint32_t value = 0;
 
     do {    
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            return ;
+        }
 
         if (cmd == 0x01) {
 
@@ -546,6 +539,11 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
 
     do {    
 
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            return ;
+        }
+
         if (cmd == 0x01) {  // 01: 面阵图像
             value = 0x02;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
@@ -577,6 +575,11 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
 
 
     do {    
+
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            return ;
+        }
 
         if (cmd == 0x01) { // TDI矫正
             value = 0x11;
@@ -641,6 +644,11 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
 
     do {
+
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            return ;
+        }
 
         ret = computeInterface->GetFrameExtParamWithRatio((InterfaceFrameExtType_e)frameExtRatio, param);
         if (ret != FW_SUCCESS) {
@@ -722,6 +730,11 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     uint16_t CL2_Status = 0;
 
     uint32_t GT_Traffic[7] = {0};
+
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
 
     /* 从指定地址中获取接口板遥测数据 */
     memcpy(&CL0_Traffic, computeInterface->system_ctrl_virtual_addr + 0x3C, sizeof(uint32_t));
@@ -810,6 +823,11 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
     uint32_t value = 0;
     do {    
 
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            return ;
+        }
+
         if (cmd == 0x00) {  // 00: 自行推算
             value = 0;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x14, &value, sizeof(uint32_t));
@@ -845,6 +863,10 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
     char recv[64] = {0};
     int ret = 0;
     
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
 
     if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
         FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
@@ -899,6 +921,11 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
     char recv[64] = {0};
     int ret = 0;
 
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
+
     if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
         FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
         return ;
@@ -947,6 +974,11 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolTy
 
     uint8_t cmd = data.frame.at(8);
     uint32_t value = 0;
+
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
    
     value = cmd;
     memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x1C, &value, sizeof(uint32_t));
@@ -962,6 +994,11 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
     uint32_t value = 0;
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
+
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
 
     if (data.frame.size() < sizeof(GeosunWsRawNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesWsRawSend frame too small: %zu", data.frame.size());
@@ -1006,6 +1043,11 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
     double value = 0;
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
+
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
 
     if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesGnssFormatSend frame too small: %zu", data.frame.size());
@@ -1077,6 +1119,11 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
+
     if (data.frame.size() < sizeof(GeosunPosResultNeedDataType_t)) {
         FWLOG_ERROR("InterfaceMesPosResSend frame too small: %zu", data.frame.size());
         return;
@@ -1120,6 +1167,89 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
     memcpy((char *)computeInterface->pos_data_virtual_addr + 0xBC, &value, sizeof(double));
     value = Posdata.Yaw;
     memcpy((char *)computeInterface->pos_data_virtual_addr + 0xC4, &value, sizeof(double));
+}
+
+
+/**
+ * @brief 电源上电回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, void *userData)
+{
+#define MASTER_CTRL_FPGA_REG_BASE                  (0xA0010000)     /**< 主控板FPGA寄存器基地址 */
+#define WAIT_INTERFACE_RESET_TIMEOUT               (60)             /**< 等待接口板复位超时时间, 单位s */
+
+    FWLOG_INFO("The InterfacePowerUp callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    int ret = FW_SUCCESS;
+    int interfaceNum = 0;
+    uint32_t offset = 0;
+    
+    if (computeInterface->powerUpOrDown == true) {
+        FWLOG_ERROR("The interface %02x is up!", computeInterface->interfaceId_);
+        return ;
+    }
+
+    switch (computeInterface->interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: interfaceNum = 0; break;
+        case DEVICE_ID_IF2_BOARD: interfaceNum = 1; break;
+        case DEVICE_ID_IF3_BOARD: interfaceNum = 2; break;
+        default: interfaceNum = 0; break;
+    }
+
+    for (int i = 0 ; i < WAIT_INTERFACE_RESET_TIMEOUT; i++) {
+        
+        ret = DevmemRead(MASTER_CTRL_FPGA_REG_BASE + ((0x30 + interfaceNum) * 4));
+        if (ret != 0) {
+            FWLOG_INFO("The interface %02x reset success!", computeInterface->interfaceId_);
+            break;
+        }
+        sleep(1);
+    }
+
+    if (ret == 0) {
+        FWLOG_ERROR("The interface %02x reset failed!", computeInterface->interfaceId_);
+        return ;
+    }
+
+    ret = computeInterface->duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
+    if (ret != 0) {
+        FWLOG_ERROR("hardware::Duart Init failed!");
+        return ;
+    }
+
+
+#if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
+    ret = computeInterface->InterfaceKbFileTrans();
+    if (ret != FW_SUCCESS) {
+        FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
+        return ;
+    }
+#endif
+    // TODO: Init XML
+        
+    computeInterface->powerUpOrDown = true; 
+#undef  MASTER_CTRL_FPGA_REG_BASE
+}
+
+/**
+ * @brief 电源下电回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfacePowerDown(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The InterfacePowerDown callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is down!", computeInterface->interfaceId_);
+        return ;
+    }
+
+    computeInterface->powerUpOrDown = false; 
 }
 
 

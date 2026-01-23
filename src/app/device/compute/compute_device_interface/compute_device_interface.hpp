@@ -224,6 +224,20 @@ private:
     static void InterfaceMesPosResSend(UpperDataProtocolType_t &data, void *userData);
 
     /**
+     * @brief 电源上电回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePowerUp(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 电源下电回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfacePowerDown(UpperDataProtocolType_t &data, void *userData);
+
+
+
+    /**
      * @brief 发送KB参数文件到指定地址
      * @param [in] kbFile: KB文件路径
      * @param [in] dst: 目标地址
@@ -271,6 +285,8 @@ private:
     };
 
     bool posAssistDataTranEn;   /**< POS辅助数据传输使能 */
+
+    std::atomic<bool> powerUpOrDown;  /**< 电源上下电状态 true:上电, false:下电 */
 };
 
 
