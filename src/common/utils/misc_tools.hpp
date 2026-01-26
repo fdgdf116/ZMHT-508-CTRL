@@ -7,6 +7,9 @@
 
 #include "fw_log.hpp"
 
+#define DEVMEM_PRINT_DEBUG              (0) /**< Devmem接口调试打印开关 */
+
+
 #ifndef ARRAY_SIZE
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 #endif
@@ -44,7 +47,9 @@ inline uint32_t DevmemRead(uint64_t address)
     uint32_t result = 0;
     
     snprintf(cmd, sizeof(cmd), "devmem 0x%016X 32", address);
+#if DEVMEM_PRINT_DEBUG
     FWLOG_INFO("Devmem Read cmd:%s", cmd);
+#endif
     
     FILE* fp = popen(cmd, "r");
     if (fp == NULL) {
@@ -69,7 +74,9 @@ inline void DevmemWrite(uint64_t address, uint32_t value)
 {
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "devmem 0x%016" PRIX64 " 32 0x%08X", address, value);
+#if DEVMEM_PRINT_DEBUG
     FWLOG_INFO("Devmem Write cmd:%s", cmd);
+#endif
     system(cmd);
 }
 

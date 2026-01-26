@@ -1237,6 +1237,7 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
             FWLOG_INFO("The interface %02x reset success!", computeInterface->interfaceId_);
             break;
         }
+        FWLOG_INFO("Wait interface %02x reset: %d cnt.", computeInterface->interfaceId_, i);
         sleep(1);
     }
 
