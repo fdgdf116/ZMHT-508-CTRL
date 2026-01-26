@@ -1203,7 +1203,7 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
     }
 #endif
 
-    //computeInterface->SetInterfaceFpgaInitReg();
+    computeInterface->SetInterfaceFpgaInitReg();
         
     computeInterface->powerUpOrDown = true; 
 #undef  MASTER_CTRL_FPGA_REG_BASE
