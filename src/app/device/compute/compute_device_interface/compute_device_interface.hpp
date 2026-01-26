@@ -212,6 +212,13 @@ private:
     static void InterfaceSetCameraDebugMode(UpperDataProtocolType_t &data, void *userData);
 
     /**
+     * @brief 设置相机触发模式
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceSetCameraSemMode(UpperDataProtocolType_t &data, void *userData);
+
+
+    /**
      * @brief 外触发行周期固定参数回调
      * @param [in] data: 协议数据
      */

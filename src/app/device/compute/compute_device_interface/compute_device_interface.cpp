@@ -174,6 +174,7 @@ int ComputeDeviceInterface::Open()
 
             { INTERFACE_CMD_SET_CAMERA_EXP,             &ComputeDeviceInterface::InterfaceSetCameraExp },
             { INTERFACE_CMD_SET_CAMERA_DEBUG_MODE,      &ComputeDeviceInterface::InterfaceSetCameraDebugMode },
+            { INTERFACE_CMD_SET_CAMERA_SEM_MODE,        &ComputeDeviceInterface::InterfaceSetCameraSemMode },
 
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
@@ -934,6 +935,79 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
     }
 
     FWLOG_INFO("Set interface (%d) camera (%d) debug mode(%d) success!", computeInterface->interfaceId_, selectCamera, debugMode);
+}
+
+
+/**
+ * @brief 设置相机触发模式
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &data, void *userData)
+{
+   FWLOG_INFO("The InterfaceSetCameraSemMode callback enter!");
+
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+
+    uint8_t selectCamera = data.frame.at(8);
+    uint8_t semMode = data.frame.at(9);
+
+    char cmdBuf[64] = {0};
+    char recv[64] = {0};
+    int ret = 0;
+
+    if (computeInterface->powerUpOrDown == false) {
+        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        return ;
+    }
+
+    if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
+        FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+        return ;
+    }
+
+    if (semMode != 0 && semMode != 1) {
+        FWLOG_ERROR("Invalid sem mode param [%d], 0:Internal Trigger mode, 1:External Trigger mode", semMode);
+        return ;
+    }
+
+    switch (semMode) {
+        case 0: {
+            snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+            break;
+        }
+        case 1: {
+            snprintf(cmdBuf, sizeof(cmdBuf), "sem 4\r");
+            break;
+        }
+        default: {
+            // 默认使用内触发, 实际程序不会执行这里
+            snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+            break;
+        }
+    }
+
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+    FWLOG_INFO("InterfaceSetCameraSemMode Combination cmd:%s", cmdBuf);
+#endif
+
+    computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+
+    ret = computeInterface->duartUnique_->WriteNoBlock(cmdBuf, strlen(cmdBuf));
+    if(ret < 0){
+        FWLOG_ERROR("Duart Send failed %d", ret);
+        return ;
+    }
+
+    memset(recv, 0x00, sizeof(recv));
+    computeInterface->duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
+
+    if(!StrContains(recv, "OK")){
+        FWLOG_ERROR("Duart photo ack error!");
+        return ;
+    }
+
+    FWLOG_INFO("Set interface (%d) camera (%d) sem mode(%d) success!", computeInterface->interfaceId_, selectCamera, semMode);
 }
 
 

@@ -123,6 +123,7 @@ typedef enum InterfaceCtrlCMDIdType_e {
 
     INTERFACE_CMD_SET_CAMERA_EXP                = 0x0600,       /**< 设置相机曝光 */
     INTERFACE_CMD_SET_CAMERA_DEBUG_MODE         = 0x0601,       /**< 设置相机测试模式 */
+    INTERFACE_CMD_SET_CAMERA_SEM_MODE           = 0x0602,       /**< 设置相机触发模式 */
 
     /* 内部命令，用于主控板workmanager内部转发 */
     INTERFACE_CMD_MES_WS_RAW_SEND               = 0x0005,       /**< POS ws原始数据发送 */
