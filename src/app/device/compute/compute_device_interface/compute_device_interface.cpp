@@ -416,17 +416,16 @@ int ComputeDeviceInterface::InterfaceSelectPhoto(int index)
 
 /**
  * @brief 命令发送
+ * @param [in] cmd: 存放命令字符串的指针数组
+ * @param [in] size: 数组大小
  * @return 参考app_config.h错误码定义
  */
-int ComputeDeviceInterface::InterfaceCmdSend()
+int ComputeDeviceInterface::InterfaceCmdSend(const char *cmd[], size_t size)
 {
-#define CMD_NUM 3
-
     int ret = FW_SUCCESS;
-    const char *cmd[CMD_NUM] = {"sem 2\r", "set 100\r", "svm 0\r"};
 
     char recv[128] = {0};
-    for(int i = 0; i < CMD_NUM; i++){
+    for(size_t i = 0; i < size; i++){
         ret = duartUnique_->WriteNoBlock(cmd[i],strlen(cmd[i]));
         if(ret < 0){
             FWLOG_ERROR("Duart Send failed %d", ret);
@@ -867,17 +866,10 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
 
     computeInterface->InterfaceSelectPhoto(selectCamera - 1);
 
-    ret = computeInterface->duartUnique_->WriteNoBlock(cmdBuf, strlen(cmdBuf));
-    if(ret < 0){
-        FWLOG_ERROR("Duart Send failed %d", ret);
-        return ;
-    }
-
-    memset(recv, 0x00, sizeof(recv));
-    computeInterface->duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
-
-    if(!StrContains(recv, "OK")){
-        FWLOG_ERROR("Duart photo ack error!");
+    const char *sendBuf[] = { cmdBuf, "wus\r" };
+    ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+    if (ret != FW_SUCCESS) {
+        FWLOG_ERROR("Set interface camera param failed!");
         return ;
     }
 
@@ -925,17 +917,10 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
 
     computeInterface->InterfaceSelectPhoto(selectCamera - 1);
 
-    ret = computeInterface->duartUnique_->WriteNoBlock(cmdBuf, strlen(cmdBuf));
-    if(ret < 0){
-        FWLOG_ERROR("Duart Send failed %d", ret);
-        return ;
-    }
-
-    memset(recv, 0x00, sizeof(recv));
-    computeInterface->duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
-
-    if(!StrContains(recv, "OK")){
-        FWLOG_ERROR("Duart photo ack error!");
+    const char *sendBuf[] = { cmdBuf, "wus\r" };
+    ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+    if (ret != FW_SUCCESS) {
+        FWLOG_ERROR("Set interface camera param failed!");
         return ;
     }
 
@@ -998,17 +983,10 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
 
     computeInterface->InterfaceSelectPhoto(selectCamera - 1);
 
-    ret = computeInterface->duartUnique_->WriteNoBlock(cmdBuf, strlen(cmdBuf));
-    if(ret < 0){
-        FWLOG_ERROR("Duart Send failed %d", ret);
-        return ;
-    }
-
-    memset(recv, 0x00, sizeof(recv));
-    computeInterface->duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
-
-    if(!StrContains(recv, "OK")){
-        FWLOG_ERROR("Duart photo ack error!");
+    const char *sendBuf[] = { cmdBuf, "wus\r" };
+    ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+    if (ret != FW_SUCCESS) {
+        FWLOG_ERROR("Set interface camera param failed!");
         return ;
     }
 

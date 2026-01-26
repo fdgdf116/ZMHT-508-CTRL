@@ -149,9 +149,11 @@ private:
 
     /**
      * @brief 命令发送
+     * @param [in] cmd: 存放命令字符串的指针数组
+     * @param [in] size: 数组大小
      * @return 参考app_config.h错误码定义
      */
-    int InterfaceCmdSend();
+    int InterfaceCmdSend(const char *cmd[], size_t size);
 
     /**
      * @brief 开始相机采集回调
