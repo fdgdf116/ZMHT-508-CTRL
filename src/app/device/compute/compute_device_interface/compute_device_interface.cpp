@@ -473,6 +473,10 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
             computeInterface->SetInterfaceFpgaStartReg();
 
+/**
+ * @note: 这里暂时不在对相机进行配置,已经全部通过独立命令方式配置
+ */
+#if 0
             computeInterface->InterfaceSelectPhoto(0);
             computeInterface->InterfaceCmdSend();
             usleep(20 * 1000);
@@ -483,6 +487,7 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
             computeInterface->InterfaceSelectPhoto(2);
             computeInterface->InterfaceCmdSend();
+#endif
 
             /**< 开启辅助数据传输 */
             computeInterface->posAssistDataTranEn = true;
