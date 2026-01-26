@@ -99,6 +99,7 @@ int ComputeDeviceSave::Open()
 
         device_.ip = netConfig.save_board.PeerAddr;
         device_.port = netConfig.save_board.PeerCmdPort;
+        device_.peerConnect = nullptr;
 
 
         /* 创建存储板Mongoose轮询线程 */

@@ -94,6 +94,7 @@ int SensorDeviceGeosun::Open()
         } else {
             device_.ip = hostIp;
             device_.port = netConfig.geosun_pos.ListenPosDataPort;
+            device_.peerConnect = nullptr;
         }
 
 
