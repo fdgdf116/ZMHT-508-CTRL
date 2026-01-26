@@ -12,7 +12,7 @@
 
     "AiBoard": {
         "TcpClient": {
-            "PeerAddr": "172.17.250.121",
+            "PeerAddr": "172.17.123.128",
             "PeerPort": {
                 "CmdPort": "8080"
             }
