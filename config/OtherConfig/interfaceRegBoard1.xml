@@ -66,7 +66,7 @@
     </InitConfig>
 
     <StartSystem name="StartSystem">
-        <reg_seq_0 name="StartSystem"  num="9">
+        <reg_seq_0 name="StartSystem"  num="10">
             <reg_1 name="rx_en" delay="1" val="0x00000001" addr="0x10A0000400"/> 
             <reg_2 name="rx_en" delay="1" val="0x00000001" addr="0x10A0000800"/>
             <reg_3 name="rx_en" delay="1" val="0x00000001" addr="0x10A0000C00"/>
@@ -76,22 +76,24 @@
             <reg_7 name="rx_en" delay="1" val="0x00000001" addr="0x10A0001C00"/>
             <reg_8 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000024"/> 
             <reg_9 name="all_rx_en" delay="1" val="0x00000001" addr="0x10A0000038"/> 
+            <reg_10 name="insrc_en" delay="1" val="0x00000001" addr="0x10A0000024"/>
         </reg_seq_0>
     </StartSystem>
 
     <StopSystem name="StopSystem">
-        <reg_seq_0 name="StopSystem" num="11">
+        <reg_seq_0 name="StopSystem" num="12">
             <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x10A000000C"/>
-            <reg_2 name="all_rx_en" delay="1" val="0x00000000" addr="0x10A0000038"/> 
-            <reg_3 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000400"/> 
-            <reg_4 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000800"/>
-            <reg_5 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000C00"/>
-            <reg_6 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001000"/>
-            <reg_7 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001400"/>
-            <reg_8 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001800"/>
-            <reg_9 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001C00"/>
-            <reg_10 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000024"/> 
-            <reg_11 name="soft_rstn" delay="1" val="0x00000001" addr="0x10A000000C"/>
+            <reg_2 name="insrc_en" delay="1" val="0x00000000" addr="0x10A0000024"/>
+            <reg_3 name="all_rx_en" delay="1" val="0x00000000" addr="0x10A0000038"/> 
+            <reg_4 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000400"/> 
+            <reg_5 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000800"/>
+            <reg_6 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000C00"/>
+            <reg_7 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001000"/>
+            <reg_8 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001400"/>
+            <reg_9 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001800"/>
+            <reg_10 name="rx_en" delay="1" val="0x00000000" addr="0x10A0001C00"/>
+            <reg_11 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000024"/> 
+            <reg_12 name="soft_rstn" delay="1" val="0x00000001" addr="0x10A000000C"/>
         </reg_seq_0>
     </StopSystem>
 </system>

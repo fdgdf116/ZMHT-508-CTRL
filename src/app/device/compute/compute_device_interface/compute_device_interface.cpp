@@ -1454,7 +1454,7 @@ int ComputeDeviceInterface::GetRegistersInPath(const std::string xmlPath, const 
         ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
         ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
 
-        // DevmemWrite(addr, val);
+        DevmemWrite(addr, val);
 
         if (ret != 0) {
             // 这个索引不存在，停止遍历
@@ -1492,7 +1492,7 @@ int ComputeDeviceInterface::GetRegistersInPath(const std::string xmlPath, const 
                 ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
                 ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
 
-                // DevmemWrite(addr, val);
+                DevmemWrite(addr, val);
                 
                 if (ret == 0) {
                     // write_register(addr, val);
