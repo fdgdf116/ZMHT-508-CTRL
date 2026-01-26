@@ -470,21 +470,7 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
         if (cmd == 0x01) {
 
-            // 配置CameraLink寄存器，开始记录前将当前焦面板的所有通道配置使能
-            for (int ch = 0; ch < 7; ch++) {
-                // 焦面板3目前定义只有两路相机，通道3和通道6不设置
-                if ((ch == 3 || ch == 6) && data.devId == DEVICE_ID_IF3_BOARD) {
-                    continue;
-                }
-
-                char *channelAddr = (char *)computeInterface->system_ctrl_virtual_addr + ((0 + ch) * 0x400);
-
-                value = 1;
-                memcpy(channelAddr + 0x00, &value, sizeof(uint32_t));
-
-                value = 1024;
-                memcpy(channelAddr + 0x10, &value, sizeof(uint32_t));
-            }
+            computeInterface->SetInterfaceFpgaStartReg();
 
             computeInterface->InterfaceSelectPhoto(0);
             computeInterface->InterfaceCmdSend();
@@ -501,19 +487,7 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
             computeInterface->posAssistDataTranEn = true;
 
         } else {
-
-            // 配置CameraLink寄存器，停止记录前将当前焦面板的所有通道配置失能
-            for (int ch = 0; ch < 7; ch++) {
-                // 焦面板3目前定义只有两路相机，通道3和通道6不设置
-                if ((ch == 3 || ch == 6) && data.devId == DEVICE_ID_IF3_BOARD) {
-                    continue;
-                }
-
-                char *channelAddr = (char *)computeInterface->system_ctrl_virtual_addr + ((0 + ch) * 0x400);
-
-                value = 0;
-                memcpy(channelAddr + 0x00, &value, sizeof(uint32_t));
-            }
+            computeInterface->SetInterfaceFpgaStopReg();
 
             /**< 关闭辅助数据传输 */
             computeInterface->posAssistDataTranEn = false;
@@ -1332,6 +1306,61 @@ void ComputeDeviceInterface::SetInterfaceFpgaInitReg(void)
 
     FWLOG_INFO("InitConfig Success regCnt = %d",regCnt);
 }
+
+
+/**
+ * @brief 设置接口板FPGA 启动传输寄存器
+ */
+void ComputeDeviceInterface::SetInterfaceFpgaStartReg(void)
+{
+    std::string xmlPath = "";
+    std::string xmlFileName = "";
+    int regCnt = 0;
+
+    switch (interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: xmlFileName = INTERFACE_BOARD_1_XML_PATH; break;
+        case DEVICE_ID_IF2_BOARD: xmlFileName = INTERFACE_BOARD_2_XML_PATH; break;
+        case DEVICE_ID_IF3_BOARD: xmlFileName = INTERFACE_BOARD_3_XML_PATH; break;
+        default:                  xmlFileName = INTERFACE_BOARD_1_XML_PATH; break;
+    }
+
+    xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + xmlFileName;
+    
+
+    std::string path = "/system/StartSystem/reg_seq_0";
+    regCnt += GetRegistersInPath(xmlPath, path);
+
+
+    FWLOG_INFO("StartSystem Success regCnt = %d",regCnt);
+}
+
+/**
+ * @brief 设置接口板FPGA 停止传输寄存器
+ */
+void ComputeDeviceInterface::SetInterfaceFpgaStopReg(void)
+{
+    std::string xmlPath = "";
+    std::string xmlFileName = "";
+    int regCnt = 0;
+
+    switch (interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: xmlFileName = INTERFACE_BOARD_1_XML_PATH; break;
+        case DEVICE_ID_IF2_BOARD: xmlFileName = INTERFACE_BOARD_2_XML_PATH; break;
+        case DEVICE_ID_IF3_BOARD: xmlFileName = INTERFACE_BOARD_3_XML_PATH; break;
+        default:                  xmlFileName = INTERFACE_BOARD_1_XML_PATH; break;
+    }
+
+    xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + xmlFileName;
+    
+
+    std::string path = "/system/StopSystem/reg_seq_0";
+    regCnt += GetRegistersInPath(xmlPath, path);
+
+
+    FWLOG_INFO("StopSystem Success regCnt = %d",regCnt);
+}
+
+
 
 
 

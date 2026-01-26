@@ -250,6 +250,17 @@ private:
      */
     void SetInterfaceFpgaInitReg(void);
 
+    /**
+     * @brief 设置接口板FPGA 启动传输寄存器
+     */
+    void SetInterfaceFpgaStartReg(void);
+
+    /**
+     * @brief 设置接口板FPGA 停止传输寄存器
+     */
+    void SetInterfaceFpgaStopReg(void);
+
+
     int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
 
 private:
