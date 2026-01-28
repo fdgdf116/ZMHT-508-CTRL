@@ -1252,6 +1252,7 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
         return ;
     }
 
+    computeInterface->SetInterfaceFpgaInitReg();
 
 #if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
     ret = computeInterface->InterfaceKbFileTrans();
@@ -1260,8 +1261,6 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
         return ;
     }
 #endif
-
-    computeInterface->SetInterfaceFpgaInitReg();
         
     computeInterface->powerUpOrDown = true; 
 #undef  MASTER_CTRL_FPGA_REG_BASE
@@ -1300,6 +1299,7 @@ bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
     FILE *fp = nullptr;
     bool ret = true;
     struct stat st = {};
+    char *fileBuf = nullptr;
 
     do {
         fp = fopen(kbFile.c_str(), "rb");
@@ -1315,22 +1315,46 @@ bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
             break;
         }
 
+        fileBuf = new char[st.st_size];
+        if (!fileBuf) {
+            FWLOG_ERROR("Can't new %d size space!", st.st_size);
+            ret = false;
+            break;
+        }
+
+        memset(fileBuf, 0x0, st.st_size);
+
         if (KB_CALIB_FILE_SIZE != st.st_size) {
             FWLOG_WARN("Kb file size is not match, file(%d) dest(%d)", st.st_size, KB_CALIB_FILE_SIZE);
         }
 
-        // 直接读到目标地址
-        size_t n = std::fread(dst, 1, st.st_size, fp);
+        size_t n = std::fread(fileBuf, 1, st.st_size, fp);
         if (n != st.st_size) {
             FWLOG_ERROR("Read size not match, read size(%d) file size(%d)", n, st.st_size);
             ret = false;
             break;
         }
 
+        // 转换字节序
+        for (size_t i = 0; i < st.st_size; i += 4) {
+            uint8_t temp = fileBuf[i];
+            fileBuf[i] = fileBuf[i+3];
+            fileBuf[i+3] = temp;
+            
+            temp = fileBuf[i+1];
+            fileBuf[i+1] = fileBuf[i+2];
+            fileBuf[i+2] = temp;
+        }
+
+        memcpy(dst, fileBuf, st.st_size);
     } while (0);
 
     if (fp) {
         fclose(fp);
+    }
+
+    if (!fileBuf) {
+        delete fileBuf;
     }
 
     return ret;
