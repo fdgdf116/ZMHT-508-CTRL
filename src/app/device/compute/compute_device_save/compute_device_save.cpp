@@ -258,6 +258,12 @@ void ComputeDeviceSave::SaveMongoosePollThread(void)
                 if (currentTime - lastTime > reconnectInterval) {
                     FWLOG_INFO("Preparing to connect :%s", listenUrl.str().c_str());
 
+                    /* 关闭旧连接（如果存在） */
+                    if (device_.connect != nullptr && device_.connect->is_closing == 0) {
+                        device_.connect->is_closing = 1;
+                        device_.connect = nullptr;
+                    }
+
                     /* Mongoose连接 */
                     device_.connect = mg_connect(&device_.mgr, listenUrl.str().c_str(), SaveMgHandler, this);
                     if (!device_.connect) {
@@ -276,7 +282,15 @@ void ComputeDeviceSave::SaveMongoosePollThread(void)
                 /* 连接超时，重新连接 */
                 if (currentTime - lastTime > 5000) {
                     FWLOG_WARN("Mongoose connection timeout!");
+
+                    /* 超时时标记连接关闭 */
+                    if (device_.connect != nullptr && device_.connect->is_closing == 0) {
+                        device_.connect->is_closing = 1;
+                        device_.connect = nullptr;
+                    }
+
                     device_.connState = CONN_STATE_RECONNECTING;
+                    lastTime = currentTime;
                 }
                 break;
             }
@@ -289,6 +303,8 @@ void ComputeDeviceSave::SaveMongoosePollThread(void)
                 /* 间隔5s重新发起重新连接 */
                 if (currentTime - lastTime > reconnectInterval) {
                     device_.connState = CONN_STATE_DISCONNECTED;
+                    device_.peerConnect = nullptr;
+                    lastTime = currentTime;
                 }
                 break;
             }
@@ -318,6 +334,12 @@ void ComputeDeviceSave::SaveMgHandler(struct mg_connection *c, int ev, void *ev_
 
     if (ev == MG_EV_CONNECT) {
 
+        /* 验证连接对象是否匹配 */
+        if (userPtr->device_.connState != CONN_STATE_CONNECTING) {
+            FWLOG_WARN("AiMgHandler MG_EV_CONNECT: Unexpected state %d", userPtr->device_.connState);
+            return;
+        }
+
         /* 连接到服务端 */
         char remoteAddr[50] = {0};
         mg_straddr(c, remoteAddr, sizeof(remoteAddr));
@@ -330,6 +352,12 @@ void ComputeDeviceSave::SaveMgHandler(struct mg_connection *c, int ev, void *ev_
         userPtr->device_.peerConnect = c;
 
     } else if (ev == MG_EV_READ) {
+        /* 验证连接对象是否为当前活跃连接 */
+        if (c != userPtr->device_.peerConnect) {
+            FWLOG_WARN("AiMgHandler MG_EV_READ: Unexpected connection");
+            return;
+        }
+
         /* 接收数据 */
         struct mg_str *msg = (struct mg_str *)ev_data;
 
@@ -363,11 +391,24 @@ void ComputeDeviceSave::SaveMgHandler(struct mg_connection *c, int ev, void *ev_
         }
 
     } else if (ev == MG_EV_CLOSE) {
-        userPtr->device_.connState = CONN_STATE_RECONNECTING;
-        userPtr->device_.peerConnect = nullptr;
+        /* 验证关闭的连接是否是当前连接 */
+        if (c == userPtr->device_.peerConnect) {
+            FWLOG_INFO("SaveMgHandler MG_EV_CLOSE: Current connection closed");
+            userPtr->device_.connState = CONN_STATE_RECONNECTING;
+            userPtr->device_.peerConnect = nullptr;
+        } else {
+            FWLOG_INFO("SaveMgHandler MG_EV_CLOSE: Old connection closed, ignoring");
+        }
     } else if (ev == MG_EV_ERROR) {
-        userPtr->device_.connState = CONN_STATE_RECONNECTING;
-        userPtr->device_.peerConnect = nullptr;
+        /* 记录错误信息 */
+        char* errorMsg = (char*)ev_data;
+        FWLOG_ERROR("SaveMgHandler MG_EV_ERROR: %s", errorMsg ? errorMsg : "Unknown error");
+
+        /* 验证出错的连接是否是当前连接 */
+        if (c == userPtr->device_.peerConnect) {
+            userPtr->device_.connState = CONN_STATE_RECONNECTING;
+            userPtr->device_.peerConnect = nullptr;
+        }
     }
 }
 
