@@ -2,7 +2,7 @@
 <system>
     <InitConfig name="InitConfig">
         <mod_seq name="interface_boar" description="interface_boar">
-            <reg_seq_0 name="initialization" description="rst_and_insrc" num="10">
+            <reg_seq_0 name="initialization" description="rst_and_insrc" num="11">
                 <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x11A0000008"/>
                 <reg_2 name="all_rx_en" delay="1" val="0x00000000" addr="0x11A0000038"/> 
                 <reg_3 name="insrc_en" delay="1" val="0x00000000" addr="0x11A0000024"/> 
@@ -12,7 +12,8 @@
                 <reg_7 name="line_row" delay="1" val="0x00001388" addr="0x11A0000060"/>
                 <reg_8 name="line_space" delay="1" val="0x00011364" addr="0x11A000002C"/>
                 <reg_9 name="ms_ch_sel" delay="1" val="0x00000000" addr="0x11A000006C"/>
-                <reg_10 name="soft_rstn" delay="1" val="0x00000001" addr="0x11A0000008"/>
+                <reg_10 name="rd_ddr_ready" delay="1" val="0x00000000" addr="0x11A0000070"/>
+                <reg_11 name="soft_rstn" delay="1" val="0x00000001" addr="0x11A0000008"/>
             </reg_seq_0>
             <reg_seq_1 name="master_control_cl0" num="5">
                 <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x11A0000400"/>
@@ -67,22 +68,23 @@
     </InitConfig>
 
     <StartSystem name="StartSystem">
-        <reg_seq_0 name="StartSystem" num="10">
-            <reg_1 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000400"/> 
-            <reg_2 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000800"/>
-            <reg_3 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000C00"/>
-            <reg_4 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001000"/>
-            <reg_5 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001400"/>
-            <reg_6 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001800"/>
-            <reg_7 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001C00"/>
-            <reg_8 name="rx_en" delay="1" val="0x00000000" addr="0x11A0000024"/> 
-            <reg_9 name="all_rx_en" delay="1" val="0x00000001" addr="0x11A0000038"/> 
-            <reg_10 name="insrc_en" delay="1" val="0x00000001" addr="0x11A0000024"/>
+        <reg_seq_0 name="StartSystem" num="11">
+            <reg_1 name="rd_ddr_ready" delay="1" val="0x00000001" addr="0x10A0000070"/>
+            <reg_2 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000400"/> 
+            <reg_3 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000800"/>
+            <reg_4 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000C00"/>
+            <reg_5 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001000"/>
+            <reg_6 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001400"/>
+            <reg_7 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001800"/>
+            <reg_8 name="rx_en" delay="1" val="0x00000001" addr="0x11A0001C00"/>
+            <reg_9 name="rx_en" delay="1" val="0x00000000" addr="0x11A0000024"/> 
+            <reg_10 name="all_rx_en" delay="1" val="0x00000001" addr="0x11A0000038"/> 
+            <reg_11 name="insrc_en" delay="1" val="0x00000001" addr="0x11A0000024"/>
         </reg_seq_0>
     </StartSystem>
 
     <StopSystem name="StopSystem">
-        <reg_seq_0 name="StopSystem" num="12">
+        <reg_seq_0 name="StopSystem" num="13">
             <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x11A0000008"/>
             <reg_2 name="insrc_en" delay="1" val="0x00000000" addr="0x11A0000024"/>
             <reg_3 name="all_rx_en" delay="1" val="0x00000000" addr="0x11A0000038"/> 
@@ -94,7 +96,8 @@
             <reg_9 name="rx_en" delay="1" val="0x00000000" addr="0x11A0001800"/>
             <reg_10 name="rx_en" delay="1" val="0x00000000" addr="0x11A0001C00"/>
             <reg_11 name="rx_en" delay="1" val="0x00000000" addr="0x11A0000024"/> 
-            <reg_12 name="soft_rstn" delay="1" val="0x00000001" addr="0x11A0000008"/>
+            <reg_12 name="rd_ddr_ready" delay="1" val="0x00000000" addr="0x11A0000070"/>  
+            <reg_13 name="soft_rstn" delay="1" val="0x00000001" addr="0x11A0000008"/>
         </reg_seq_0>
     </StopSystem>
 </system>
