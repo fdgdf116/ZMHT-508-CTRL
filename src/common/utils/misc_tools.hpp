@@ -77,7 +77,10 @@ inline void DevmemWrite(uint64_t address, uint32_t value)
 #if DEVMEM_PRINT_DEBUG
     FWLOG_INFO("Devmem Write cmd:%s", cmd);
 #endif
-    system(cmd);
+    int ret = system(cmd);
+    if (ret != 0) {
+        FWLOG_ERROR("Devmem write failed, ret:%d errno:%d:%s", ret, errno, strerror(errno));
+    }
 }
 
 
