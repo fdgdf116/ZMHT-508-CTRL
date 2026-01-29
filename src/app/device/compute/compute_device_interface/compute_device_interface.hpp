@@ -281,10 +281,7 @@ private:
     bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
     int interfaceId_;                     /**< 焦面板ID */
 
-    int *cam1_kb_virtual_addr = NULL;       /**< 相机1 kb文件虚拟地址,用于传输KB文件 */
-    int *cam2_kb_virtual_addr = NULL;       /**< 相机2 kb文件虚拟地址,用于传输KB文件 */
-    int *cam3_kb_virtual_addr = NULL;       /**< 相机3 kb文件虚拟地址,用于传输KB文件 */
-
+    int *cam_kb_virtual_addr = NULL;       /**< 相机 kb文件虚拟地址,用于传输KB文件 */
     int *system_ctrl_virtual_addr = NULL;   /**< 系统控制虚拟地址,用于配置PL端寄存器 */
     int *pos_data_virtual_addr = NULL;      /**< POS辅助数据虚拟地址,用于转发辅助数据 */
 

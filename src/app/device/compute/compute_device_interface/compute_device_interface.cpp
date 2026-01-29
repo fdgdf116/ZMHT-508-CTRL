@@ -87,21 +87,6 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int 
         FWLOG_ERROR("MapAddrPhy2Vir pos data map failed!");
     }
 
-    cam1_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_1_BASE_ADDR, KB_CALIB_1_BASE_SIZE);
-    if (!cam1_kb_virtual_addr) {
-        FWLOG_ERROR("MapAddrPhy2Vir cam1 Kb file map failed!");
-    }
-
-    cam2_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_2_BASE_ADDR, KB_CALIB_2_BASE_SIZE);
-    if (!cam2_kb_virtual_addr) {
-        FWLOG_ERROR("MapAddrPhy2Vir cam2 Kb file map failed!");
-    }
-
-    cam3_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_3_BASE_ADDR, KB_CALIB_3_BASE_SIZE);
-    if (!cam3_kb_virtual_addr) {
-        FWLOG_ERROR("MapAddrPhy2Vir cam3 Kb file map failed!");
-    }
-    
     
     duartUnique_ = std::make_unique<hardware::Duart>(index + 1, isvirtual);
     if (!duartUnique_) {
@@ -127,17 +112,6 @@ ComputeDeviceInterface::~ComputeDeviceInterface()
     sn.clear();
     status = DEVICE_STATUS_UNKNOW;
 
-    if (!cam1_kb_virtual_addr) {
-        hardware::UnMapAddrPhy2Vir(cam1_kb_virtual_addr, KB_CALIB_1_BASE_SIZE);
-    }
-
-    if (!cam2_kb_virtual_addr) {
-        hardware::UnMapAddrPhy2Vir(cam2_kb_virtual_addr, KB_CALIB_2_BASE_SIZE);
-    }
-
-    if (!cam3_kb_virtual_addr) {
-        hardware::UnMapAddrPhy2Vir(cam3_kb_virtual_addr, KB_CALIB_3_BASE_SIZE);
-    }
 
     if (!system_ctrl_virtual_addr) {
         hardware::UnMapAddrPhy2Vir(system_ctrl_virtual_addr, SYSTEM_CTRL_BASE_SIZE);
@@ -324,22 +298,52 @@ int ComputeDeviceInterface::InterfaceKbFileTrans(void)
             };
         }
 
-        if (!SendKBcalib(Cam1KbFilePath.c_str(), (void *)cam1_kb_virtual_addr)) {
+        cam_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_1_BASE_ADDR, KB_CALIB_1_BASE_SIZE);
+        if (!cam_kb_virtual_addr) {
+            FWLOG_ERROR("MapAddrPhy2Vir cam1 Kb file map failed!");
+            break;
+        }
+
+        if (!SendKBcalib(Cam1KbFilePath.c_str(), (void *)cam_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 1 kb calib file failed!");
         } else {
             FWLOG_INFO("Interface send camera 1 kb calib file success!");
         }
 
-        if (!SendKBcalib(Cam2KbFilePath.c_str(), (void *)cam2_kb_virtual_addr)) {
+        if (cam_kb_virtual_addr) {
+            hardware::UnMapAddrPhy2Vir(cam_kb_virtual_addr, KB_CALIB_1_BASE_SIZE);
+        }
+
+        cam_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_2_BASE_ADDR, KB_CALIB_2_BASE_SIZE);
+        if (!cam_kb_virtual_addr) {
+            FWLOG_ERROR("MapAddrPhy2Vir cam2 Kb file map failed!");
+            break;
+        }
+
+        if (!SendKBcalib(Cam2KbFilePath.c_str(), (void *)cam_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 2 kb calib file failed!");
         } else {
             FWLOG_INFO("Interface send camera 2 kb calib file success!");
         }
 
-        if (!SendKBcalib(Cam3KbFilePath.c_str(), (void *)cam3_kb_virtual_addr)) {
+        if (cam_kb_virtual_addr) {
+            hardware::UnMapAddrPhy2Vir(cam_kb_virtual_addr, KB_CALIB_2_BASE_SIZE);
+        }
+
+        cam_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_3_BASE_ADDR, KB_CALIB_3_BASE_SIZE);
+        if (!cam_kb_virtual_addr) {
+            FWLOG_ERROR("MapAddrPhy2Vir cam3 Kb file map failed!");
+            break;
+        }
+
+        if (!SendKBcalib(Cam3KbFilePath.c_str(), (void *)cam_kb_virtual_addr)) {
             FWLOG_WARN("Interface send camera 3 kb calib file failed!");
         } else {
             FWLOG_INFO("Interface send camera 3 kb calib file success!");
+        }
+
+        if (cam_kb_virtual_addr) {
+            hardware::UnMapAddrPhy2Vir(cam_kb_virtual_addr, KB_CALIB_3_BASE_SIZE);
         }
 
     } while (0);
@@ -1353,8 +1357,9 @@ bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
         fclose(fp);
     }
 
-    if (!fileBuf) {
-        delete fileBuf;
+    if (fileBuf) {
+        delete[] fileBuf;
+        fileBuf = nullptr;
     }
 
     return ret;
