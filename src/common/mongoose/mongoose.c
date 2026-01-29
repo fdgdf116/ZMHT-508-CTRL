@@ -3179,12 +3179,12 @@ static void setsockopts(struct mg_connection *c) {
   setsockopt(FD(c), SOL_SOCKET, SO_KEEPALIVE, (char *) &on, sizeof(on));
 #if (defined(ESP32) && ESP32) || (defined(ESP8266) && ESP8266) || \
     defined(__linux__)
-  int idle = 60;
+  int idle = 10;
   setsockopt(FD(c), IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
 #endif
 #if !defined(_WIN32) && !defined(__QNX__)
   {
-    int cnt = 3, intvl = 20;
+    int cnt = 3, intvl = 3;
     setsockopt(FD(c), IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
     setsockopt(FD(c), IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
   }
