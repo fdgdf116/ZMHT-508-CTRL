@@ -101,8 +101,6 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
 
     masterCtrlDma2_.virtual_addr = hardware::MapAddrPhy2Vir(masterCtrlDma2_.ps_phyaddr, masterCtrlDma2_.ddr_size);
 
-    SetDmaInitFpgaReg();
-
 }
 
 /**
@@ -171,6 +169,8 @@ int ComputeDeviceCtrl::Open()
         } else {
             MasterCtrlThreadQuite_ = false;
         }
+
+        SetDmaInitFpgaReg();
 
         ret = MasterCtrlGpioInit();
         if (ret != FW_SUCCESS) {
@@ -1182,27 +1182,7 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string xmlPath, const std::
         ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
         ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
 
-        do {
-            int fd = open("/dev/mem",O_RDWR);
-            if (fd < 0) {
-                FWLOG_ERROR("Open /dev/mem failed!");
-                break;
-            }
-
-            unsigned long aligment_addr = (addr/4096)*4096;
-
-            int* vir_addr = (int*)mmap(NULL,8192,PROT_READ|PROT_WRITE,MAP_SHARED,fd,aligment_addr);
-            if( vir_addr == MAP_FAILED ) {
-                FWLOG_ERROR("mmap failed!");
-                close(fd);
-                break;
-            }
-
-            *(vir_addr + (addr-aligment_addr)/4) = val;
-            close(fd);
-            munmap((void*)vir_addr,8192);
-
-        } while (0);
+        DevmemWrite(addr, val);
 
         if (ret != 0) {
             // 这个索引不存在，停止遍历
@@ -1240,27 +1220,7 @@ int ComputeDeviceCtrl::GetRegistersInPath(const std::string xmlPath, const std::
                 ret |= x_hw.GetAttributeByInt64(path.data(), "addr", &addr);
                 ret |= x_hw.GetAttributeByInt(path.data(), "val", &val);
 
-                do {
-                    int fd = open("/dev/mem",O_RDWR);
-                    if (fd < 0) {
-                        FWLOG_ERROR("Open /dev/mem failed!");
-                        break;
-                    }
-
-                    unsigned long aligment_addr = (addr/4096)*4096;
-
-                    int* vir_addr = (int*)mmap(NULL,8192,PROT_READ|PROT_WRITE,MAP_SHARED,fd,aligment_addr);
-                    if( vir_addr == MAP_FAILED ) {
-                        FWLOG_ERROR("mmap failed!");
-                        close(fd);
-                        break;
-                    }
-
-                    *(vir_addr + (addr-aligment_addr)/4) = val;
-                    close(fd);
-                    munmap((void*)vir_addr,8192);
-
-                } while (0);
+                DevmemWrite(addr, val);
                 
                 if (ret == 0) {
                     // write_register(addr, val);
