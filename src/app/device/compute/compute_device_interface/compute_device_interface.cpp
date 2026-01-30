@@ -1496,7 +1496,7 @@ int ComputeDeviceInterface::GetRegistersInPath(const std::string xmlPath, const 
         FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
         if (delay > 0) {
             FWLOG_INFO(" (delay=%dms)", delay);
-            // usleep(delay * 1000);
+            usleep(delay * 1000);
         }
         
         sent_count++;
@@ -1528,7 +1528,7 @@ int ComputeDeviceInterface::GetRegistersInPath(const std::string xmlPath, const 
                     FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
                     if (delay > 0) {
                         FWLOG_INFO(" (delay=%dms)", delay);
-                        // usleep(delay * 1000);
+                        usleep(delay * 1000);
                     }
                     
                     sent_count++;

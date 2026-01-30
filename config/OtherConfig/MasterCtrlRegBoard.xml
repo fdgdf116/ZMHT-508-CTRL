@@ -5,65 +5,65 @@
             <reg_seq_0 name="ch0" description="original" num="15">
                 <reg_1 name="rx_aurora_rst_pb" delay="10" val="0x00000001" addr="0x00a0010144"/>
                 <reg_2 name="rx_aurora_rst_pb" delay="10" val="0x00000000" addr="0x00a0010144"/>         
-                <reg_3 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000400"/>
-                <reg_4 name="col_invalid_len_inner" delay="0" val="0x0006306" addr="0x00A2000404"/>
-                <reg_5 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000408"/>
-                <reg_6 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200040C"/>
-                <reg_7 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000410"/>
-                <reg_8 name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000414"/>
-                <reg_9 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000418"/>
-                <reg_10 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200041C"/>
-                <reg_11 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000420"/>
-                <reg_12 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000424"/>
-                <reg_13 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000428"/>
-                <reg_14 name="pack_length" delay="0" val="0x00000400" addr="0x00A200042C"/>
-                <reg_15 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000430"/>
+                <reg_3 name="col_valid_len_inner" delay="1" val="0x00004204" addr="0x00A2000400"/>
+                <reg_4 name="col_invalid_len_inner" delay="1" val="0x0006306" addr="0x00A2000404"/>
+                <reg_5 name="src_mode_inner" delay="1" val="0x00000005" addr="0x00A2000408"/>
+                <reg_6 name="src_sel" delay="1" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200040C"/>
+                <reg_7 name="rx_en" delay="1" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000410"/>
+                <reg_8 name="inner_m_axis_tready_config" delay="1" val="0x00000000" addr="0x00A2000414"/>
+                <reg_9 name="stream_in_find_last" delay="1" val="0x00000000" addr="0x00A2000418"/>
+                <reg_10 name="pack_head_en" delay="1" val="0x00000001" addr="0x00A200041C"/>
+                <reg_11 name="logic_chan_num" delay="1" val="0x00000000" addr="0x00A2000420"/>
+                <reg_12 name="timeout_cnt_low" delay="1" val="0x00008000" addr="0x00A2000424"/>
+                <reg_13 name="timeout_cnt_high" delay="1" val="0x00000000" addr="0x00A2000428"/>
+                <reg_14 name="pack_length" delay="1" val="0x00000400" addr="0x00A200042C"/>
+                <reg_15 name="pack_neg_time" delay="1" val="0x00000005" addr="0x00A2000430"/>
             </reg_seq_0>
             <reg_seq_1 name="ch0" description="original" num="13">
-                <reg_1 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000800"/>
-                <reg_2 name="col_invalid_len_inner" delay="0" val="0x0006306" addr="0x00A2000804"/>
-                <reg_3 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000808"/>
-                <reg_4 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200080C"/>
-                <reg_5 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000810"/>
-                <reg_6 name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000814"/>
-                <reg_7 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000818"/>
-                <reg_8 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200081C"/>
-                <reg_9 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000820"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000824"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000828"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200082C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000830"/>
+                <reg_1 name="col_valid_len_inner" delay="1" val="0x00004204" addr="0x00A2000800"/>
+                <reg_2 name="col_invalid_len_inner" delay="1" val="0x0006306" addr="0x00A2000804"/>
+                <reg_3 name="src_mode_inner" delay="1" val="0x00000005" addr="0x00A2000808"/>
+                <reg_4 name="src_sel" delay="1" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200080C"/>
+                <reg_5 name="rx_en" delay="1" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000810"/>
+                <reg_6 name="inner_m_axis_tready_config" delay="1" val="0x00000000" addr="0x00A2000814"/>
+                <reg_7 name="stream_in_find_last" delay="1" val="0x00000000" addr="0x00A2000818"/>
+                <reg_8 name="pack_head_en" delay="1" val="0x00000001" addr="0x00A200081C"/>
+                <reg_9 name="logic_chan_num" delay="1" val="0x00000000" addr="0x00A2000820"/>
+                <reg_10 name="timeout_cnt_low" delay="1" val="0x00008000" addr="0x00A2000824"/>
+                <reg_11 name="timeout_cnt_high" delay="1" val="0x00000000" addr="0x00A2000828"/>
+                <reg_12 name="pack_length" delay="1" val="0x00000400" addr="0x00A200082C"/>
+                <reg_13 name="pack_neg_time" delay="1" val="0x00000005" addr="0x00A2000830"/>
             </reg_seq_1>
             <reg_seq_2 name="ch0" description="original" num="13">
-                <reg_1 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000c00"/>
-                <reg_2 name="col_invalid_len_inner" delay="0" val="0x0006306" addr="0x00A2000c04"/>
-                <reg_3 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000c08"/>
-                <reg_4 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A2000c0C"/>
-                <reg_5 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000c10"/>
-                <reg_6 name="inner_m_axis_tready_config" delay="0" val="0x00000000" addr="0x00A2000c14"/>
-                <reg_7 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000c18"/>
-                <reg_8 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A2000c1C"/>
-                <reg_9 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000c20"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0x00008000" addr="0x00A2000c24"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000c28"/>
-                <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A2000c2C"/>
-                <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000c30"/>
+                <reg_1 name="col_valid_len_inner" delay="1" val="0x00004204" addr="0x00A2000c00"/>
+                <reg_2 name="col_invalid_len_inner" delay="1" val="0x0006306" addr="0x00A2000c04"/>
+                <reg_3 name="src_mode_inner" delay="1" val="0x00000005" addr="0x00A2000c08"/>
+                <reg_4 name="src_sel" delay="1" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A2000c0C"/>
+                <reg_5 name="rx_en" delay="1" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000c10"/>
+                <reg_6 name="inner_m_axis_tready_config" delay="1" val="0x00000000" addr="0x00A2000c14"/>
+                <reg_7 name="stream_in_find_last" delay="1" val="0x00000000" addr="0x00A2000c18"/>
+                <reg_8 name="pack_head_en" delay="1" val="0x00000001" addr="0x00A2000c1C"/>
+                <reg_9 name="logic_chan_num" delay="1" val="0x00000000" addr="0x00A2000c20"/>
+                <reg_10 name="timeout_cnt_low" delay="1" val="0x00008000" addr="0x00A2000c24"/>
+                <reg_11 name="timeout_cnt_high" delay="1" val="0x00000000" addr="0x00A2000c28"/>
+                <reg_12 name="pack_length" delay="1" val="0x00000400" addr="0x00A2000c2C"/>
+                <reg_13 name="pack_neg_time" delay="1" val="0x00000005" addr="0x00A2000c30"/>
             </reg_seq_2>
             <reg_seq_000  num="14">
-                <reg_1  name="col_valid_len_dma" delay="0" val="0x00400000" addr="0x00A200004C"/>
-                <reg_2  name="col_invalid_len_dma" delay="0" val="0x00000002" addr="0x00A2000050"/>
-                <reg_3  name="m_axis_on_config" delay="0" val="0x00000001" addr="0x00A2000054"/>
-                <reg_4  name="byt_ord_adj" delay="0" val="0x00000001" addr="0x00A2000058"/>
-                <reg_5  name="dma_start" delay="0" val="0x00000000" addr="0x00A2000048"/>
-                <reg_6  name="storage_rx_en_all" delay="0" val="0x00000000" addr="0x00A2000040"/>
+                <reg_1  name="col_valid_len_dma" delay="1" val="0x00400000" addr="0x00A200004C"/>
+                <reg_2  name="col_invalid_len_dma" delay="1" val="0x00000002" addr="0x00A2000050"/>
+                <reg_3  name="m_axis_on_config" delay="1" val="0x00000001" addr="0x00A2000054"/>
+                <reg_4  name="byt_ord_adj" delay="1" val="0x00000001" addr="0x00A2000058"/>
+                <reg_5  name="dma_start" delay="1" val="0x00000000" addr="0x00A2000048"/>
+                <reg_6  name="storage_rx_en_all" delay="1" val="0x00000000" addr="0x00A2000040"/>
                 <reg_7  name="soft_reset_n" delay="10" val="0x00000000" addr="0x00A200003C"/>
                 <reg_8  name="soft_reset_n" delay="10" val="0x00000001" addr="0x00A200003C"/>
-                <reg_9  name="rx0_dma_soft_reset" delay="0" val="0x00017006" addr="0x00b1000030"/>
-                <reg_10  name="rx1_dma_soft_reset" delay="0" val="0x00017006" addr="0x00b1010030"/>
-                <reg_11  name="rx2_dma_soft_reset" delay="0" val="0x00017006" addr="0x00b1020030"/>
-                <reg_12 name="rx0_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00b1000030"/>
-                <reg_13 name="rx1_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00b1010030"/>
-                <reg_14 name="rx2_dma_soft_dereset" delay="0" val="0x00017002" addr="0x00b1020030"/>
+                <reg_9  name="rx0_dma_soft_reset" delay="1" val="0x00017006" addr="0x00b1000030"/>
+                <reg_10  name="rx1_dma_soft_reset" delay="1" val="0x00017006" addr="0x00b1010030"/>
+                <reg_11  name="rx2_dma_soft_reset" delay="1" val="0x00017006" addr="0x00b1020030"/>
+                <reg_12 name="rx0_dma_soft_dereset" delay="1" val="0x00017002" addr="0x00b1000030"/>
+                <reg_13 name="rx1_dma_soft_dereset" delay="1" val="0x00017002" addr="0x00b1010030"/>
+                <reg_14 name="rx2_dma_soft_dereset" delay="1" val="0x00017002" addr="0x00b1020030"/>
             </reg_seq_000>
         </mod_seq_0>
     </InitConfig>
@@ -79,10 +79,10 @@
         <mod_seq_0 name="stopSystem">
             <reg_seq_0 num="5">
                 <reg_1 name="reg_write_scratch" delay="10" val="0xdeadbeff" addr="0x00A2000008"/>
-                <reg_2 name="storage_rx_en_all" delay="0" val="0x00000000" addr="0x00A2000040"/>
-                <reg_3 name="storage_dma_start" delay="0" val="0x00000000" addr="0x00A2000048"/>
-                <reg_4 name="soft_reset_n" delay="0" val="0x00000000" addr="0x00A200003C"/>
-                <reg_5 name="soft_reset_n" delay="0" val="0x00000001" addr="0x00A200003C"/>
+                <reg_2 name="storage_rx_en_all" delay="1" val="0x00000000" addr="0x00A2000040"/>
+                <reg_3 name="storage_dma_start" delay="1" val="0x00000000" addr="0x00A2000048"/>
+                <reg_4 name="soft_reset_n" delay="1" val="0x00000000" addr="0x00A200003C"/>
+                <reg_5 name="soft_reset_n" delay="1" val="0x00000001" addr="0x00A200003C"/>
             </reg_seq_0>
         </mod_seq_0>
     </StopSystem>
