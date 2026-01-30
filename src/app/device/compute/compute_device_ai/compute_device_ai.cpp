@@ -185,7 +185,7 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
             case AiDeviceCMDIdType_e::AI_CMD_STATUS_GET: {
 
                 if (!device_.peerConnect) {
-                    FWLOG_ERROR("No connect Ai board, cannot mg_send msg!");
+                    FWLOG_WARN("No connect Ai board, cannot mg_send msg!");
                     ret = FW_ERROR;
                     break;
                 }

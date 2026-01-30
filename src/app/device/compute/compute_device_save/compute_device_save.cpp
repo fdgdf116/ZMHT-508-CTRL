@@ -782,7 +782,7 @@ void ComputeDeviceSave::SaveSubmitProcThread(void)
         }
 
         if (!device_.peerConnect) {
-            FWLOG_ERROR("No connect Save board, Discard this %d command processing!", protocolData.cmdId);
+            FWLOG_WARN("No connect Save board, Discard this %d command processing!", protocolData.cmdId);
             continue;
         } 
 

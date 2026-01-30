@@ -170,7 +170,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_MASTER_CTRL: {
                 ret = ctrlDevice->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Msater ctrl set protocol data failed!");
+                    FWLOG_WARN("Msater ctrl set protocol data failed!");
                 }
                 break;
             }
@@ -178,7 +178,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_SAVE_BOARD: {
                 ret = saveDevice->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Save set protocol data failed!");
+                    FWLOG_WARN("Save set protocol data failed!");
                 }
                 break;
             }
@@ -186,7 +186,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_IF1_BOARD: {
                 ret = interface1Device->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Interface set protocol data failed!");
+                    FWLOG_WARN("Interface set protocol data failed!");
                 }
                 break;
             }
@@ -194,7 +194,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_IF2_BOARD: {
                 ret = interface2Device->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Interface set protocol data failed!");
+                    FWLOG_WARN("Interface set protocol data failed!");
                 }
                 break;
             }
@@ -202,7 +202,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_IF3_BOARD: {
                 ret = interface3Device->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Interface set protocol data failed!");
+                    FWLOG_WARN("Interface set protocol data failed!");
                 }
                 break;
             }
@@ -210,7 +210,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_AI_BOARD: {
                 ret = aiDevice->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("AI set protocol data failed!");
+                    FWLOG_WARN("AI set protocol data failed!");
                 }
 
                 break;
@@ -219,7 +219,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_UPPER: {
                 ret = upperDevice->SetProtocolData(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Upper set protocol data failed!");
+                    FWLOG_WARN("Upper set protocol data failed!");
                 }
 
                 break;
@@ -228,7 +228,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_UPPER_DMA_DATA: {
                 ret = upperDevice->SetProtocolDataDma(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Upper set protocol dma data failed!");
+                    FWLOG_WARN("Upper set protocol dma data failed!");
                 }
 
                 break;
@@ -237,7 +237,7 @@ void WorkManager::WorkManagerRecvThread(void)
             case DeviceIdType_e::DEVICE_ID_UPPER_AI_DATA: {
                 ret = upperDevice->SetProtocolDataAiSlice(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_ERROR("Upper set protocol ai slice data failed!");
+                    FWLOG_WARN("Upper set protocol ai slice data failed!");
                 }
 
                 break;
