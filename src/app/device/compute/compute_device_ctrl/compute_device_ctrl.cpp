@@ -607,6 +607,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 1. 存储板电源
         info.gpio_offset_id = 37;
         info.gpio_fun_name = "save board power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.save_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -615,6 +616,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 2. 接口板1电源
         info.gpio_offset_id = 27;
         info.gpio_fun_name = "interface1 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.interface1_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -623,6 +625,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 3. 接口板2电源
         info.gpio_offset_id = 29;
         info.gpio_fun_name = "interface2 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.interface2_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -631,6 +634,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 4. 接口板3电源
         info.gpio_offset_id = 36;
         info.gpio_fun_name = "interface3 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.interface3_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -639,6 +643,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 5. AI板电源
         info.gpio_offset_id = 59;
         info.gpio_fun_name = "ai board power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.ai_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -647,6 +652,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 6. 相机1电源
         info.gpio_offset_id = 28;
         info.gpio_fun_name = "camera1 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera1_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -655,6 +661,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 7. 相机2电源
         info.gpio_offset_id = 34;
         info.gpio_fun_name = "camera2 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera2_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -663,6 +670,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 8. 相机3电源
         info.gpio_offset_id = 32;
         info.gpio_fun_name = "camera3 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera3_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -671,6 +679,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 9. 相机4电源
         info.gpio_offset_id = 58;
         info.gpio_fun_name = "camera4 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera4_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -679,6 +688,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 10. 相机5电源
         info.gpio_offset_id = 43;
         info.gpio_fun_name = "camera5 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera5_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -687,6 +697,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 11. 相机6电源
         info.gpio_offset_id = 42;
         info.gpio_fun_name = "camera6 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera6_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -695,6 +706,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 12. 相机7电源
         info.gpio_offset_id = 39;
         info.gpio_fun_name = "camera7 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera7_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -703,6 +715,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 13. 相机8电源
         info.gpio_offset_id = 26;
         info.gpio_fun_name = "camera8 power";
+        info.gpio_out_def_value = 0;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.camera8_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -711,6 +724,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 14. 矫正仪器电源
         info.gpio_offset_id = 30;
         info.gpio_fun_name = "corrective device power";
+        info.gpio_out_def_value = 1;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.corrective_dev_power);
         if (ret != FW_SUCCESS) {
             break;
@@ -719,6 +733,7 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
         // 15. POS电源
         info.gpio_offset_id = 31;
         info.gpio_fun_name = "pos power";
+        info.gpio_out_def_value = 1;
         ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.pos_power);
         if (ret != FW_SUCCESS) {
             break;

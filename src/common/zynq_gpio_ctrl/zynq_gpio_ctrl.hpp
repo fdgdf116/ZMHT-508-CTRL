@@ -36,6 +36,7 @@ typedef struct ZynqGpioCtrlInfoType_t {
     uint32_t gpio_base_id;                      /**< GPIO PS端ID */
     uint32_t gpio_offset_id;                    /**< GPIO ID偏移 */
     ZynqGpioDirectionType_e gpio_direction;     /**< GPIO 方向 */
+    uint8_t  gpio_out_def_value;                /**< GPIO 输出模式默认电平 */
     
     std::string gpio_fun_name;                  /**< GPIO 引脚功能名称 */
 } ZynqGpioCtrlInfoType_t;

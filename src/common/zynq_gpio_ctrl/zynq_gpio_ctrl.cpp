@@ -138,7 +138,8 @@ int ZynqGpioCtrl::ZynqGpioInit(void)
         }
 
         if (info_.gpio_direction == ZYNQ_GPIO_DIRECTION_OUT) {
-            if (write(value_fd_, "0", 1) < 0) {
+            const char *def_value = info_.gpio_out_def_value ? "1" : "0";
+            if (write(value_fd_, def_value, 1) < 0) {
                 FWLOG_WARN("Set initial value failed for gpio %d", gpioID);
             }
         }
