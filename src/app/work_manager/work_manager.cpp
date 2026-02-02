@@ -98,6 +98,11 @@ int WorkManager::GetProtocolData(UpperDataProtocolType_t &data, int time_out)
  */
 int WorkManager::SetProtocolData(UpperDataProtocolType_t &data)
 {
+    if (recvDataQueue_->full()) {
+        UpperDataProtocolType_t tempData = {};
+        recvDataQueue_->wait(tempData);
+        FWLOG_WARN("Work manager set protocol data overflow!");
+    }
     recvDataQueue_->push_back(data);
     return FW_SUCCESS;
 }

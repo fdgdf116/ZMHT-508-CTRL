@@ -373,6 +373,11 @@ void ComputeDeviceAI::AiMgHandler(struct mg_connection *c, int ev, void *ev_data
             }
 
             if (userPtr->rawDataQueue_) {
+                if (userPtr->rawDataQueue_->full()){
+                    AiDataType_t tempData = {};
+                    userPtr->rawDataQueue_->wait(tempData);
+                    FWLOG_WARN("AiMgHandler rawDataQueue overflow!");
+                }
                 userPtr->rawDataQueue_->push_back(data);
             } else {
                 FWLOG_ERROR("AiMgHandler push back failed, rawDataQueue is nullptr!");
@@ -468,6 +473,13 @@ void ComputeDeviceAI::AiDataParseThread(void)
 
             /* 数据发送到 WorkManager */
             WorkManager::GetInstance()->SetProtocolData(protocolData);
+
+            /**
+             * @note: 这里处理完一轮后重置下这两个头，不然下一轮会一直是上一次的头，导致数据丢失
+             */
+            protocolData.head = 0;
+            protocolData.head_ = 0;
+
         }
     }
 
@@ -528,14 +540,14 @@ bool ComputeDeviceAI::FindOnePacketData(std::vector<uint8_t> &frameOut,int *mode
         }else if(*mode_ == 1){
             len = (rawDataParseVector_->at(4) << 24) | (rawDataParseVector_->at(5) << 16) | (rawDataParseVector_->at(6) << 8) | rawDataParseVector_->at(7);
 
-            if (rawDataParseVector_->size() < (len + 4)){
+            if (rawDataParseVector_->size() < (len + 16)){
                 // 缓冲区字节数量不满足len要求，退出等待下一轮
                 ret = false;
                 break;
             }
             // 拆出完整一帧
-            frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 4);
-            rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 4);
+            frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 16);
+            rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 16);
         }
         
         ret = true;
