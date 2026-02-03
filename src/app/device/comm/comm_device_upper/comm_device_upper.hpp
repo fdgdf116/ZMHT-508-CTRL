@@ -31,7 +31,7 @@
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
 #define UPPER_DMA_DATA_QUEUE_SIZE                   (1024)  /**< DMA数据队列大小 */
-#define UPPER_AI_DATA_QUEUE_SIZE                    (1024)  /**< AI切片数据队列大小 */
+#define UPPER_AI_DATA_QUEUE_SIZE                    (100 * 1024)  /**< AI切片数据队列大小 */
 
 /**
  * @brief 上位机设备网络配置结构体

@@ -18,9 +18,9 @@
 
 #define COMPUTE_DEVICE_AI_DEBUG_EN               (0)     /**< AI板调试打印开关 */
 
-#define AI_RAW_DATA_BUF_SIZE                     (1024  * 1024)  /**< 原始数据buf大小 */
-#define AI_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
-#define AI_RAW_DATA_PARSE_VECTOR_SIZE            (1024  * 1024)  /**< 原始数据解析向量深度 */
+#define AI_RAW_DATA_BUF_SIZE                     (1024  * 1024)         /**< 原始数据buf大小 */
+#define AI_RAW_DATA_QUEUE_SIZE                   (30)                   /**< 原始数据队列深度 */
+#define AI_RAW_DATA_PARSE_VECTOR_SIZE            (5 * 1024  * 1024)    /**< 原始数据解析向量深度 */
 
 
 /**

@@ -468,7 +468,7 @@ static __inline struct tm *localtime_r(time_t *t, struct tm *tm) {
 #endif
 
 #ifndef MG_ENABLE_LOG
-#define MG_ENABLE_LOG 0
+#define MG_ENABLE_LOG 1
 #endif
 
 #ifndef MG_ENABLE_MD5

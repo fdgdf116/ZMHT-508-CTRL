@@ -190,6 +190,8 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
                     break;
                 }
 
+                FWLOG_INFO("Get ai board cmd %x, trans to ai board.", data.cmdId);
+
                 /* 原始数据透传 */
                 if (!mg_send(device_.peerConnect, data.frame.data(), data.frame.size())) {
                     FWLOG_ERROR("Ai device mg_send failed!");
@@ -299,7 +301,7 @@ void ComputeDeviceAI::AiMongoosePollThread(void)
         }
         
         /* Mongoose轮询，每100ms轮询一次 */
-        mg_mgr_poll(&device_.mgr, 100);
+        mg_mgr_poll(&device_.mgr, 10);
     }
 
     /* Mongoose释放 */
@@ -457,6 +459,7 @@ void ComputeDeviceAI::AiDataParseThread(void)
              */
             if (protocolData.head == UPPER_NET_CMD_HEAD_TEL) {
                 protocolData.devId = DEVICE_ID_UPPER;
+                FWLOG_INFO("Get once ai board telemetry.");
             } else if (protocolData.head_ == UPPER_NET_CMD_HEAD_IMAGE) {
                 protocolData.devId = DEVICE_ID_UPPER_AI_DATA;
             }
@@ -539,7 +542,7 @@ bool ComputeDeviceAI::FindOnePacketData(std::vector<uint8_t> &frameOut,int *mode
             frameOut.assign(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
             rawDataParseVector_->erase(rawDataParseVector_->begin(), rawDataParseVector_->begin() + len + 2);
         }else if(*mode_ == 1){
-            len = (rawDataParseVector_->at(4) << 24) | (rawDataParseVector_->at(5) << 16) | (rawDataParseVector_->at(6) << 8) | rawDataParseVector_->at(7);
+            len = ((uint8_t)rawDataParseVector_->at(4) << 24) | ((uint8_t)rawDataParseVector_->at(5) << 16) | ((uint8_t)rawDataParseVector_->at(6) << 8) | (uint8_t)rawDataParseVector_->at(7);
 
             if (rawDataParseVector_->size() < (len + 16)){
                 // 缓冲区字节数量不满足len要求，退出等待下一轮
