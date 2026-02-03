@@ -373,6 +373,7 @@ void CommDeviceUpper::UpperCmdMgHandler(struct mg_connection *c, int ev, void *e
             }
         }
 
+        mg_iobuf_del(&c->recv, 0, msg->len);
     } else if (ev == MG_EV_CLOSE) {
         /* 关闭连接 */
         FWLOG_INFO("UpperMgHandler close connect");

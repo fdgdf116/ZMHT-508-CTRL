@@ -384,6 +384,7 @@ void ComputeDeviceAI::AiMgHandler(struct mg_connection *c, int ev, void *ev_data
             }
         }
 
+        mg_iobuf_del(&c->recv, 0, msg->len);
     } else if (ev == MG_EV_CLOSE) {
         /* 验证关闭的连接是否是当前连接 */
         if (c == userPtr->device_.peerConnect) {

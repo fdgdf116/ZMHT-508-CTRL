@@ -269,6 +269,7 @@ void SensorDeviceGeosun::GeosunMgHandler(struct mg_connection *c, int ev, void *
             }
 
         }
+        mg_iobuf_del(&c->recv, 0, msg->len);
 
     } else if (ev == MG_EV_CLOSE) {
         /* 关闭连接 */
