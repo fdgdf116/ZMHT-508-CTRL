@@ -259,6 +259,11 @@ int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
 
     aiSendQueue_->push_back(std::move(data.frame));
 
+    // 唤醒 Mongoose 线程处理队列
+    if (device_.wakeupConn_ != nullptr) {
+        mg_mgr_wakeup(device_.wakeupConn_);
+    }
+
     return FW_SUCCESS;
 }
 
@@ -287,6 +292,14 @@ void CommDeviceUpper::UpperMongoosePollThread(void)
 
     /* Mongoose初始化 */
     mg_mgr_init(&device_.mgr);
+
+    /* 创建数据 wakeup 管道 */
+    device_.wakeupConn_  = mg_mkpipe(&device_.mgr, UpperWakeupHandler, this);
+    if (!device_.wakeupConn_) {
+        FWLOG_ERROR("Failed to create wakeup pipe");
+    } else {
+        FWLOG_INFO("Wakeup pipe created successfully");
+    }
 
     /* Mongoose监听 */
     device_.cmdConfig.connect = mg_listen(&device_.mgr, listenUrlCmd.str().c_str(), UpperCmdMgHandler, this);
@@ -387,6 +400,48 @@ void CommDeviceUpper::UpperCmdMgHandler(struct mg_connection *c, int ev, void *e
 
 
 /**
+ * @brief 上位机Mongoose 数据wakeup事件处理函数
+ * @param [in] c: 连接对象句柄
+ * @param [in] ev: 事件类型
+ * @param [in] ev_data: 事件相关数据
+ * @param [in] fn_data: 用户指针
+ */
+void CommDeviceUpper::UpperWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+{
+    CommDeviceUpper* userPtr = (CommDeviceUpper*)fn_data;
+
+    if (ev == MG_EV_READ) {
+        // 收到 wakeup 信号，从队列中取数据并发送
+        const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
+        const size_t MAX_SEND_SIZE = 100 * 1024 * 1024;  // 100MB
+
+        int count = 0;
+        while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->aiSendQueue_->empty()) {
+            // 检查连接是否有效
+            if (userPtr->device_.aiDataConfig.peerConnect == nullptr) {
+                break;
+            }
+
+            // 检查缓冲区是否已满
+            if (userPtr->device_.aiDataConfig.peerConnect->send.len >= MAX_SEND_SIZE) {
+                break;
+            }
+
+            std::vector<uint8_t> dataToSend;
+            userPtr->aiSendQueue_->wait(dataToSend);
+
+            mg_send(userPtr->device_.aiDataConfig.peerConnect, dataToSend.data(), dataToSend.size());
+
+            count++;
+        }
+    } else if (ev == MG_EV_CLOSE) {
+        // wakeup 管道关闭
+        userPtr->device_.wakeupConn_ = nullptr;
+    }
+}
+
+
+/**
  * @brief 上位机Mongoose AI切片数据端口事件处理函数
  * @param [in] c: 连接对象句柄
  * @param [in] ev: 事件类型
@@ -420,22 +475,6 @@ void CommDeviceUpper::UpperAiMgHandler(struct mg_connection *c, int ev, void *ev
         FWLOG_ERROR("UpperMgHandler event error:%s", (char *)ev_data);
         userPtr->device_.aiDataConfig.peerConnect = nullptr;
         userPtr->aiSendQueue_->clear();
-    } else if (ev == MG_EV_POLL) {
-        while (true) {
-            std::vector<uint8_t> dataToSend;
-            if (userPtr->aiSendQueue_->empty()) {
-                break;
-            }
-
-            // mongoose send iobuf中缓存数据过多
-            if (c->send.len > 100 * 1024 * 1024) { 
-                break; 
-            }
-            
-            userPtr->aiSendQueue_->wait(dataToSend);
-
-            mg_send(c, dataToSend.data(), dataToSend.size());
-        }
     }
 }
 

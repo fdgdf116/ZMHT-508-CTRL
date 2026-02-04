@@ -18,6 +18,9 @@ EvnInit()
 
     # 获取执行权限
     chmod u+x ${FW_BIN_DIR}/*
+
+    # 开启网络本地回环
+    ip link set lo up
 }
 
 # 启动固件

@@ -468,7 +468,7 @@ static __inline struct tm *localtime_r(time_t *t, struct tm *tm) {
 #endif
 
 #ifndef MG_ENABLE_LOG
-#define MG_ENABLE_LOG 1
+#define MG_ENABLE_LOG 0
 #endif
 
 #ifndef MG_ENABLE_MD5
@@ -494,7 +494,7 @@ static __inline struct tm *localtime_r(time_t *t, struct tm *tm) {
 
 // Granularity of the send/recv IO buffer growth
 #ifndef MG_IO_SIZE
-#define MG_IO_SIZE 2048
+#define MG_IO_SIZE 4096
 #endif
 
 // Maximum size of the recv IO buffer
