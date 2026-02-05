@@ -6,7 +6,7 @@
                 <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x10A000000C"/>
                 <reg_2 name="all_rx_en" delay="1" val="0x00000000" addr="0x10A0000038"/> 
                 <reg_3 name="insrc_en" delay="1" val="0x00000000" addr="0x10A0000024"/> 
-                <reg_4 name="insrc_sel" delay="1" val="0x00000001" addr="0x10A0000068"/> 
+                <reg_4 name="insrc_sel" delay="1" val="0x00000000" addr="0x10A0000068"/> 
                 <reg_5 name="insrc_mode" delay="1" val="0x00000001" addr="0x10A0000064"/> 
                 <reg_6 name="insrc_col" delay="1" val="0x000005DC" addr="0x10A0000028"/> 
                 <reg_7 name="line_row" delay="1" val="0x00001388" addr="0x10A0000060"/>
