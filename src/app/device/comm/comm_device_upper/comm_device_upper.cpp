@@ -233,6 +233,11 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
 
     dmaSendQueue_->push_back(std::move(buffer));
 
+    // 唤醒 Mongoose 线程处理队列
+    if (device_.interfaceDataConfig.wakeupConn_ != nullptr) {
+        mg_mgr_wakeup(device_.interfaceDataConfig.wakeupConn_);
+    }
+
     return FW_SUCCESS;
 }
 
@@ -260,8 +265,8 @@ int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
     aiSendQueue_->push_back(std::move(data.frame));
 
     // 唤醒 Mongoose 线程处理队列
-    if (device_.wakeupConn_ != nullptr) {
-        mg_mgr_wakeup(device_.wakeupConn_);
+    if (device_.aiDataConfig.wakeupConn_ != nullptr) {
+        mg_mgr_wakeup(device_.aiDataConfig.wakeupConn_);
     }
 
     return FW_SUCCESS;
@@ -293,12 +298,20 @@ void CommDeviceUpper::UpperMongoosePollThread(void)
     /* Mongoose初始化 */
     mg_mgr_init(&device_.mgr);
 
-    /* 创建数据 wakeup 管道 */
-    device_.wakeupConn_  = mg_mkpipe(&device_.mgr, UpperWakeupHandler, this);
-    if (!device_.wakeupConn_) {
-        FWLOG_ERROR("Failed to create wakeup pipe");
+    /* 创建 AI 数据 wakeup 管道 */
+    device_.aiDataConfig.wakeupConn_ = mg_mkpipe(&device_.mgr, UpperAiWakeupHandler, this);
+    if (!device_.aiDataConfig.wakeupConn_) {
+        FWLOG_ERROR("Failed to create AI wakeup pipe");
     } else {
-        FWLOG_INFO("Wakeup pipe created successfully");
+        FWLOG_INFO("AI wakeup pipe created successfully");
+    }
+
+    /* 创建 DMA 数据 wakeup 管道 */
+    device_.interfaceDataConfig.wakeupConn_ = mg_mkpipe(&device_.mgr, UpperDmaWakeupHandler, this);
+    if (!device_.interfaceDataConfig.wakeupConn_) {
+        FWLOG_ERROR("Failed to create DMA wakeup pipe");
+    } else {
+        FWLOG_INFO("DMA wakeup pipe created successfully");
     }
 
     /* Mongoose监听 */
@@ -400,13 +413,13 @@ void CommDeviceUpper::UpperCmdMgHandler(struct mg_connection *c, int ev, void *e
 
 
 /**
- * @brief 上位机Mongoose 数据wakeup事件处理函数
+ * @brief 上位机Mongoose AI数据wakeup事件处理函数
  * @param [in] c: 连接对象句柄
  * @param [in] ev: 事件类型
  * @param [in] ev_data: 事件相关数据
  * @param [in] fn_data: 用户指针
  */
-void CommDeviceUpper::UpperWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+void CommDeviceUpper::UpperAiWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
 {
     CommDeviceUpper* userPtr = (CommDeviceUpper*)fn_data;
 
@@ -436,7 +449,49 @@ void CommDeviceUpper::UpperWakeupHandler(struct mg_connection *c, int ev, void *
         }
     } else if (ev == MG_EV_CLOSE) {
         // wakeup 管道关闭
-        userPtr->device_.wakeupConn_ = nullptr;
+        userPtr->device_.aiDataConfig.wakeupConn_ = nullptr;
+    }
+}
+
+
+/**
+ * @brief 上位机Mongoose DMA数据wakeup事件处理函数
+ * @param [in] c: 连接对象句柄
+ * @param [in] ev: 事件类型
+ * @param [in] ev_data: 事件相关数据
+ * @param [in] fn_data: 用户指针
+ */
+void CommDeviceUpper::UpperDmaWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+{
+    CommDeviceUpper* userPtr = (CommDeviceUpper*)fn_data;
+
+    if (ev == MG_EV_READ) {
+        // 收到 wakeup 信号，从队列中取数据并发送
+        const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
+        const size_t MAX_SEND_SIZE = 100 * 1024 * 1024;  // 100MB
+
+        int count = 0;
+        while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->dmaSendQueue_->empty()) {
+            // 检查连接是否有效
+            if (userPtr->device_.interfaceDataConfig.peerConnect == nullptr) {
+                break;
+            }
+
+            // 检查缓冲区是否已满
+            if (userPtr->device_.interfaceDataConfig.peerConnect->send.len >= MAX_SEND_SIZE) {
+                break;
+            }
+
+            std::vector<char> dataToSend;
+            userPtr->dmaSendQueue_->wait(dataToSend);
+
+            mg_send(userPtr->device_.interfaceDataConfig.peerConnect, dataToSend.data(), dataToSend.size());
+
+            count++;
+        }
+    } else if (ev == MG_EV_CLOSE) {
+        // wakeup 管道关闭
+        userPtr->device_.interfaceDataConfig.wakeupConn_ = nullptr;
     }
 }
 

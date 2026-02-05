@@ -40,6 +40,7 @@ typedef struct UpperDeviceNetConfigType_t {
     struct mg_connection *connect;              /**< Mongoose 连接句柄 */
     struct mg_connection *peerConnect;          /**< Mongoose 对端连接句柄 */
     std::string port;                           /**< 监听端口 */
+    struct mg_connection *wakeupConn_;              /**< wakeup管道连接 */
 }UpperDeviceNetConfigType_t;
 
 
@@ -53,7 +54,6 @@ typedef struct UpperDeviceType_t {
     UpperDeviceNetConfigType_t aiDataConfig;        /**< AI切片数据端口相关配置 */
     UpperDeviceNetConfigType_t interfaceDataConfig; /**< 接口板原始图像端口相关配置 */
     std::string ip;                                 /**< 设备IP */
-    struct mg_connection *wakeupConn_;              /**< wakeup管道连接 */
 }UpperDeviceType_t; 
 
 /**
@@ -161,13 +161,22 @@ private:
     static void UpperAiMgHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
 
     /**
-     * @brief 上位机Mongoose 数据wakeup事件处理函数
+     * @brief 上位机Mongoose AI数据wakeup事件处理函数
      * @param [in] c: 连接对象句柄
      * @param [in] ev: 事件类型
      * @param [in] ev_data: 事件相关数据
      * @param [in] fn_data: 用户指针
      */
-    static void UpperWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+    static void UpperAiWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+
+    /**
+     * @brief 上位机Mongoose DMA数据wakeup事件处理函数
+     * @param [in] c: 连接对象句柄
+     * @param [in] ev: 事件类型
+     * @param [in] ev_data: 事件相关数据
+     * @param [in] fn_data: 用户指针
+     */
+    static void UpperDmaWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
 
 
     /**

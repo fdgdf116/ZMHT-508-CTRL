@@ -31,9 +31,9 @@
 #define MASTER_CTRL_DMA1_BUF_ADDR                         (1 * 500 * 1024  *1024)   /**< DMA1缓冲区偏移 */
 #define MASTER_CTRL_DMA2_BUF_ADDR                         (2 * 500 * 1024  *1024)   /**< DMA2缓冲区偏移 */
 
-#define MASTER_CTRL_DMA0_BUF_SIZE                         (0x4000000)               /**< DMA缓冲区大小 */
-#define MASTER_CTRL_DMA1_BUF_SIZE                         (0x4000000)
-#define MASTER_CTRL_DMA2_BUF_SIZE                         (0x4000000)
+#define MASTER_CTRL_DMA0_BUF_SIZE                         (400 * 1024 * 1024)        /**< DMA缓冲区大小 */
+#define MASTER_CTRL_DMA1_BUF_SIZE                         (400 * 1024 * 1024)
+#define MASTER_CTRL_DMA2_BUF_SIZE                         (400 * 1024 * 1024)
 
 #define MASTER_CTRL_DMA_UNIT_SIZE                         (0x400000)                /**< DMA ringbuf块大小 */
 
