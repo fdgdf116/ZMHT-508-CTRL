@@ -15,16 +15,21 @@
 /**
  * @brief 构造函数
  */
-WorkManager::WorkManager() : workManagerRecv_(nullptr),
-                         workManagerRecvQuite_(true)   
+WorkManager::WorkManager() : workManagerCMDRecv_(nullptr),
+                        workManagerCMDRecvQuite_(true),
+                        workManagerDATARecv_(nullptr),
+                        workManagerDATARecvQuite_(true)
 {
 
-    recvDataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(RECV_DATA_QUEUE_SIZE);
-    if (!recvDataQueue_) {
-        FWLOG_ERROR("recvDataQueue_ make failed!");
+    recvCMDDataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(RECV_DATA_QUEUE_SIZE);
+    if (!recvCMDDataQueue_) {
+        FWLOG_ERROR("recvCMDDataQueue_ make failed!");
     }
 
-
+    recvDATADataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(RECV_DATA_QUEUE_SIZE);
+    if (!recvDATADataQueue_) {
+        FWLOG_ERROR("recvDATADataQueue_ make failed!");
+    }
 
 }
 
@@ -51,13 +56,23 @@ int WorkManager::ServerStart(DeviceSharedPtrParamType_t param)
         deviceHandle_ = param;
 
         /* 创建工作管理接收线程 */
-        workManagerRecv_ = new std::thread(std::bind(&WorkManager::WorkManagerRecvThread, this));
-        if (!workManagerRecv_) {
-            FWLOG_ERROR("Thread workManagerRecv_ create failed!");
+        workManagerCMDRecv_ = new std::thread(std::bind(&WorkManager::WorkManagerCMDRecvThread, this));
+        if (!workManagerCMDRecv_) {
+            FWLOG_ERROR("Thread workManagerCMDRecv_ create failed!");
             ret = FW_ERROR;
             break;
         } else {
-            workManagerRecvQuite_ = false;
+            workManagerCMDRecvQuite_ = false;
+        }
+
+        /* 创建工作管理接收线程 */
+        workManagerDATARecv_ = new std::thread(std::bind(&WorkManager::WorkManagerDATARecvThread, this));
+        if (!workManagerDATARecv_) {
+            FWLOG_ERROR("Thread workManagerDATARecv_ create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            workManagerDATARecvQuite_ = false;
         }
 
 
@@ -74,8 +89,10 @@ int WorkManager::ServerStart(DeviceSharedPtrParamType_t param)
  */
 int WorkManager::ServerStop()
 {
-    workManagerRecvQuite_ = true;
-    DestoryThread(workManagerRecv_);
+    workManagerCMDRecvQuite_ = true;
+    workManagerDATARecvQuite_ = true;
+    DestoryThread(workManagerCMDRecv_);
+    DestoryThread(workManagerDATARecv_);
     return FW_SUCCESS;
 }
 
@@ -84,34 +101,64 @@ int WorkManager::ServerStop()
  * @brief 获取协议解析数据
  * @param [out] data: 解析后的数据
  * @param [in] time_out: 超时时间
+ * @param [in] channel: 通道类型
  * @return 参考app_config.h错误码定义
  */
-int WorkManager::GetProtocolData(UpperDataProtocolType_t &data, int time_out)
+int WorkManager::GetProtocolData(UpperDataProtocolType_t &data, int time_out, WorkManagerChannelType_e channel)
 {
-    return (recvDataQueue_->wait_for(data, time_out)) ? FW_SUCCESS : FW_ERROR;
+    switch (channel) {
+        case WORK_MANAGER_TYPE_CMD:     { return (recvCMDDataQueue_->wait_for (data, time_out)) ? FW_SUCCESS : FW_ERROR; }
+        case WORK_MANAGER_TYPE_DATA:    { return (recvDATADataQueue_->wait_for(data, time_out)) ? FW_SUCCESS : FW_ERROR; }
+        default:                        { FWLOG_ERROR("Invalid channel param:%d", channel); return FW_ERROR;             }
+    }
 }
 
 /**
  * @brief 设置协议解析数据
  * @param [in] data: 解析后的数据
+ * @param [in] channel: 通道类型
  * @return 参考app_config.h错误码定义
  */
-int WorkManager::SetProtocolData(UpperDataProtocolType_t &data)
+int WorkManager::SetProtocolData(UpperDataProtocolType_t &data, WorkManagerChannelType_e channel)
 {
-    if (recvDataQueue_->full()) {
-        UpperDataProtocolType_t tempData = {};
-        recvDataQueue_->wait(tempData);
-        FWLOG_WARN("Work manager set protocol data overflow!");
+    int ret = FW_SUCCESS;
+
+    UpperDataProtocolType_t tempData = {};
+
+    switch (channel) {
+        case WORK_MANAGER_TYPE_CMD: 
+        {
+            if (recvCMDDataQueue_->full()) {
+                recvCMDDataQueue_->wait(tempData);
+                FWLOG_WARN("Work manager cmd set protocol data overflow!");
+            }
+            recvCMDDataQueue_->push_back(data);
+            break;
+        }
+        case WORK_MANAGER_TYPE_DATA: 
+        {
+            if (recvDATADataQueue_->full()) {
+                recvDATADataQueue_->wait(tempData);
+                FWLOG_WARN("Work manager data set protocol data overflow!");
+            }
+            recvDATADataQueue_->push_back(data);
+            break;
+        }
+        default: 
+        {
+            ret = FW_ERROR;
+            break;
+        }
     }
-    recvDataQueue_->push_back(data);
-    return FW_SUCCESS;
+
+    return ret;
 }
 
 
 /**
- * @brief 工作管理接收线程
+ * @brief 工作管理命令接收线程
  */
-void WorkManager::WorkManagerRecvThread(void)
+void WorkManager::WorkManagerCMDRecvThread(void)
 {
 
     UpperDataProtocolType_t tmpData = {0};
@@ -119,37 +166,37 @@ void WorkManager::WorkManagerRecvThread(void)
 
     if (!deviceHandle_.UpperPtr) {
         FWLOG_ERROR("Upper device ptr is null, please check Upper open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
     if (!deviceHandle_.AiPtr) {
         FWLOG_ERROR("Ai device ptr is null, please check Ai open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
     if (!deviceHandle_.CtrlPtr) {
         FWLOG_ERROR("Ctrl device ptr is null, please check Ctrl open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
     if (!deviceHandle_.InterfacePtr1) {
         FWLOG_ERROR("Interface1 device ptr is null, please check Interface1 open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
     if (!deviceHandle_.InterfacePtr2) {
         FWLOG_ERROR("Interface2 device ptr is null, please check Interface2 open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
     if (!deviceHandle_.InterfacePtr3) {
         FWLOG_ERROR("Interface3 device ptr is null, please check Interface3 open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
     if (!deviceHandle_.SavePtr) {
         FWLOG_ERROR("Save device ptr is null, please check Save open!");
-        workManagerRecvQuite_ = true;
+        workManagerCMDRecvQuite_ = true;
     }
 
 
@@ -162,9 +209,9 @@ void WorkManager::WorkManagerRecvThread(void)
     auto saveDevice = std::dynamic_pointer_cast<ComputeDeviceSave>(deviceHandle_.SavePtr);
 
 
-    while (!workManagerRecvQuite_)
+    while (!workManagerCMDRecvQuite_)
     {
-        ret = this->GetProtocolData(tmpData, 100);
+        ret = this->GetProtocolData(tmpData, 100, WORK_MANAGER_TYPE_CMD);
         if (ret != FW_SUCCESS) {
             continue;
         }
@@ -229,7 +276,38 @@ void WorkManager::WorkManagerRecvThread(void)
 
                 break;
             }
+        }
+    }
+}
 
+
+/**
+ * @brief 工作管理数据接收线程
+ */
+void WorkManager::WorkManagerDATARecvThread(void)
+{
+    
+    UpperDataProtocolType_t tmpData = {0};
+    int ret = FW_SUCCESS;
+
+    if (!deviceHandle_.UpperPtr) {
+        FWLOG_ERROR("Upper device ptr is null, please check Upper open!");
+        workManagerCMDRecvQuite_ = true;
+    }
+
+
+    auto upperDevice = std::dynamic_pointer_cast<CommDeviceUpper>(deviceHandle_.UpperPtr);
+
+    while (!workManagerDATARecvQuite_)
+    {
+        ret = this->GetProtocolData(tmpData, 100, WORK_MANAGER_TYPE_DATA);
+        if (ret != FW_SUCCESS) {
+            continue;
+        }
+
+        switch (tmpData.devId) {
+
+            /* 调用对应设备的转发接口 */
             case DeviceIdType_e::DEVICE_ID_UPPER_DMA_DATA: {
                 ret = upperDevice->SetProtocolDataDma(tmpData);
                 if (ret != FW_SUCCESS) {
@@ -249,11 +327,9 @@ void WorkManager::WorkManagerRecvThread(void)
             }
 
         }
-
-
     }
-
 }
+
 
 
 IMPLEMENT_SINGLETON(WorkManager)

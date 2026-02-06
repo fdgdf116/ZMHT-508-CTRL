@@ -638,7 +638,7 @@ void CommDeviceUpper::UpperDataParseThread(void)
 #endif
 
             /* 数据发送到 WorkManager */
-            WorkManager::GetInstance()->SetProtocolData(protocolData);
+            WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
         }
     }
 

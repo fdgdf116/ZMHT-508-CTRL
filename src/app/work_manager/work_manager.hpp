@@ -34,6 +34,13 @@ typedef struct DeviceSharedPtrParamType_t {
     DeviceSharedPtr SavePtr;                /**< 存储板设备指针 */
 }DeviceSharedPtrParamType_t;
 
+/**
+ * @brief 工作管理通道枚举
+ */
+typedef enum WorkManagerChannelType_e {
+    WORK_MANAGER_TYPE_CMD = 0,              /**< 命令通道 */
+    WORK_MANAGER_TYPE_DATA = 1,             /**< 数据通道 */
+}WorkManagerChannelType_e;
 
 class WorkManager
 {
@@ -70,35 +77,46 @@ public:
      * @brief 获取协议解析数据
      * @param [out] data: 解析后的数据
      * @param [in] time_out: 超时时间
+     * @param [in] channel: 通道类型
      * @return 参考app_config.h错误码定义
      */
-    int GetProtocolData(UpperDataProtocolType_t &data, int time_out);
+    int GetProtocolData(UpperDataProtocolType_t &data, int time_out, WorkManagerChannelType_e channel);
 
 
     /**
      * @brief 设置协议解析数据
      * @param [in] data: 解析后的数据
+     * @param [in] channel: 通道类型
      * @return 参考app_config.h错误码定义
      */
-    int SetProtocolData(UpperDataProtocolType_t &data);
+    int SetProtocolData(UpperDataProtocolType_t &data, WorkManagerChannelType_e channel);
 
 private:
 
     /**
-     * @brief 工作管理接收线程
+     * @brief 工作管理命令接收线程
      */
-    void WorkManagerRecvThread(void);
+    void WorkManagerCMDRecvThread(void);
+
+    /**
+     * @brief 工作管理数据接收线程
+     */
+    void WorkManagerDATARecvThread(void);
 
 
 private:
 
-    std::thread *workManagerRecv_;  /**< 工作管理接收线程句柄 */
-    bool workManagerRecvQuite_;     /**< 工作管理接收线程退出标志 */ 
+    std::thread *workManagerCMDRecv_;  /**< 工作管理命令接收线程句柄 */
+    bool workManagerCMDRecvQuite_;     /**< 工作管理命令接收线程退出标志 */ 
+
+    std::thread *workManagerDATARecv_; /**< 工作管理数据接收线程句柄 */
+    bool workManagerDATARecvQuite_;    /**< 工作管理数据接收线程退出标志 */ 
 
 
     DeviceSharedPtrParamType_t deviceHandle_;   /**< 设备句柄 */
 
-    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    recvDataQueue_;    /**< 接收数据队列 */
+    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    recvCMDDataQueue_;    /**< 接收命令数据队列 */
+    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    recvDATADataQueue_;   /**< 接收数据数据队列 */
 
 
     DECLARE_SINGLETON(WorkManager)

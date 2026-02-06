@@ -459,9 +459,13 @@ void ComputeDeviceAI::AiDataParseThread(void)
              */
             if (protocolData.head == UPPER_NET_CMD_HEAD_TEL) {
                 protocolData.devId = DEVICE_ID_UPPER;
+                /* 数据发送到 WorkManager */
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 FWLOG_INFO("Get once ai board telemetry.");
             } else if (protocolData.head_ == UPPER_NET_CMD_HEAD_IMAGE) {
                 protocolData.devId = DEVICE_ID_UPPER_AI_DATA;
+                /* 数据发送到 WorkManager */
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
 
 
@@ -474,9 +478,6 @@ void ComputeDeviceAI::AiDataParseThread(void)
             FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
             FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
 #endif
-
-            /* 数据发送到 WorkManager */
-            WorkManager::GetInstance()->SetProtocolData(protocolData);
 
             /**
              * @note: 这里处理完一轮后重置下这两个头，不然下一轮会一直是上一次的头，导致数据丢失

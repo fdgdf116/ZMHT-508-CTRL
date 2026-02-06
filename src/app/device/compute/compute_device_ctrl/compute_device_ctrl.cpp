@@ -387,7 +387,7 @@ void ComputeDeviceCtrl::MasterCtrlDma0RecvThread(void)
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
                 protocolData.dmaDataAddr = (char *)(base + off_bytes);
                 protocolData.dmaDataLen = bytes_to_copy;
-                WorkManager::GetInstance()->SetProtocolData(protocolData);
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
             total += bytes_to_copy;
@@ -464,7 +464,7 @@ void ComputeDeviceCtrl::MasterCtrlDma1RecvThread(void)
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
                 protocolData.dmaDataAddr = (char *)(base + off_bytes);
                 protocolData.dmaDataLen = bytes_to_copy;
-                WorkManager::GetInstance()->SetProtocolData(protocolData);
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
             total += bytes_to_copy;
@@ -541,7 +541,7 @@ void ComputeDeviceCtrl::MasterCtrlDma2RecvThread(void)
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
                 protocolData.dmaDataAddr = (char *)(base + off_bytes);
                 protocolData.dmaDataLen = bytes_to_copy;
-                WorkManager::GetInstance()->SetProtocolData(protocolData);
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
             total += bytes_to_copy;
@@ -904,11 +904,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 if (cmd == 0xFF) {
                     protocolData.devId = DEVICE_ID_IF1_BOARD;
                     protocolData.cmdId = INTERFACE_CMD_POWER_UP;
-                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                    WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 } else {
                     protocolData.devId = DEVICE_ID_IF1_BOARD;
                     protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
-                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                    WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 }
 
                 /* 设置接口板上下电状态，用于遥测回复 */
@@ -929,11 +929,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 if (cmd == 0xFF) {
                     protocolData.devId = DEVICE_ID_IF2_BOARD;
                     protocolData.cmdId = INTERFACE_CMD_POWER_UP;
-                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                    WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 } else {
                     protocolData.devId = DEVICE_ID_IF2_BOARD;
                     protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
-                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                    WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 }
 
                 /* 设置接口板上下电状态，用于遥测回复 */
@@ -953,11 +953,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 if (cmd == 0xFF) {
                     protocolData.devId = DEVICE_ID_IF3_BOARD;
                     protocolData.cmdId = INTERFACE_CMD_POWER_UP;
-                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                    WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 } else {
                     protocolData.devId = DEVICE_ID_IF3_BOARD;
                     protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
-                    WorkManager::GetInstance()->SetProtocolData(protocolData);
+                    WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 }
 
 
@@ -1159,7 +1159,7 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         telemetryProData.devId = DEVICE_ID_UPPER;
 
         /* 数据发送到 WorkManager */
-        WorkManager::GetInstance()->SetProtocolData(telemetryProData);
+        WorkManager::GetInstance()->SetProtocolData(telemetryProData, WORK_MANAGER_TYPE_CMD);
 
     } while (0);
 }

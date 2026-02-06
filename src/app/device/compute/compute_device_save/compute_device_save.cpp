@@ -511,7 +511,7 @@ void ComputeDeviceSave::SaveDataParseThread(void)
             FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
 #endif
             /* 数据发送到 WorkManager */
-            WorkManager::GetInstance()->SetProtocolData(protocolData);
+            WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
         }
 
     }

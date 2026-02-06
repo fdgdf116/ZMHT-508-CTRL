@@ -788,7 +788,7 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     telemetryProData.devId = DEVICE_ID_UPPER;
 
     /* 数据发送到 WorkManager */
-    WorkManager::GetInstance()->SetProtocolData(telemetryProData);
+    WorkManager::GetInstance()->SetProtocolData(telemetryProData, WORK_MANAGER_TYPE_CMD);
 
     
 }
