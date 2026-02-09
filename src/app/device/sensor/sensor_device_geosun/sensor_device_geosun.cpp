@@ -340,13 +340,13 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
                 protocolData.frame = needframe;
                 
                 protocolData.devId = DEVICE_ID_IF1_BOARD;
-                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
 
                 protocolData.devId = DEVICE_ID_IF2_BOARD;
-                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
 
                 protocolData.devId = DEVICE_ID_IF3_BOARD;
-                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
         }

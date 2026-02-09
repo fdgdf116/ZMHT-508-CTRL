@@ -292,11 +292,28 @@ void WorkManager::WorkManagerDATARecvThread(void)
 
     if (!deviceHandle_.UpperPtr) {
         FWLOG_ERROR("Upper device ptr is null, please check Upper open!");
-        workManagerCMDRecvQuite_ = true;
+        workManagerDATARecvQuite_ = true;
+    }
+    if (!deviceHandle_.InterfacePtr1) {
+        FWLOG_ERROR("Interface1 device ptr is null, please check Interface1 open!");
+        workManagerDATARecvQuite_ = true;
+    }
+
+    if (!deviceHandle_.InterfacePtr2) {
+        FWLOG_ERROR("Interface2 device ptr is null, please check Interface2 open!");
+        workManagerDATARecvQuite_ = true;
+    }
+
+    if (!deviceHandle_.InterfacePtr3) {
+        FWLOG_ERROR("Interface3 device ptr is null, please check Interface3 open!");
+        workManagerDATARecvQuite_ = true;
     }
 
 
     auto upperDevice = std::dynamic_pointer_cast<CommDeviceUpper>(deviceHandle_.UpperPtr);
+    auto interface1Device = std::dynamic_pointer_cast<ComputeDeviceInterface>(deviceHandle_.InterfacePtr1);
+    auto interface2Device = std::dynamic_pointer_cast<ComputeDeviceInterface>(deviceHandle_.InterfacePtr2);
+    auto interface3Device = std::dynamic_pointer_cast<ComputeDeviceInterface>(deviceHandle_.InterfacePtr3);
 
     while (!workManagerDATARecvQuite_)
     {
@@ -323,6 +340,30 @@ void WorkManager::WorkManagerDATARecvThread(void)
                     FWLOG_WARN("Upper set protocol ai slice data failed!");
                 }
 
+                break;
+            }
+
+            case DeviceIdType_e::DEVICE_ID_IF1_BOARD: {
+                ret = interface1Device->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Interface set protocol data failed!");
+                }
+                break;
+            }
+
+            case DeviceIdType_e::DEVICE_ID_IF2_BOARD: {
+                ret = interface2Device->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Interface set protocol data failed!");
+                }
+                break;
+            }
+            
+            case DeviceIdType_e::DEVICE_ID_IF3_BOARD: {
+                ret = interface3Device->SetProtocolData(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Interface set protocol data failed!");
+                }
                 break;
             }
 
