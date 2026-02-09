@@ -53,6 +53,13 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
     if (!aiSendQueue_) {
         FWLOG_ERROR("aiSendQueue_ make failed!");
     }
+
+    cmdSendQueue_ = std::make_unique<BlockQueue<std::vector<uint8_t>>>(UPPER_CMD_DATA_QUEUE_SIZE);
+    if (!cmdSendQueue_) {
+        FWLOG_ERROR("cmdSendQueue_ make failed!");
+    }
+
+    
 }
 
 /**
@@ -183,28 +190,29 @@ int CommDeviceUpper::Ctrl(uint8_t cmd, void *argv, int len)
  */
 int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
 {
-    int ret = FW_SUCCESS;
 
-    do {
+    if (!device_.cmdConfig.peerConnect) {
+        return FW_ERROR;
+    }
 
-        if (!device_.cmdConfig.peerConnect) {
-            FWLOG_ERROR("No connect Upper, cannot mg_send msg!");
-            ret = FW_ERROR;
-            break;
-        }
+    if (data.frame.empty()) {
+        return FW_ERROR;
+    }
 
-        /* 原始数据透传 */
-        if (!mg_send(device_.cmdConfig.peerConnect, data.frame.data(), data.frame.size())) {
-            FWLOG_ERROR("Upper device mg_send failed!");
-            ret = FW_ERROR;
-        } else {
-            ret = FW_SUCCESS;
-        }
-        break;
+    if (cmdSendQueue_->full()) {
+        std::vector<uint8_t> temp;
+        cmdSendQueue_->wait(temp);
+        FWLOG_WARN("Cmd data send queue full, drop packet!");
+    }
 
-    } while (0);
+    cmdSendQueue_->push_back(std::move(data.frame));
 
-    return ret;
+    // 唤醒 Mongoose 线程处理队列
+    if (device_.cmdConfig.wakeupConn_ != nullptr) {
+        mg_mgr_wakeup(device_.cmdConfig.wakeupConn_);
+    }
+
+    return FW_SUCCESS;
 }
 
 /**
@@ -312,6 +320,14 @@ void CommDeviceUpper::UpperMongoosePollThread(void)
         FWLOG_ERROR("Failed to create DMA wakeup pipe");
     } else {
         FWLOG_INFO("DMA wakeup pipe created successfully");
+    }
+
+    /* 创建 命令 数据 wakeup 管道 */
+    device_.cmdConfig.wakeupConn_ = mg_mkpipe(&device_.mgr, UpperCmdWakeupHandler, this);
+    if (!device_.cmdConfig.wakeupConn_) {
+        FWLOG_ERROR("Failed to create CMD wakeup pipe");
+    } else {
+        FWLOG_INFO("CMD wakeup pipe created successfully");
     }
 
     /* Mongoose监听 */
@@ -532,6 +548,48 @@ void CommDeviceUpper::UpperAiMgHandler(struct mg_connection *c, int ev, void *ev
         userPtr->aiSendQueue_->clear();
     }
 }
+
+/**
+ * @brief 上位机Mongoose 命令数据wakeup事件处理函数
+ * @param [in] c: 连接对象句柄
+ * @param [in] ev: 事件类型
+ * @param [in] ev_data: 事件相关数据
+ * @param [in] fn_data: 用户指针
+ */
+void CommDeviceUpper::UpperCmdWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+{
+    CommDeviceUpper* userPtr = (CommDeviceUpper*)fn_data;
+
+    if (ev == MG_EV_READ) {
+        // 收到 wakeup 信号，从队列中取数据并发送
+        const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
+        const size_t MAX_SEND_SIZE = 100 * 1024 * 1024;  // 100MB
+
+        int count = 0;
+        while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->cmdSendQueue_->empty()) {
+            // 检查连接是否有效
+            if (userPtr->device_.cmdConfig.peerConnect == nullptr) {
+                break;
+            }
+
+            // 检查缓冲区是否已满
+            if (userPtr->device_.cmdConfig.peerConnect->send.len >= MAX_SEND_SIZE) {
+                break;
+            }
+
+            std::vector<uint8_t> dataToSend;
+            userPtr->cmdSendQueue_->wait(dataToSend);
+
+            mg_send(userPtr->device_.cmdConfig.peerConnect, dataToSend.data(), dataToSend.size());
+
+            count++;
+        }
+    } else if (ev == MG_EV_CLOSE) {
+        // wakeup 管道关闭
+        userPtr->device_.cmdConfig.wakeupConn_ = nullptr;
+    }
+}
+
 
 
 /**

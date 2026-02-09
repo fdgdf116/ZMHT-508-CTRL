@@ -32,6 +32,7 @@
 
 #define UPPER_DMA_DATA_QUEUE_SIZE                   (1024)  /**< DMA数据队列大小 */
 #define UPPER_AI_DATA_QUEUE_SIZE                    (100 * 1024)  /**< AI切片数据队列大小 */
+#define UPPER_CMD_DATA_QUEUE_SIZE                   (1024)  /**< 命令数据队列大小 */
 
 /**
  * @brief 上位机设备网络配置结构体
@@ -180,6 +181,17 @@ private:
 
 
     /**
+     * @brief 上位机Mongoose 命令数据wakeup事件处理函数
+     * @param [in] c: 连接对象句柄
+     * @param [in] ev: 事件类型
+     * @param [in] ev_data: 事件相关数据
+     * @param [in] fn_data: 用户指针
+     */
+    static void UpperCmdWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+
+
+
+    /**
      * @brief 上位机Mongoose 接口板原始数据端口事件处理函数
      * @param [in] c: 连接对象句柄
      * @param [in] ev: 事件类型
@@ -216,6 +228,7 @@ private:
 
     std::unique_ptr<BlockQueue<std::vector<char>>>  dmaSendQueue_;  /**< DMA发送队列 */
     std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  aiSendQueue_;   /**< AI切片数据发送队列 */
+    std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  cmdSendQueue_;   /**< 命令数据发送队列 */
 };
 
 
