@@ -96,11 +96,8 @@ inline void WriteFpgaDouble(double value, void* virtualAddr)
     uint32_t lo = (uint32_t)(u & 0xFFFFFFFFULL);
     uint32_t hi = (uint32_t)((u >> 32) & 0xFFFFFFFFULL);
 
-    hi = ntohl(hi);
-    lo = ntohl(lo);
-
-    memcpy((char *)virtualAddr + 0, &lo, sizeof(uint32_t)); // [31:0]
-    memcpy((char *)virtualAddr + 4, &hi, sizeof(uint32_t)); // [63:32] 
+    memcpy((char *)virtualAddr + 0, &hi, sizeof(uint32_t)); // [31:0]
+    memcpy((char *)virtualAddr + 4, &lo, sizeof(uint32_t)); // [63:32] 
 }
 
 
