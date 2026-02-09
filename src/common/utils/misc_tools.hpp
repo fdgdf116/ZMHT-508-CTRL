@@ -83,5 +83,22 @@ inline void DevmemWrite(uint64_t address, uint32_t value)
     }
 }
 
+/**
+ * @brief 写double类型数据到FPGA寄存器
+ * @param [in] value: 写入的double值
+ * @param [in] virtualAddr: 虚拟地址
+ */
+inline void WriteFpgaDouble(double value, void* virtualAddr)
+{
+    uint64_t u = 0;
+    std::memcpy(&u, &value, sizeof(double));
+
+    uint32_t lo = (uint32_t)(u & 0xFFFFFFFFULL);
+    uint32_t hi = (uint32_t)((u >> 32) & 0xFFFFFFFFULL);
+
+    memcpy((char *)virtualAddr + 0, &lo, sizeof(uint32_t)); // [31:0]
+    memcpy((char *)virtualAddr + 4, &hi, sizeof(uint32_t)); // [63:32] 
+}
+
 
 #endif

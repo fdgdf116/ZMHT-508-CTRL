@@ -21,32 +21,6 @@
 
 
 
-/*common*/
-static inline void fpga_write_u32(hardware::Duart* du, uint32_t addr, uint32_t v)
-{
-    du->Write_Reg(addr, v);
-}
-
-static inline void fpga_write_u16(hardware::Duart* du, uint32_t addr, uint16_t v)
-{
-    du->Write_Reg(addr, (uint32_t)v);
-}
-
-static inline void fpga_write_u8(hardware::Duart* du, uint32_t addr, uint8_t v)
-{
-    du->Write_Reg(addr, (uint32_t)v);
-}
-
-static inline void fpga_write_double(hardware::Duart* du, uint32_t addr_low, double d)
-{
-    uint64_t u = 0;
-    std::memcpy(&u, &d, sizeof(d));
-    uint32_t lo = (uint32_t)(u & 0xFFFFFFFFULL);
-    uint32_t hi = (uint32_t)((u >> 32) & 0xFFFFFFFFULL);
-    fpga_write_u32(du, addr_low + 0, lo);   // [31:0]
-    fpga_write_u32(du, addr_low + 4, hi);   // [63:32]
-}
-
 /**
  * @brief 构造函数
  */
@@ -1076,7 +1050,6 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    double value = 0;
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
@@ -1107,38 +1080,25 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
     FWLOG_INFO("deltaVENH[%.6f %.6f %.6f]", Gnssdata.deltaVENH[0], Gnssdata.deltaVENH[1], Gnssdata.deltaVENH[2]);
     FWLOG_INFO("quality  [%d]", Gnssdata.quality);
 #endif
-
     // BLH
-    value = Gnssdata.BLH[0];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x18, &value, sizeof(double));
-    value = Gnssdata.BLH[1];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x20, &value, sizeof(double));
-    value = Gnssdata.BLH[2];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x28, &value, sizeof(double));
+    WriteFpgaDouble(Gnssdata.BLH[0], (char *)computeInterface->pos_data_virtual_addr + 0x18);
+    WriteFpgaDouble(Gnssdata.BLH[1], (char *)computeInterface->pos_data_virtual_addr + 0x20);
+    WriteFpgaDouble(Gnssdata.BLH[2], (char *)computeInterface->pos_data_virtual_addr + 0x28);
 
     // deltaENH
-    value = Gnssdata.deltaENH[0];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x30, &value, sizeof(double));
-    value = Gnssdata.deltaENH[1];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x38, &value, sizeof(double));
-    value = Gnssdata.deltaENH[2];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x40, &value, sizeof(double));  
+    WriteFpgaDouble(Gnssdata.deltaENH[0], (char *)computeInterface->pos_data_virtual_addr + 0x30);
+    WriteFpgaDouble(Gnssdata.deltaENH[1], (char *)computeInterface->pos_data_virtual_addr + 0x38);
+    WriteFpgaDouble(Gnssdata.deltaENH[2], (char *)computeInterface->pos_data_virtual_addr + 0x40);
 
     // VENH
-    value = Gnssdata.VENH[0];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x48, &value, sizeof(double));
-    value = Gnssdata.VENH[1];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x54, &value, sizeof(double));
-    value = Gnssdata.VENH[2];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x5C, &value, sizeof(double));
+    WriteFpgaDouble(Gnssdata.VENH[0], (char *)computeInterface->pos_data_virtual_addr + 0x48);
+    WriteFpgaDouble(Gnssdata.VENH[1], (char *)computeInterface->pos_data_virtual_addr + 0x54);
+    WriteFpgaDouble(Gnssdata.VENH[2], (char *)computeInterface->pos_data_virtual_addr + 0x5C);
 
     // deltaVENH
-    value = Gnssdata.deltaVENH[0];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x64, &value, sizeof(double));
-    value = Gnssdata.deltaVENH[1];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x6C, &value, sizeof(double));
-    value = Gnssdata.deltaVENH[2];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x74, &value, sizeof(double));
+    WriteFpgaDouble(Gnssdata.deltaVENH[0], (char *)computeInterface->pos_data_virtual_addr + 0x64);
+    WriteFpgaDouble(Gnssdata.deltaVENH[1], (char *)computeInterface->pos_data_virtual_addr + 0x6C);
+    WriteFpgaDouble(Gnssdata.deltaVENH[2], (char *)computeInterface->pos_data_virtual_addr + 0x74);
 
     // quality
     uint32_t quality = Gnssdata.quality;
@@ -1151,7 +1111,6 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &data, void *userData)
 {
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    double value = 0;
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
@@ -1181,28 +1140,19 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 #endif
 
     // Lon/Lat/H
-    value = Posdata.Longitude;
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x80, &value, sizeof(double));
-    value = Posdata.Latitude;
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x88, &value, sizeof(double));
-    value = Posdata.Height;
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x90, &value, sizeof(double));
+    WriteFpgaDouble(Posdata.Longitude, (char *)computeInterface->pos_data_virtual_addr + 0x80);
+    WriteFpgaDouble(Posdata.Latitude, (char *)computeInterface->pos_data_virtual_addr + 0x88);
+    WriteFpgaDouble(Posdata.Height, (char *)computeInterface->pos_data_virtual_addr + 0x90);
 
     // 位置标准差
-    value = Posdata.DeltaENH[0];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0x98, &value, sizeof(double));
-    value = Posdata.DeltaENH[1];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xA0, &value, sizeof(double));
-    value = Posdata.DeltaENH[2];
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xAC, &value, sizeof(double));
+    WriteFpgaDouble(Posdata.DeltaENH[0], (char *)computeInterface->pos_data_virtual_addr + 0x98);
+    WriteFpgaDouble(Posdata.DeltaENH[1], (char *)computeInterface->pos_data_virtual_addr + 0xA0);
+    WriteFpgaDouble(Posdata.DeltaENH[2], (char *)computeInterface->pos_data_virtual_addr + 0xAC);
 
     // 姿态角 Pitch/Roll/Yaw
-    value = Posdata.Pitch;
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xB4, &value, sizeof(double));
-    value = Posdata.Roll;
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xBC, &value, sizeof(double));
-    value = Posdata.Yaw;
-    memcpy((char *)computeInterface->pos_data_virtual_addr + 0xC4, &value, sizeof(double));
+    WriteFpgaDouble(Posdata.Pitch, (char *)computeInterface->pos_data_virtual_addr + 0xB4);
+    WriteFpgaDouble(Posdata.Roll, (char *)computeInterface->pos_data_virtual_addr + 0xBC);
+    WriteFpgaDouble(Posdata.Yaw, (char *)computeInterface->pos_data_virtual_addr + 0xC4);
 }
 
 
