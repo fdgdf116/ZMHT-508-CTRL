@@ -11,6 +11,7 @@
 #include "work_manager.hpp"
 
 #include "thread.hpp"
+#include "util.h"
 
 /**
  * @brief 构造函数
@@ -152,6 +153,72 @@ int WorkManager::SetProtocolData(UpperDataProtocolType_t &data, WorkManagerChann
     }
 
     return ret;
+}
+
+
+
+
+/**
+ * @brief 命令响应处理
+ * @param [in] req: 请求协议数据
+ * @param [in] resault: 响应结果
+ */
+void WorkManager::ProcessCMDResponse(UpperDataProtocolType_t &req, int resault)
+{
+    unsigned char responseBuf[256] = {0};
+    UpperDataProtocolType_t responseProData = {0};
+    int pos = 0;
+    static uint16_t countNum = 0;
+    /**
+     * @note 返回结果数据总长10字节,去除头2个字节,因此len长度应该是8
+     */
+    const uint8_t cmdLen = 8;
+
+    uint8_t crc = 0;
+    int crcOffset = 0;
+    uint16_t tmp = 0;
+    uint8_t resaultPayload = (resault == FW_SUCCESS) ? 0 : 1;
+
+    const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_RES);
+
+    do {
+        
+        memset(responseBuf, 0x0, sizeof(responseBuf));
+
+        memcpy(responseBuf + pos, &frameHead, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        crcOffset = pos;
+
+        tmp = ntohs(countNum);
+        memcpy(responseBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(responseBuf + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(responseBuf + pos, &req.devId, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        tmp = ntohs(req.cmdId);
+        memcpy(responseBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(responseBuf + pos, &resaultPayload, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        crc = sum_crc(responseBuf + crcOffset, pos - crcOffset);
+        memcpy(responseBuf + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        countNum ++;
+
+        responseProData.frame.clear();
+        responseProData.frame.insert(responseProData.frame.end(), responseBuf, responseBuf + pos);
+
+        responseProData.devId = DEVICE_ID_UPPER;
+
+        /* 数据发送到 WorkManager */
+        WorkManager::GetInstance()->SetProtocolData(responseProData, WORK_MANAGER_TYPE_CMD);
+    } while (0);
 }
 
 

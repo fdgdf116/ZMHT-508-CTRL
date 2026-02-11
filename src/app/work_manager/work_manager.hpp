@@ -91,6 +91,13 @@ public:
      */
     int SetProtocolData(UpperDataProtocolType_t &data, WorkManagerChannelType_e channel);
 
+    /**
+     * @brief 命令响应处理
+     * @param [in] req: 请求协议数据
+     * @param [in] resault: 响应结果
+     */
+    void ProcessCMDResponse(UpperDataProtocolType_t &req, int resault);
+
 private:
 
     /**
