@@ -978,21 +978,32 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
  */
 void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData)
 {
+#define INTERFACE_TRIGGER_CYCLE_MAX             (23000)                         /**< 外触发周期参数最大值 单位ms  */
+#define INTERFACE_TRIGGER_RATE                  (179856)                        /**< 外触发周期参数换算比例 */
     FWLOG_INFO("The InterfacePhotoTriggerCycleFixed callback enter!");
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint8_t cmd = data.frame.at(8);
+    uint32_t cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
     uint32_t value = 0;
 
     if (computeInterface->powerUpOrDown == false) {
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
         return ;
     }
+
+    if (cmd < 0 || cmd > 23000) {
+        FWLOG_ERROR("The interface %02x invalid param, mast [0 - %d]ms!", computeInterface->interfaceId_, INTERFACE_TRIGGER_CYCLE_MAX);
+        return ;
+    }
    
-    value = cmd;
+    value = cmd * INTERFACE_TRIGGER_RATE;
     memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x1C, &value, sizeof(uint32_t));
 
+    FWLOG_INFO("Interface %02x trigger cycle set %d * %d = %d", computeInterface->interfaceId_, cmd, INTERFACE_TRIGGER_RATE, value);
+
+#undef INTERFACE_TRIGGER_RATE
+#undef INTERFACE_TRIGGER_CYCLE_MAX
 }
 
 /**
