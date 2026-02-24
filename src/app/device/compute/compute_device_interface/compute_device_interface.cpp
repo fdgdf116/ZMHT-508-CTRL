@@ -589,6 +589,7 @@ int ComputeDeviceInterface::GetFrameExtParamWithRatio(InterfaceFrameExtType_e ra
  */
 void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &data, void *userData)
 {
+    FWLOG_INFO("The InterfacePhotoFrameExt callback enter!");
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
     uint8_t frameExtRatio = data.frame.at(8);
