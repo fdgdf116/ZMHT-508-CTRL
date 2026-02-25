@@ -402,7 +402,7 @@ int ComputeDeviceInterface::InterfaceCmdSend(const char *cmd[], size_t size)
 {
     int ret = FW_SUCCESS;
 
-    char recv[128] = {0};
+    char recv[4096] = {0};
     for(size_t i = 0; i < size; i++){
         ret = duartUnique_->WriteNoBlock(cmd[i],strlen(cmd[i]));
         if(ret < 0){
@@ -413,6 +413,8 @@ int ComputeDeviceInterface::InterfaceCmdSend(const char *cmd[], size_t size)
 
         memset(recv, 0x00, sizeof(recv));
         duartUnique_->ReadWithBlock(recv, sizeof(recv) - 1, 500);
+
+        FWLOG_INFO("Get camera recv:%s", recv);
 
         if(!StrContains(recv, "OK")){
             FWLOG_ERROR("Duart photo ack error!");
