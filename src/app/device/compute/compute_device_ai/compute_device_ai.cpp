@@ -165,17 +165,20 @@ int ComputeDeviceAI::Ctrl(uint8_t cmd, void *argv, int len)
 int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
 {
     int ret = FW_SUCCESS;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
         switch (data.cmdId) {
             case AiDeviceCMDIdType_e::AI_CMD_FPGA: {
                 FWLOG_WARN("This %04X command id is not supported!", data.cmdId);
+                errCode = CMD_RESPONSE_INVALID_CMD;
 
                 break;
             }
 
             case AiDeviceCMDIdType_e::AI_CMD_AI: {
                 FWLOG_WARN("This %04X command id is not supported!", data.cmdId);
+                errCode = CMD_RESPONSE_INVALID_CMD;
 
                 break;
             }
@@ -187,6 +190,7 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
                 if (!device_.peerConnect) {
                     FWLOG_WARN("No connect Ai board, cannot mg_send msg!");
                     ret = FW_ERROR;
+                    errCode = CMD_RESPONSE_AI_BOARD_NOT_CONNECTED;
                     break;
                 }
 
@@ -195,6 +199,7 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
                 /* 原始数据透传 */
                 if (!mg_send(device_.peerConnect, data.frame.data(), data.frame.size())) {
                     FWLOG_ERROR("Ai device mg_send failed!");
+                    errCode = CMD_RESPONSE_UNKNOW_ERROR;
                     ret = FW_ERROR;
                 } else {
                     ret = FW_SUCCESS;
@@ -205,11 +210,14 @@ int ComputeDeviceAI::SetProtocolData(UpperDataProtocolType_t &data)
             default: {
                 FWLOG_ERROR("Invalid cmd Id:%d", data.cmdId);
                 ret = FW_ERROR;
+                errCode = CMD_RESPONSE_INVALID_CMD;
                 break;
             }
 
         }
     } while (0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
     return ret;
 }

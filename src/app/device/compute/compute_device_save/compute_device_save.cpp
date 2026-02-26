@@ -783,6 +783,7 @@ void ComputeDeviceSave::SaveSubmitProcThread(void)
 
         if (!device_.peerConnect) {
             FWLOG_WARN("No connect Save board, Discard this %d command processing!", protocolData.cmdId);
+            WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SAVE_BOARD_NOT_CONNECTED);
             continue;
         } 
 
@@ -806,11 +807,13 @@ void ComputeDeviceSave::SaveSubmitProcThread(void)
                 function(protocolData, this);
             } else {
                 FWLOG_ERROR("The %04X cmd callback function is nullptr!", protocolData.cmdId);
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
                 continue;
             }
 
         } else {
             FWLOG_ERROR("Can't find %04X match callback functin!", protocolData.cmdId);
+            WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
             continue;
         }
     }
@@ -831,12 +834,14 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
     int regCnt = 0;
 
     uint8_t payloadChannelId = data.frame.at(8);
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
     
 
     do {
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             break;
         }
 
@@ -854,6 +859,7 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
             request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
             if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + regCnt * (sizeof(unsigned long) + sizeof(int)))) {
                 FWLOG_ERROR("Save device mg_send failed!");
+                errCode = CMD_RESPONSE_UNKNOW_ERROR;
                 goto RET_FREE;
             }
         }
@@ -876,6 +882,7 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
         FWLOG_INFO("memcpy path: %s, len: %ld", SAVE_RECORD_FILE_PATH, sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
         if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
 #endif
@@ -885,6 +892,7 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
         request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
         if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
 
@@ -893,6 +901,7 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
         request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
         if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
 
@@ -904,6 +913,7 @@ RET_FREE:
         free(msg);
     }
 
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
 
@@ -920,11 +930,13 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
     char * msg = nullptr;
     int regCnt = 0;
     uint8_t payloadChannelId = data.frame.at(8);
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             break;
         }
 
@@ -949,6 +961,7 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
         request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
         if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
 
@@ -966,6 +979,7 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
         request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
         if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
 #endif 
@@ -976,6 +990,7 @@ RET_FREE:
     if (msg) {
         free(msg);
     }
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
   
 
 }
@@ -997,6 +1012,7 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
     uint32_t payloadType = data.frame.at(8);
 
     int pos = 0;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
 
     do {
@@ -1005,6 +1021,7 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             break;
         }
 
@@ -1033,6 +1050,7 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
 
         if (!mg_send(computeSave->device_.peerConnect, msg, pos)) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
 #endif 
@@ -1043,6 +1061,7 @@ RET_FREE:
     if (msg) {
         free(msg);
     }
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
 
 }
@@ -1059,11 +1078,13 @@ void ComputeDeviceSave::SaveGetFileList(UpperDataProtocolType_t &data, void *use
     char * msg = nullptr;
     int regCnt = 0;
     int msgLen = sizeof(SaveRequestType_t) + 4 * sizeof(char);
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             break;
         }
 
@@ -1079,6 +1100,7 @@ void ComputeDeviceSave::SaveGetFileList(UpperDataProtocolType_t &data, void *use
 
         if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
         
@@ -1088,6 +1110,7 @@ RET_FREE:
     if (msg) {
         free(msg);
     }
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
 
 }
@@ -1106,11 +1129,13 @@ void ComputeDeviceSave::SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *us
     int regCnt = 0;
     int msgLen = sizeof(SaveRequestType_t) + data.len;
     uint8_t payload = data.frame.at(8);
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             break;
         }
 
@@ -1134,6 +1159,7 @@ void ComputeDeviceSave::SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *us
 
         if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
             FWLOG_ERROR("Save device mg_send failed!");
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
             goto RET_FREE;
         }
     } while (0);
@@ -1142,6 +1168,7 @@ RET_FREE:
     if (msg) {
         free(msg);
     }
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
  
 }

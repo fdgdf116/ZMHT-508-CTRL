@@ -362,11 +362,13 @@ void ComputeDeviceInterface::InterfaceThread(void)
                 function(protocolData, this);
             } else {
                 FWLOG_ERROR("The %04X cmd callback function is nullptr!", protocolData.cmdId);
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
                 continue;
             }
 
         } else {
             FWLOG_ERROR("Can't find %04X match callback functin!", protocolData.cmdId);
+            WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
             continue;
         }
     }
@@ -441,11 +443,13 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
     uint8_t cmd = data.frame.at(8);
     uint32_t value = 0;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {    
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            return ;
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
         }
 
         if (cmd == 0x01) {
@@ -482,6 +486,7 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
 
     } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
 }
 
@@ -496,12 +501,14 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
     uint32_t value = 0;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {    
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            return ;
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
         }
 
         if (cmd == 0x01) {  // 01: 面阵图像
@@ -514,11 +521,14 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
 
         } else {
             FWLOG_ERROR("InterfacePhotoModeSelect unknow cmd value:%02x", cmd);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
         }
 
 
 
     } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
 /**
@@ -532,13 +542,15 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
     uint32_t value = 0;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
 
     do {    
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            return ;
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
         }
 
         if (cmd == 0x01) { // TDI矫正
@@ -555,9 +567,12 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
 
         } else {
             FWLOG_ERROR("InterfaceKbCalibEnable unknow cmd value:%02x", cmd);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
         }
 
     } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
 
@@ -602,18 +617,21 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
     int ret = FW_SUCCESS;
     uint32_t value = 0;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
 
     do {
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            return ;
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
         }
 
         ret = computeInterface->GetFrameExtParamWithRatio((InterfaceFrameExtType_e)frameExtRatio, param);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Get frame ext param failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
 
@@ -634,6 +652,7 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
         } else {
             FWLOG_ERROR("Invalid param!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
 
@@ -655,6 +674,7 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
         }
 
     } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
 
@@ -694,6 +714,7 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
 
     if (computeInterface->powerUpOrDown == false) {
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED);
         return ;
     }
 
@@ -782,11 +803,15 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
     uint8_t cmd = data.frame.at(8);
     uint32_t value = 0;
+
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+
     do {    
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            return ;
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
         }
 
         if (cmd == 0x00) {  // 00: 自行推算
@@ -799,9 +824,12 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
 
         } else {
             FWLOG_ERROR("InterfacePhotoTriggerCycleSelect unknow cmd value:%02x", cmd);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
         }
 
     } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
 }
 
@@ -823,38 +851,49 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
     char cmdBuf[64] = {0};
     char recv[64] = {0};
     int ret = 0;
-    
-    if (computeInterface->powerUpOrDown == false) {
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-        return ;
-    }
 
-    if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
-        FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
-        return ;
-    }
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    if (expTimeUs < 42 || expTimeUs > 50000000) {
-        FWLOG_ERROR("Invalid exp time param [%d] [42 - 50000000]us", expTimeUs);
-        return ;
-    }
+    do {
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
+        }
 
-    snprintf(cmdBuf, sizeof(cmdBuf), "set %d\r", expTimeUs);
+        if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
+            FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
-#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-    FWLOG_INFO("InterfaceSetCameraExp Combination cmd:%s", cmdBuf);
-#endif
+        if (expTimeUs < 42 || expTimeUs > 50000000) {
+            FWLOG_ERROR("Invalid exp time param [%d] [42 - 50000000]us", expTimeUs);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
-    computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+        snprintf(cmdBuf, sizeof(cmdBuf), "set %d\r", expTimeUs);
 
-    const char *sendBuf[] = { cmdBuf, "wus\r" };
-    ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-    if (ret != FW_SUCCESS) {
-        FWLOG_ERROR("Set interface camera param failed!");
-        return ;
-    }
+    #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+        FWLOG_INFO("InterfaceSetCameraExp Combination cmd:%s", cmdBuf);
+    #endif
 
-    FWLOG_INFO("Set interface (%d) camera (%d) exp(%d) success!", computeInterface->interfaceId_, selectCamera, expTimeUs);
+        computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+
+        const char *sendBuf[] = { cmdBuf, "wus\r" };
+        ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Set interface camera param failed!");
+            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
+            break;
+        }
+
+        FWLOG_INFO("Set interface (%d) camera (%d) exp(%d) success!", computeInterface->interfaceId_, selectCamera, expTimeUs);
+    } while (0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+
 }
 
 
@@ -875,37 +914,48 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
     char recv[64] = {0};
     int ret = 0;
 
-    if (computeInterface->powerUpOrDown == false) {
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-        return ;
-    }
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
-        FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
-        return ;
-    }
+    do {
 
-    if (debugMode < 0 || debugMode > 3) {
-        FWLOG_ERROR("Invalid debug mode param [%d], 0:normal image mode, 1-3:debug image mode", debugMode);
-        return ;
-    }
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
+        }
 
-    snprintf(cmdBuf, sizeof(cmdBuf), "svm %d\r", debugMode);
+        if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
+            FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
-#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-    FWLOG_INFO("InterfaceSetCameraDebugMode Combination cmd:%s", cmdBuf);
-#endif
+        if (debugMode < 0 || debugMode > 3) {
+            FWLOG_ERROR("Invalid debug mode param [%d], 0:normal image mode, 1-3:debug image mode", debugMode);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
-    computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+        snprintf(cmdBuf, sizeof(cmdBuf), "svm %d\r", debugMode);
 
-    const char *sendBuf[] = { cmdBuf, "wus\r" };
-    ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-    if (ret != FW_SUCCESS) {
-        FWLOG_ERROR("Set interface camera param failed!");
-        return ;
-    }
+    #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+        FWLOG_INFO("InterfaceSetCameraDebugMode Combination cmd:%s", cmdBuf);
+    #endif
 
-    FWLOG_INFO("Set interface (%d) camera (%d) debug mode(%d) success!", computeInterface->interfaceId_, selectCamera, debugMode);
+        computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+
+        const char *sendBuf[] = { cmdBuf, "wus\r" };
+        ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Set interface camera param failed!");
+            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
+            break;
+        }
+
+        FWLOG_INFO("Set interface (%d) camera (%d) debug mode(%d) success!", computeInterface->interfaceId_, selectCamera, debugMode);
+    } while(0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
 
@@ -926,52 +976,62 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
     char recv[64] = {0};
     int ret = 0;
 
-    if (computeInterface->powerUpOrDown == false) {
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-        return ;
-    }
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
-        FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
-        return ;
-    }
+    do {
 
-    if (semMode != 0 && semMode != 1) {
-        FWLOG_ERROR("Invalid sem mode param [%d], 0:Internal Trigger mode, 1:External Trigger mode", semMode);
-        return ;
-    }
-
-    switch (semMode) {
-        case 0: {
-            snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
             break;
         }
-        case 1: {
-            snprintf(cmdBuf, sizeof(cmdBuf), "sem 4\r");
+
+        if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
+            FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
-        default: {
-            // 默认使用内触发, 实际程序不会执行这里
-            snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+
+        if (semMode != 0 && semMode != 1) {
+            FWLOG_ERROR("Invalid sem mode param [%d], 0:Internal Trigger mode, 1:External Trigger mode", semMode);
+            errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
-    }
+
+        switch (semMode) {
+            case 0: {
+                snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+                break;
+            }
+            case 1: {
+                snprintf(cmdBuf, sizeof(cmdBuf), "sem 4\r");
+                break;
+            }
+            default: {
+                // 默认使用内触发, 实际程序不会执行这里
+                snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+                break;
+            }
+        }
 
 
-#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-    FWLOG_INFO("InterfaceSetCameraSemMode Combination cmd:%s", cmdBuf);
-#endif
+    #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+        FWLOG_INFO("InterfaceSetCameraSemMode Combination cmd:%s", cmdBuf);
+    #endif
 
-    computeInterface->InterfaceSelectPhoto(selectCamera - 1);
+        computeInterface->InterfaceSelectPhoto(selectCamera - 1);
 
-    const char *sendBuf[] = { cmdBuf, "wus\r" };
-    ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-    if (ret != FW_SUCCESS) {
-        FWLOG_ERROR("Set interface camera param failed!");
-        return ;
-    }
+        const char *sendBuf[] = { cmdBuf, "wus\r" };
+        ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Set interface camera param failed!");
+            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
+            break;
+        }
 
-    FWLOG_INFO("Set interface (%d) camera (%d) sem mode(%d) success!", computeInterface->interfaceId_, selectCamera, semMode);
+        FWLOG_INFO("Set interface (%d) camera (%d) sem mode(%d) success!", computeInterface->interfaceId_, selectCamera, semMode);
+    } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
 
@@ -990,20 +1050,29 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolTy
     uint32_t cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
     uint32_t value = 0;
 
-    if (computeInterface->powerUpOrDown == false) {
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-        return ;
-    }
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    if (cmd < 0 || cmd > 23000) {
-        FWLOG_ERROR("The interface %02x invalid param, mast [0 - %d]ms!", computeInterface->interfaceId_, INTERFACE_TRIGGER_CYCLE_MAX);
-        return ;
-    }
-   
-    value = cmd * INTERFACE_TRIGGER_RATE;
-    memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x1C, &value, sizeof(uint32_t));
+    do {
 
-    FWLOG_INFO("Interface %02x trigger cycle set %d * %d = %d", computeInterface->interfaceId_, cmd, INTERFACE_TRIGGER_RATE, value);
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
+        }
+
+        if (cmd < 0 || cmd > 23000) {
+            FWLOG_ERROR("The interface %02x invalid param, mast [0 - %d]ms!", computeInterface->interfaceId_, INTERFACE_TRIGGER_CYCLE_MAX);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+    
+        value = cmd * INTERFACE_TRIGGER_RATE;
+        memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x1C, &value, sizeof(uint32_t));
+
+        FWLOG_INFO("Interface %02x trigger cycle set %d * %d = %d", computeInterface->interfaceId_, cmd, INTERFACE_TRIGGER_RATE, value);
+    } while (0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
 #undef INTERFACE_TRIGGER_RATE
 #undef INTERFACE_TRIGGER_CYCLE_MAX
@@ -1185,52 +1254,71 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
     int ret = FW_SUCCESS;
     int interfaceNum = 0;
     uint32_t offset = 0;
+
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    UpperDataProtocolType_t responData = data;
+
+    do {
     
-    if (computeInterface->powerUpOrDown == true) {
-        FWLOG_ERROR("The interface %02x is up!", computeInterface->interfaceId_);
-        return ;
-    }
-
-    switch (computeInterface->interfaceId_) {
-        case DEVICE_ID_IF1_BOARD: interfaceNum = 0; break;
-        case DEVICE_ID_IF2_BOARD: interfaceNum = 1; break;
-        case DEVICE_ID_IF3_BOARD: interfaceNum = 2; break;
-        default: interfaceNum = 0; break;
-    }
-
-    for (int i = 0 ; i < WAIT_INTERFACE_RESET_TIMEOUT; i++) {
-        
-        ret = DevmemRead(MASTER_CTRL_FPGA_REG_BASE + ((0x30 + interfaceNum) * 4));
-        if (ret != 0) {
-            FWLOG_INFO("The interface %02x reset success!", computeInterface->interfaceId_);
+        if (computeInterface->powerUpOrDown == true) {
+            FWLOG_ERROR("The interface %02x is up!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_REPEAT_UP;
             break;
         }
-        FWLOG_INFO("Wait interface %02x reset: %d cnt.", computeInterface->interfaceId_, i);
-        sleep(1);
-    }
 
-    if (ret == 0) {
-        FWLOG_ERROR("The interface %02x reset failed!", computeInterface->interfaceId_);
-        return ;
-    }
+        switch (computeInterface->interfaceId_) {
+            case DEVICE_ID_IF1_BOARD: interfaceNum = 0; break;
+            case DEVICE_ID_IF2_BOARD: interfaceNum = 1; break;
+            case DEVICE_ID_IF3_BOARD: interfaceNum = 2; break;
+            default: interfaceNum = 0; break;
+        }
 
-    ret = computeInterface->duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
-    if (ret != 0) {
-        FWLOG_ERROR("hardware::Duart Init failed!");
-        return ;
-    }
+        for (int i = 0 ; i < WAIT_INTERFACE_RESET_TIMEOUT; i++) {
+            
+            ret = DevmemRead(MASTER_CTRL_FPGA_REG_BASE + ((0x30 + interfaceNum) * 4));
+            if (ret != 0) {
+                FWLOG_INFO("The interface %02x reset success!", computeInterface->interfaceId_);
+                break;
+            }
+            FWLOG_INFO("Wait interface %02x reset: %d cnt.", computeInterface->interfaceId_, i);
+            sleep(1);
+        }
 
-    computeInterface->SetInterfaceFpgaInitReg();
+        if (ret == 0) {
+            FWLOG_ERROR("The interface %02x reset failed!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_RESET_ERROR;
+            break;
+        }
+
+        ret = computeInterface->duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
+        if (ret != 0) {
+            FWLOG_ERROR("hardware::Duart Init failed!");
+            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
+            break;
+        }
+
+        computeInterface->SetInterfaceFpgaInitReg();
 
 #if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
-    ret = computeInterface->InterfaceKbFileTrans();
-    if (ret != FW_SUCCESS) {
-        FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
-        return ;
-    }
+        ret = computeInterface->InterfaceKbFileTrans();
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR;
+            break;
+        }
 #endif
-        
-    computeInterface->powerUpOrDown = true; 
+            
+        computeInterface->powerUpOrDown = true; 
+    } while(0);
+
+   
+    switch (computeInterface->interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: responData.devId = DEVICE_ID_IF1_BOARD; responData.cmdId = CTRL_CMD_POWER_INTERFACE_1; break;
+        case DEVICE_ID_IF2_BOARD: responData.devId = DEVICE_ID_IF2_BOARD; responData.cmdId = CTRL_CMD_POWER_INTERFACE_2; break;
+        case DEVICE_ID_IF3_BOARD: responData.devId = DEVICE_ID_IF3_BOARD; responData.cmdId = CTRL_CMD_POWER_INTERFACE_3; break;
+    }
+    WorkManager::GetInstance()->ProcessCMDResponse(responData, errCode);
+
 #undef  MASTER_CTRL_FPGA_REG_BASE
 }
 
@@ -1244,11 +1332,14 @@ void ComputeDeviceInterface::InterfacePowerDown(UpperDataProtocolType_t &data, v
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
+    UpperDataProtocolType_t responData = data;
 
-    if (computeInterface->powerUpOrDown == false) {
-        FWLOG_ERROR("The interface %02x is down!", computeInterface->interfaceId_);
-        return ;
+    switch (computeInterface->interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: responData.devId = DEVICE_ID_IF1_BOARD; responData.cmdId = CTRL_CMD_POWER_INTERFACE_1; break;
+        case DEVICE_ID_IF2_BOARD: responData.devId = DEVICE_ID_IF2_BOARD; responData.cmdId = CTRL_CMD_POWER_INTERFACE_2; break;
+        case DEVICE_ID_IF3_BOARD: responData.devId = DEVICE_ID_IF3_BOARD; responData.cmdId = CTRL_CMD_POWER_INTERFACE_3; break;
     }
+    WorkManager::GetInstance()->ProcessCMDResponse(responData, CMD_RESPONSE_SUCCESS);
 
     computeInterface->powerUpOrDown = false; 
 }

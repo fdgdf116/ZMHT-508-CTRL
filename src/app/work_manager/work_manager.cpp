@@ -163,7 +163,7 @@ int WorkManager::SetProtocolData(UpperDataProtocolType_t &data, WorkManagerChann
  * @param [in] req: 请求协议数据
  * @param [in] resault: 响应结果
  */
-void WorkManager::ProcessCMDResponse(UpperDataProtocolType_t &req, int resault)
+void WorkManager::ProcessCMDResponse(UpperDataProtocolType_t &req, CMDResponseErrCodeType_e resault)
 {
     unsigned char responseBuf[256] = {0};
     UpperDataProtocolType_t responseProData = {0};
@@ -177,7 +177,7 @@ void WorkManager::ProcessCMDResponse(UpperDataProtocolType_t &req, int resault)
     uint8_t crc = 0;
     int crcOffset = 0;
     uint16_t tmp = 0;
-    uint8_t resaultPayload = (resault == FW_SUCCESS) ? 0 : 1;
+    uint8_t resaultPayload = (uint8_t)resault;
 
     const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_RES);
 

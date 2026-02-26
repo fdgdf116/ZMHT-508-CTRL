@@ -316,11 +316,13 @@ void ComputeDeviceCtrl::MasterCtrlThread(void)
                 function(protocolData, this);
             } else {
                 FWLOG_ERROR("The %04X cmd callback function is nullptr!", protocolData.cmdId);
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
                 continue;
             }
 
         } else {
             FWLOG_ERROR("Can't find %04X match callback functin!", protocolData.cmdId);
+            WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
             continue;
         }
 
@@ -890,6 +892,7 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置相机上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.photo_power_status = cmd;
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SUCCESS);
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_1: {
@@ -971,6 +974,7 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置存储板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.save_power_status = cmd;
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SUCCESS);
 
                 FWLOG_INFO("Save board set %d value success!", value);
                 break;
@@ -980,11 +984,13 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.ai_status = cmd;
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SUCCESS);
                 FWLOG_INFO("Ai board set %d value success!", value);
                 break;
 
             default: {
                 FWLOG_ERROR("The %04X type not power ctrl ID!", data.cmdId);
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
                 break;
             }
         }
@@ -1003,59 +1009,71 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
     uint8_t cmd = data.frame.at(8);
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    if (cmd == 0x01) {
+    do {
 
-        computeCtrl->MasterCtrlDma0RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma0RecvThread, computeCtrl));
-        if (!computeCtrl->MasterCtrlDma0RecvThread_) {
-            FWLOG_ERROR("Thread MasterCtrlDma0RecvThread create failed!");
+        if (cmd == 0x01) {
+
+            computeCtrl->MasterCtrlDma0RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma0RecvThread, computeCtrl));
+            if (!computeCtrl->MasterCtrlDma0RecvThread_) {
+                FWLOG_ERROR("Thread MasterCtrlDma0RecvThread create failed!");
+                computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
+                errCode = CMD_RESPONSE_UNKNOW_ERROR;
+                break;
+            } else {
+                computeCtrl->MasterCtrlDma0RecvThreadQuite_ = false;
+            }
+
+
+            computeCtrl->MasterCtrlDma1RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma1RecvThread, computeCtrl));
+            if (!computeCtrl->MasterCtrlDma1RecvThread_) {
+                FWLOG_ERROR("Thread MasterCtrlDma1RecvThread create failed!");
+                computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
+                errCode = CMD_RESPONSE_UNKNOW_ERROR;
+                break;
+            } else {
+                computeCtrl->MasterCtrlDma1RecvThreadQuite_ = false;
+            }
+
+            computeCtrl->MasterCtrlDma2RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma2RecvThread, computeCtrl));
+            if (!computeCtrl->MasterCtrlDma2RecvThread_) {
+                FWLOG_ERROR("Thread MasterCtrlDma2RecvThread create failed!");
+                computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
+                errCode = CMD_RESPONSE_UNKNOW_ERROR;
+                break;
+            } else {
+                computeCtrl->MasterCtrlDma2RecvThreadQuite_ = false;
+            }
+
+
+            computeCtrl->SetDmaStartFpgaReg();
+            computeCtrl->compressDownEn_ = true;
+            FWLOG_INFO("Master ctrl enable compress down!");
+        } else if (cmd == 0x00) {
+
             computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
-            return ;
-        } else {
-            computeCtrl->MasterCtrlDma0RecvThreadQuite_ = false;
-        }
+            DestoryThread(computeCtrl->MasterCtrlDma0RecvThread_);
 
-
-        computeCtrl->MasterCtrlDma1RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma1RecvThread, computeCtrl));
-        if (!computeCtrl->MasterCtrlDma1RecvThread_) {
-            FWLOG_ERROR("Thread MasterCtrlDma1RecvThread create failed!");
             computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
-            return ;
-        } else {
-            computeCtrl->MasterCtrlDma1RecvThreadQuite_ = false;
-        }
+            DestoryThread(computeCtrl->MasterCtrlDma1RecvThread_);
 
-        computeCtrl->MasterCtrlDma2RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma2RecvThread, computeCtrl));
-        if (!computeCtrl->MasterCtrlDma2RecvThread_) {
-            FWLOG_ERROR("Thread MasterCtrlDma2RecvThread create failed!");
             computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
-            return ;
+            DestoryThread(computeCtrl->MasterCtrlDma2RecvThread_);
+
+            computeCtrl->SetDmaStopFpgaReg();
+            computeCtrl->compressDownEn_ = false;
+            FWLOG_INFO("Master ctrl disable compress down!");
         } else {
-            computeCtrl->MasterCtrlDma2RecvThreadQuite_ = false;
+            FWLOG_ERROR("Invalid param cmd value:%d", cmd);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
+            break;
         }
 
+    } while (0);
 
-        computeCtrl->SetDmaStartFpgaReg();
-        computeCtrl->compressDownEn_ = true;
-        FWLOG_INFO("Master ctrl enable compress down!");
-    } else if (cmd == 0x00) {
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 
-        computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
-        DestoryThread(computeCtrl->MasterCtrlDma0RecvThread_);
-
-        computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
-        DestoryThread(computeCtrl->MasterCtrlDma1RecvThread_);
-
-        computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
-        DestoryThread(computeCtrl->MasterCtrlDma2RecvThread_);
-
-        computeCtrl->SetDmaStopFpgaReg();
-        computeCtrl->compressDownEn_ = false;
-        FWLOG_INFO("Master ctrl disable compress down!");
-    } else {
-        FWLOG_ERROR("Invalid param cmd value:%d", cmd);
-    }
-    
 }
 
 
@@ -1066,6 +1084,7 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
 void ComputeDeviceCtrl::MasterCtrlCameraCtrl(UpperDataProtocolType_t &data, void *userData)
 {
     FWLOG_INFO("The MasterCtrlCameraCtrl callback enter!");
+    WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
 }
 
 
