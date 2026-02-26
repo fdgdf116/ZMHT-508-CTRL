@@ -2,7 +2,7 @@
 <system>
     <InitConfig name="InitConfig">
         <mod_seq name="interface_boar" description="interface_boar">
-            <reg_seq_0 name="initialization" description="rst_and_insrc" num="11">
+            <reg_seq_0 name="initialization" description="rst_and_insrc" num="12">
                 <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x10A000000C"/>
                 <reg_2 name="all_rx_en" delay="1" val="0x00000000" addr="0x10A0000038"/> 
                 <reg_3 name="insrc_en" delay="1" val="0x00000000" addr="0x10A0000024"/> 
@@ -12,8 +12,9 @@
                 <reg_7 name="line_row" delay="1" val="0x00001388" addr="0x10A0000060"/>
                 <reg_8 name="line_space" delay="1" val="0x00044D90" addr="0x10A000002C"/>
                 <reg_9 name="ms_ch_sel" delay="1" val="0x00000000" addr="0x10A000006C"/>
-                <reg_10 name="rd_ddr_ready" delay="1" val="0x00000000" addr="0x10A0000070"/> 
-                <reg_11 name="soft_rstn" delay="1" val="0x00000001" addr="0x10A000000C"/>
+                <reg_10 name="m_a_s_sel" delay="1" val="0x00000000" addr="0x10A0000074"/>
+                <reg_11 name="rd_ddr_ready" delay="1" val="0x00000000" addr="0x10A0000070"/> 
+                <reg_12 name="soft_rstn" delay="1" val="0x00000001" addr="0x10A000000C"/>
             </reg_seq_0>
             <reg_seq_1 name="master_control_cl0" num="5">
                 <reg_1 name="rx_en" delay="1" val="0x00000000" addr="0x10A0000400"/>
