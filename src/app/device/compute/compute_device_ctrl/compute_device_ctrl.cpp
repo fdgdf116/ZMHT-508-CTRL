@@ -892,7 +892,7 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置相机上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.photo_power_status = cmd;
-                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SUCCESS);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_SUCCESS);
                 break;
             }
             case CTRL_CMD_POWER_INTERFACE_1: {
@@ -974,7 +974,7 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置存储板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.save_power_status = cmd;
-                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SUCCESS);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_SUCCESS);
 
                 FWLOG_INFO("Save board set %d value success!", value);
                 break;
@@ -984,13 +984,13 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置接口板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.ai_status = cmd;
-                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_SUCCESS);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_SUCCESS);
                 FWLOG_INFO("Ai board set %d value success!", value);
                 break;
 
             default: {
                 FWLOG_ERROR("The %04X type not power ctrl ID!", data.cmdId);
-                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
                 break;
             }
         }
