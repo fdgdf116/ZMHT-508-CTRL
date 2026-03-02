@@ -90,7 +90,7 @@
     </InitConfig>
 
     <StartSystem name="StartSystem">
-        <reg_seq_0 name="StartSystem"  num="11">
+        <reg_seq_0 name="StartSystem"  num="13">
             <reg_1 name="rd_ddr_ready" delay="1" val="0x00000001" addr="0x11A0000070"/> 
             <reg_2 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000400"/> 
             <reg_3 name="rx_en" delay="1" val="0x00000001" addr="0x11A0000800"/>
