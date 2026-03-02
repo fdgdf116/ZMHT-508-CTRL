@@ -1455,7 +1455,7 @@ void ComputeDeviceInterface::SetInterfaceFpgaInitReg(void)
 
     xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + xmlFileName;
     
-    for(int ch = 0; ch < 8; ch++)
+    for(int ch = 0; ch < 11; ch++)
     {
         std::string path = "/system/InitConfig/mod_seq/reg_seq_" + std::to_string(ch);
         regCnt += GetRegistersInPath(xmlPath, path);
