@@ -472,6 +472,21 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
             computeInterface->InterfaceCmdSend();
 #endif
 
+        for (int i = 0; i < 3; i++) {
+            computeInterface->InterfaceSelectPhoto(i);
+            /**
+             * @note 开始采集之前配置部分相机命令
+             *       srim 0: 配置相机ROI模式 关闭
+             *       gcp: 查看当前相机所有配置，方便调试
+             *       其他命令参考相机手册
+             */
+            const char *sendBuf[] = { "srim 0\r", "gcp\r", "wus\r" };
+            int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+            if (ret != FW_SUCCESS) {
+                FWLOG_WARN("Set interface %d camera srim param failed!", i);
+            }    
+        }
+
             /**< 开启辅助数据传输 */
             computeInterface->posAssistDataTranEn = true;
 
