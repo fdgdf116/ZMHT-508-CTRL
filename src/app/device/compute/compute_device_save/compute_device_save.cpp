@@ -470,8 +470,14 @@ void ComputeDeviceSave::SaveDataParseThread(void)
                 }
 
                 case SAVE_INT_CMD_AI_CTRL_START: {
+#if 0   // 这里不再对AI板组包回复，由上位机完成这个动作
                     ret = MakeAiCtrlProtocolData(protocolData, saveRespond);
+#else
+                    FWLOG_ERROR("Recv %02x cmd respond.", saveRespond.cmdId);
+                    ret = FW_ERROR;
+#endif
                     break;
+                    
                 }
 
                 case SAVE_INT_CMD_GET_TELEMETRY: {
