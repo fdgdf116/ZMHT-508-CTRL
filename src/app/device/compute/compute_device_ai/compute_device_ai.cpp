@@ -237,6 +237,8 @@ void ComputeDeviceAI::AiMongoosePollThread(void)
     FWLOG_INFO("Mongoose create net: \'%s\' ", listenUrl.str().c_str());
 
     device_.connState = CONN_STATE_DISCONNECTED;
+    device_.connect = nullptr;
+    device_.peerConnect = nullptr;
 
     /* Mongoose初始化 */
     mg_mgr_init(&device_.mgr);
