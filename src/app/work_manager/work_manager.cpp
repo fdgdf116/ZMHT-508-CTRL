@@ -343,6 +343,15 @@ void WorkManager::WorkManagerCMDRecvThread(void)
 
                 break;
             }
+
+            case DeviceIdType_e::DEVICE_ID_UPPER_CTRL_DMA_CLEAR: {
+                ret = upperDevice->Ctrl(CommDevice::COMM_DEVICE_CMD_CLEAR_DMA_SEND_QUE, nullptr, 0); 
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Upper set %02x ctrl failed!", DEVICE_ID_UPPER_CTRL_DMA_CLEAR);
+                }
+
+                break;
+            }
         }
     }
 }

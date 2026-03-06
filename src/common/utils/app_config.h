@@ -65,6 +65,7 @@ typedef enum DeviceIdType_e {
     DEVICE_ID_UPPER      = 0x40,        /**< 上位机, 实际协议好像没有上位机设备ID，这里只是主控板用于转发标识，不用与实际组包 */
     DEVICE_ID_UPPER_DMA_DATA = 0x41,    /**< 上位机DMA数据端口，同样不参与组包，只是主控板用于转发标识 */
     DEVICE_ID_UPPER_AI_DATA  = 0x42,    /**< 上位机AI数据端口，同上*/
+    DEVICE_ID_UPPER_CTRL_DMA_CLEAR = 0x43,  /**< 上位机控制，清空DMA缓冲数据 */
 }DeviceIdType_e;
 
 /**
@@ -152,6 +153,13 @@ typedef enum SaveCtrlCMDIdType_e {
 }SaveCtrlCMDIdType_e;
 
 
+/**
+ * @brief DMA数据结构体
+ */
+typedef struct DmaDataType_t {
+    const char *dmaDataAddr;        /**< dma数据地址 */
+    uint32_t    dmaDataLen;         /**< dma数据长度 */
+}DmaDataType_t;
 
 /**
  * @brief 上位机数据协议结构体
@@ -166,8 +174,7 @@ typedef struct UpperDataProtocolType_t {
     /**
      * @todo dma数据，用于回传给上位机数据端口，这里和改结构体定义冲突，后续拆分优化
      */
-    const char *dmaDataAddr;        /**< dma数据地址 */
-    uint32_t    dmaDataLen;         /**< dma数据长度 */
+    DmaDataType_t dmaData;
 
 
     uint16_t    head;               /**< 协议头 */

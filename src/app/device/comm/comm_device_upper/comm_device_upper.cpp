@@ -44,7 +44,7 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
     }
     rawDataParseVector_->reserve(UPPER_RAW_DATA_PARSE_VECTOR_SIZE);
 
-    dmaSendQueue_ = std::make_unique<BlockQueue<std::vector<char>>>(UPPER_DMA_DATA_QUEUE_SIZE);
+    dmaSendQueue_ = std::make_unique<BlockQueue<DmaDataType_t>>(UPPER_DMA_DATA_QUEUE_SIZE);
     if (!dmaSendQueue_) {
         FWLOG_ERROR("dmaSendQueue_ make failed!");
     }
@@ -179,8 +179,27 @@ int CommDeviceUpper::Write(void *buf, size_t len, int timeout)
  */
 int CommDeviceUpper::Ctrl(uint8_t cmd, void *argv, int len)
 {
-    FWLOG_WARN("No support Ctrl");
-    return 0;
+    int ret = FW_SUCCESS;
+
+    do {
+
+        switch (cmd) {
+            case COMM_DEVICE_CMD_CLEAR_DMA_SEND_QUE: {
+                FWLOG_INFO("The Ctrl clear dma send queue.");
+                this->dmaSendQueue_->clear();
+                break;
+            }
+
+            default: {
+                FWLOG_ERROR("No support ctrl cmd:%d", cmd);
+                ret = FW_ERROR;
+                break;
+            }
+        }
+
+    } while (0);
+
+    return ret;
 }
 
 /**
@@ -226,20 +245,18 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
         return FW_ERROR;
     }
 
-    if (data.dmaDataAddr == nullptr || data.dmaDataLen == 0) {
+    if (data.dmaData.dmaDataAddr == nullptr || data.dmaData.dmaDataLen == 0) {
         return FW_ERROR;
     }
 
-    std::vector<char> buffer(data.dmaDataLen);
-    memcpy(buffer.data(), data.dmaDataAddr, data.dmaDataLen);
 
     if (dmaSendQueue_->full()) {
-        std::vector<char> temp;
+        DmaDataType_t temp;
         dmaSendQueue_->wait(temp);
-        FWLOG_WARN("DMA send queue full, drop packet!");
+        FWLOG_ERROR("DMA send queue overflow one packet!");
     }
 
-    dmaSendQueue_->push_back(std::move(buffer));
+    dmaSendQueue_->push_back(data.dmaData);
 
     // 唤醒 Mongoose 线程处理队列
     if (device_.interfaceDataConfig.wakeupConn_ != nullptr) {
@@ -484,7 +501,7 @@ void CommDeviceUpper::UpperDmaWakeupHandler(struct mg_connection *c, int ev, voi
     if (ev == MG_EV_READ) {
         // 收到 wakeup 信号，从队列中取数据并发送
         const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
-        const size_t MAX_SEND_SIZE = 100 * 1024 * 1024;  // 100MB
+        const size_t MAX_SEND_SIZE = 50 * 1024 * 1024;  // 50MB
 
         int count = 0;
         while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->dmaSendQueue_->empty()) {
@@ -498,10 +515,10 @@ void CommDeviceUpper::UpperDmaWakeupHandler(struct mg_connection *c, int ev, voi
                 break;
             }
 
-            std::vector<char> dataToSend;
+            DmaDataType_t dataToSend;
             userPtr->dmaSendQueue_->wait(dataToSend);
 
-            mg_send(userPtr->device_.interfaceDataConfig.peerConnect, dataToSend.data(), dataToSend.size());
+            mg_send(userPtr->device_.interfaceDataConfig.peerConnect, dataToSend.dmaDataAddr, dataToSend.dmaDataLen);
 
             count++;
         }
@@ -628,22 +645,6 @@ void CommDeviceUpper::UpperInterfaceDataMgHandler(struct mg_connection *c, int e
         // 1. 停止入队标志
         userPtr->device_.interfaceDataConfig.peerConnect = nullptr;
         userPtr->dmaSendQueue_->clear();
-    } else if (ev == MG_EV_POLL) {
-        while (true) {
-            std::vector<char> dataToSend;
-            if (userPtr->dmaSendQueue_->empty()) {
-                break;
-            }
-
-            // mongoose send iobuf中缓存数据过多
-            if (c->send.len > 100 * 1024 * 1024) { 
-                break; 
-            }
-            
-            userPtr->dmaSendQueue_->wait(dataToSend);
-
-            mg_send(c, dataToSend.data(), dataToSend.size());
-        }
     }
 }
 

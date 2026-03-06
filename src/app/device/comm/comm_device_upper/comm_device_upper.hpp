@@ -30,7 +30,7 @@
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
-#define UPPER_DMA_DATA_QUEUE_SIZE                   (1024)  /**< DMA数据队列大小 */
+#define UPPER_DMA_DATA_QUEUE_SIZE                   (40)    /**< DMA数据队列大小, DMA数据每包都是4M, 最大缓存160M */
 #define UPPER_AI_DATA_QUEUE_SIZE                    (100 * 1024)  /**< AI切片数据队列大小 */
 #define UPPER_CMD_DATA_QUEUE_SIZE                   (1024)  /**< 命令数据队列大小 */
 
@@ -226,7 +226,7 @@ private:
     std::unique_ptr<BlockQueue<UpperDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
 
-    std::unique_ptr<BlockQueue<std::vector<char>>>  dmaSendQueue_;  /**< DMA发送队列 */
+    std::unique_ptr<BlockQueue<DmaDataType_t>>         dmaSendQueue_;  /**< DMA发送队列 */
     std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  aiSendQueue_;   /**< AI切片数据发送队列 */
     std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  cmdSendQueue_;   /**< 命令数据发送队列 */
 };

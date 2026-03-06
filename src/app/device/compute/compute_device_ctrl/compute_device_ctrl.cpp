@@ -387,8 +387,8 @@ void ComputeDeviceCtrl::MasterCtrlDma0RecvThread(void)
             if (compressDownEn_.load()) {
                 /* 数据发送到 WorkManager */
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
-                protocolData.dmaDataAddr = (char *)(base + off_bytes);
-                protocolData.dmaDataLen = bytes_to_copy;
+                protocolData.dmaData.dmaDataAddr = (char *)(base + off_bytes);
+                protocolData.dmaData.dmaDataLen = bytes_to_copy;
                 WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
@@ -464,8 +464,8 @@ void ComputeDeviceCtrl::MasterCtrlDma1RecvThread(void)
             if (compressDownEn_.load()) {
                 /* 数据发送到 WorkManager */
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
-                protocolData.dmaDataAddr = (char *)(base + off_bytes);
-                protocolData.dmaDataLen = bytes_to_copy;
+                protocolData.dmaData.dmaDataAddr = (char *)(base + off_bytes);
+                protocolData.dmaData.dmaDataLen = bytes_to_copy;
                 WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
@@ -541,8 +541,8 @@ void ComputeDeviceCtrl::MasterCtrlDma2RecvThread(void)
             if (compressDownEn_.load()) {
                 /* 数据发送到 WorkManager */
                 protocolData.devId = DEVICE_ID_UPPER_DMA_DATA;
-                protocolData.dmaDataAddr = (char *)(base + off_bytes);
-                protocolData.dmaDataLen = bytes_to_copy;
+                protocolData.dmaData.dmaDataAddr = (char *)(base + off_bytes);
+                protocolData.dmaData.dmaDataLen = bytes_to_copy;
                 WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
@@ -1060,6 +1060,12 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
 
             computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
             DestoryThread(computeCtrl->MasterCtrlDma2RecvThread_);
+
+            /**
+             * @note 通知上位机清空下DMA发送缓冲区，避免下次传输污染
+             */
+            data.devId = DEVICE_ID_UPPER_CTRL_DMA_CLEAR;
+            WorkManager::GetInstance()->SetProtocolData(data, WORK_MANAGER_TYPE_CMD);
 
             computeCtrl->SetDmaStopFpgaReg();
             computeCtrl->compressDownEn_ = false;

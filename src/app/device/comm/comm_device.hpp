@@ -22,6 +22,7 @@ public:
      * @brief 通信类型设备控制命令
      */
     typedef enum CommDeviceCtrlCmd_e {
+        COMM_DEVICE_CMD_CLEAR_DMA_SEND_QUE = 0, /**< 清空DMA发送队列 */
 
     } CommDeviceCtrlCmd_e;
 
