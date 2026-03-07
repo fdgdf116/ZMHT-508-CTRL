@@ -25,7 +25,9 @@
 CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
                                     UpperMongoosePollQuite_(true),
                                     UpperDataParse_(nullptr),
-                                    UpperDataParseQuite_(true)
+                                    UpperDataParseQuite_(true),
+                                    UpperAiFlushThread_(nullptr),
+                                    UpperAiFlushQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "TeleCtrlWgt";
@@ -126,6 +128,16 @@ int CommDeviceUpper::Open()
             UpperDataParseQuite_ = false;
         }
 
+        /* 创建AI队列刷新线程 */
+        UpperAiFlushThread_ = new std::thread(std::bind(&CommDeviceUpper::UpperAiQueueFlushThread, this));
+        if (!UpperAiFlushThread_) {
+            FWLOG_ERROR("Thread UpperAiQueueFlushThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            UpperAiFlushQuite_ = false;
+        }
+
         status = DEVICE_STATUS_NORMAL;
 
         FWLOG_INFO("Start init comm device upper Resources success.");
@@ -145,8 +157,10 @@ int CommDeviceUpper::Close()
 
     UpperMongoosePollQuite_ = true;
     UpperDataParseQuite_ = true;
+    UpperAiFlushQuite_ = true;
     DestoryThread(UpperMongoosePoll_);
     DestoryThread(UpperDataParse_);
+    DestoryThread(UpperAiFlushThread_);
 
     FWLOG_INFO("Start release compute device upper Resources success.");
 
@@ -282,9 +296,9 @@ int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
     }
 
     if (aiSendQueue_->full()) {
-        std::vector<uint8_t> temp;
-        aiSendQueue_->wait(temp);
-        FWLOG_WARN("Ai data send queue full, drop packet!");
+        std::vector<uint8_t>().swap(data.frame);
+        FWLOG_WARN("Ai send queue overflow one packet!");
+        return FW_SUCCESS;
     }
 
     aiSendQueue_->push_back(std::move(data.frame));
@@ -380,6 +394,30 @@ void CommDeviceUpper::UpperMongoosePollThread(void)
 }
 
 /**
+ * @brief AI队列刷新线程
+ */
+void CommDeviceUpper::UpperAiQueueFlushThread(void)
+{
+    FWLOG_INFO("UpperAiQueueFlushThread Enter...");
+
+    using namespace std::chrono_literals;
+
+    while (!UpperAiFlushQuite_) {
+        if (aiSendQueue_ && !aiSendQueue_->empty() &&
+            device_.aiDataConfig.wakeupConn_ != nullptr &&
+            device_.aiDataConfig.peerConnect != nullptr) {
+            mg_mgr_wakeup(device_.aiDataConfig.wakeupConn_);
+            std::this_thread::sleep_for(5ms);
+            continue;
+        }
+
+        std::this_thread::sleep_for(20ms);
+    }
+
+    FWLOG_INFO("UpperAiQueueFlushThread Exit...");
+}
+
+/**
  * @brief 上位机Mongoose命令端口事件处理函数
  * @param [in] c: 连接对象句柄
  * @param [in] ev: 事件类型
@@ -459,7 +497,7 @@ void CommDeviceUpper::UpperAiWakeupHandler(struct mg_connection *c, int ev, void
     if (ev == MG_EV_READ) {
         // 收到 wakeup 信号，从队列中取数据并发送
         const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
-        const size_t MAX_SEND_SIZE = 100 * 1024 * 1024;  // 100MB
+        const size_t MAX_SEND_SIZE = 50 * 1024 * 1024;  // 50MB
 
         int count = 0;
         while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->aiSendQueue_->empty()) {

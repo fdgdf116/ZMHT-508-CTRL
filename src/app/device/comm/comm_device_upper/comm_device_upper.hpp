@@ -31,7 +31,7 @@
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
 #define UPPER_DMA_DATA_QUEUE_SIZE                   (40)    /**< DMA数据队列大小, DMA数据每包都是4M, 最大缓存160M */
-#define UPPER_AI_DATA_QUEUE_SIZE                    (100 * 1024)  /**< AI切片数据队列大小 */
+#define UPPER_AI_DATA_QUEUE_SIZE                    (40)   /**< AI切片数据队列大小 */
 #define UPPER_CMD_DATA_QUEUE_SIZE                   (1024)  /**< 命令数据队列大小 */
 
 /**
@@ -144,6 +144,11 @@ private:
     void UpperMongoosePollThread(void);
 
     /**
+     * @brief AI队列刷新线程
+     */
+    void UpperAiQueueFlushThread(void);
+
+    /**
      * @brief 上位机Mongoose命令端口事件处理函数
      * @param [in] c: 连接对象句柄
      * @param [in] ev: 事件类型
@@ -222,6 +227,9 @@ private:
 
     std::thread *UpperDataParse_;           /**< 上位机数据解析线程句柄 */
     bool UpperDataParseQuite_;              /**< 上位机数据解析线程退出标志 */    
+
+    std::thread *UpperAiFlushThread_;       /**< AI队列刷新线程句柄 */
+    bool UpperAiFlushQuite_;                /**< AI队列刷新线程退出标志 */
 
     std::unique_ptr<BlockQueue<UpperDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
