@@ -24,7 +24,7 @@
 
 #define COMPUTE_DEV_INTERFACE_BAUD                              (115200)    /**< 接口板设备串口波特率 */
 
-#define INTERFACE_PRO_DATA_QUEUE_SIZE                           (10)        /**< 焦面协议数据处理队列深度 */    
+#define INTERFACE_PRO_DATA_QUEUE_SIZE                           (1024)        /**< 焦面协议数据处理队列深度 */    
 
 #define INTERFACE_1_BASE_ADDR                                   (0x1000000000)  /**< 接口板1 C2C基地址 */
 #define INTERFACE_2_BASE_ADDR                                   (0x1100000000)  /**< 接口板2 C2C基地址 */

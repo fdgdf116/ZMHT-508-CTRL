@@ -1104,12 +1104,16 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
     if (computeInterface->powerUpOrDown == false) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+#endif
         return ;
     }
 
     if (data.frame.size() < sizeof(GeosunWsRawNeedDataType_t)) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
         FWLOG_ERROR("InterfaceMesWsRawSend frame too small: %zu", data.frame.size());
+#endif
         return;
     }
 
@@ -1152,12 +1156,16 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
     if (computeInterface->powerUpOrDown == false) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+#endif
         return ;
     }
 
     if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
         FWLOG_ERROR("InterfaceMesGnssFormatSend frame too small: %zu", data.frame.size());
+#endif
         return;
     }
 
@@ -1213,12 +1221,16 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
     if (computeInterface->powerUpOrDown == false) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+#endif
         return ;
     }
 
     if (data.frame.size() < sizeof(GeosunPosResultNeedDataType_t)) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
         FWLOG_ERROR("InterfaceMesPosResSend frame too small: %zu", data.frame.size());
+#endif
         return;
     }
 
