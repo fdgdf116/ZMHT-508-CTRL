@@ -145,11 +145,11 @@ int* MapAddrPhy2Vir(unsigned long phy_addr, unsigned long size){
     	return NULL;
     }
     close(fd);
-    printf("mmap phyaddr:%#lx => viraddr:%p\n",phy_addr,pl_mem_addr);
+    //printf("mmap phyaddr:%#lx => viraddr:%p\n",phy_addr,pl_mem_addr);
     return pl_mem_addr;
 }
 int UnMapAddrPhy2Vir(void* phy_addr, unsigned long size){
-    printf("unmmap %p\n",phy_addr);
+    //printf("unmmap %p\n",phy_addr);
     return munmap(phy_addr, size);
 }
 

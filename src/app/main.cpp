@@ -23,6 +23,28 @@ void SignalHandler(int sig)
     FWLOG_INFO("Recv %d signal, Preparing to exit...", sig);
 }
 
+/**
+ * @brief 主循环活跃打印
+ * @note 隔一段时间打印下当前系统时间，用于查看当前进程是否活跃
+ * @param [in] activeTimeout: 获取打印超时时间，单位100ms
+ */
+void MainLoopActivePrint(const int activeTimeout)
+{
+    static int cnt = 0;
+
+    if (cnt++ > activeTimeout) {
+
+        time_t rawtime;
+        struct tm *timeinfo;
+        time(&rawtime);
+        timeinfo = localtime(&rawtime);
+
+        FWLOG_INFO("[%04d-%02d-%02d %02d:%02d:%02d]", timeinfo->tm_year + 1900, timeinfo->tm_mon + 1, timeinfo->tm_mday,\
+                                                        timeinfo->tm_hour, timeinfo->tm_min, timeinfo->tm_sec);
+        cnt = 0;
+    }
+}
+
 
 int main(int argc, char *argv[])
 {
@@ -73,6 +95,9 @@ int main(int argc, char *argv[])
 
             /* 使用短睡眠减少CPU占用，同时保证响应速度 */
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+            MainLoopActivePrint(100);
+
         }
 
         ret = mainCtrlServer.MainCtrlServerStop();

@@ -11,6 +11,8 @@
 #include <thread>
 #include <chrono>
 #include <cmath>
+#include <algorithm>
+#include <vector>
 #include <string.h>
 #include "thread.hpp"
 #include "h_fpga.h"
@@ -326,52 +328,22 @@ int ComputeDeviceInterface::InterfaceKbFileTrans(void)
             };
         }
 
-        cam_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_1_BASE_ADDR, KB_CALIB_1_BASE_SIZE);
-        if (!cam_kb_virtual_addr) {
-            FWLOG_ERROR("MapAddrPhy2Vir cam1 Kb file map failed!");
-            break;
-        }
-
-        if (!SendKBcalib(Cam1KbFilePath.c_str(), (void *)cam_kb_virtual_addr)) {
+        if (!SendKBcalib(Cam1KbFilePath.c_str(), curInterfaceBaseAddr_ + KB_CALIB_1_BASE_ADDR)) {
             FWLOG_WARN("Interface send camera 1 kb calib file failed!");
         } else {
             FWLOG_INFO("Interface send camera 1 kb calib file success!");
         }
 
-        if (cam_kb_virtual_addr) {
-            hardware::UnMapAddrPhy2Vir(cam_kb_virtual_addr, KB_CALIB_1_BASE_SIZE);
-        }
-
-        cam_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_2_BASE_ADDR, KB_CALIB_2_BASE_SIZE);
-        if (!cam_kb_virtual_addr) {
-            FWLOG_ERROR("MapAddrPhy2Vir cam2 Kb file map failed!");
-            break;
-        }
-
-        if (!SendKBcalib(Cam2KbFilePath.c_str(), (void *)cam_kb_virtual_addr)) {
+        if (!SendKBcalib(Cam2KbFilePath.c_str(), curInterfaceBaseAddr_ + KB_CALIB_2_BASE_ADDR)) {
             FWLOG_WARN("Interface send camera 2 kb calib file failed!");
         } else {
             FWLOG_INFO("Interface send camera 2 kb calib file success!");
         }
 
-        if (cam_kb_virtual_addr) {
-            hardware::UnMapAddrPhy2Vir(cam_kb_virtual_addr, KB_CALIB_2_BASE_SIZE);
-        }
-
-        cam_kb_virtual_addr = hardware::MapAddrPhy2Vir(curInterfaceBaseAddr_ + KB_CALIB_3_BASE_ADDR, KB_CALIB_3_BASE_SIZE);
-        if (!cam_kb_virtual_addr) {
-            FWLOG_ERROR("MapAddrPhy2Vir cam3 Kb file map failed!");
-            break;
-        }
-
-        if (!SendKBcalib(Cam3KbFilePath.c_str(), (void *)cam_kb_virtual_addr)) {
+        if (!SendKBcalib(Cam3KbFilePath.c_str(), curInterfaceBaseAddr_ + KB_CALIB_3_BASE_ADDR)) {
             FWLOG_WARN("Interface send camera 3 kb calib file failed!");
         } else {
             FWLOG_INFO("Interface send camera 3 kb calib file success!");
-        }
-
-        if (cam_kb_virtual_addr) {
-            hardware::UnMapAddrPhy2Vir(cam_kb_virtual_addr, KB_CALIB_3_BASE_SIZE);
         }
 
     } while (0);
@@ -1476,13 +1448,13 @@ void ComputeDeviceInterface::InterfacePowerDown(UpperDataProtocolType_t &data, v
  * @param [in] dst: 目标地址
  * @return true:成功 false:失败
  */
-bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
+bool ComputeDeviceInterface::SendKBcalib(const std::string &kbFile, uint64_t dstPhyAddr)
 {
+    constexpr size_t KB_CALIB_CHUNK_SIZE = 10 * 1024 * 1024; // 10MB，4字节对齐
 
     FILE *fp = nullptr;
     bool ret = true;
     struct stat st = {};
-    char *fileBuf = nullptr;
 
     do {
         fp = fopen(kbFile.c_str(), "rb");
@@ -1498,47 +1470,64 @@ bool ComputeDeviceInterface::SendKBcalib(std::string kbFile, void* dst)
             break;
         }
 
-        fileBuf = new char[st.st_size];
-        if (!fileBuf) {
-            FWLOG_ERROR("Can't new %d size space!", st.st_size);
-            ret = false;
-            break;
-        }
-
-        memset(fileBuf, 0x0, st.st_size);
-
         if (KB_CALIB_FILE_SIZE != st.st_size) {
             FWLOG_WARN("Kb file size is not match, file(%d) dest(%d)", st.st_size, KB_CALIB_FILE_SIZE);
         }
 
-        size_t n = std::fread(fileBuf, 1, st.st_size, fp);
-        if (n != st.st_size) {
-            FWLOG_ERROR("Read size not match, read size(%d) file size(%d)", n, st.st_size);
-            ret = false;
+        std::vector<char> chunkBuf(KB_CALIB_CHUNK_SIZE);
+        size_t totalWrite = 0;
+
+        while (totalWrite < static_cast<size_t>(st.st_size)) {
+            const size_t remain = static_cast<size_t>(st.st_size) - totalWrite;
+            const size_t needRead = std::min(remain, KB_CALIB_CHUNK_SIZE);
+
+            size_t n = std::fread(chunkBuf.data(), 1, needRead, fp);
+            if (n != needRead) {
+                FWLOG_ERROR("Read size not match, read size(%zu) expect(%zu)", n, needRead);
+                ret = false;
+                break;
+            }
+
+            if (n % 4 != 0) {
+                FWLOG_ERROR("Chunk size (%zu) is not 4-byte aligned!", n);
+                ret = false;
+                break;
+            }
+
+            for (size_t i = 0; i < n; i += 4) {
+                uint8_t temp = chunkBuf[i];
+                chunkBuf[i] = chunkBuf[i+3];
+                chunkBuf[i+3] = temp;
+
+                temp = chunkBuf[i+1];
+                chunkBuf[i+1] = chunkBuf[i+2];
+                chunkBuf[i+2] = temp;
+            }
+
+            void *mapAddr = hardware::MapAddrPhy2Vir(dstPhyAddr + totalWrite, n);
+            if (!mapAddr) {
+                FWLOG_ERROR("MapAddrPhy2Vir failed, phy addr: 0x%lx size:%zu", dstPhyAddr + totalWrite, n);
+                ret = false;
+                break;
+            }
+
+            memcpy(mapAddr, chunkBuf.data(), n);
+            hardware::UnMapAddrPhy2Vir(mapAddr, n);
+            totalWrite += n;
+        }
+
+        if (!ret) {
             break;
         }
 
-        // 转换字节序
-        for (size_t i = 0; i < st.st_size; i += 4) {
-            uint8_t temp = fileBuf[i];
-            fileBuf[i] = fileBuf[i+3];
-            fileBuf[i+3] = temp;
-            
-            temp = fileBuf[i+1];
-            fileBuf[i+1] = fileBuf[i+2];
-            fileBuf[i+2] = temp;
+        if (totalWrite != static_cast<size_t>(st.st_size)) {
+            FWLOG_WARN("SendKBcalib write size mismatch, write(%zu) file(%zu)", totalWrite, static_cast<size_t>(st.st_size));
         }
 
-        memcpy(dst, fileBuf, st.st_size);
     } while (0);
 
     if (fp) {
         fclose(fp);
-    }
-
-    if (fileBuf) {
-        delete[] fileBuf;
-        fileBuf = nullptr;
     }
 
     return ret;

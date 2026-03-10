@@ -265,7 +265,7 @@ private:
      * @param [in] dst: 目标地址
      * @return true:成功 false:失败
      */
-    static bool SendKBcalib(std::string kbFile, void* dst);
+    static bool SendKBcalib(const std::string &kbFile, uint64_t dstPhyAddr);
 
     /**
      * @brief 设置接口板FPGA初始化寄存器
@@ -298,7 +298,6 @@ private:
 
     int interfaceId_;                     /**< 焦面板ID */
 
-    int *cam_kb_virtual_addr = NULL;       /**< 相机 kb文件虚拟地址,用于传输KB文件 */
     int *system_ctrl_virtual_addr = NULL;   /**< 系统控制虚拟地址,用于配置PL端寄存器 */
     int *pos_data_virtual_addr = NULL;      /**< POS辅助数据虚拟地址,用于转发辅助数据 */
 
