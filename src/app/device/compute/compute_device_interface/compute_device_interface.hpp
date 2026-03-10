@@ -24,7 +24,8 @@
 
 #define COMPUTE_DEV_INTERFACE_BAUD                              (115200)    /**< 接口板设备串口波特率 */
 
-#define INTERFACE_PRO_DATA_QUEUE_SIZE                           (1024)        /**< 焦面协议数据处理队列深度 */    
+#define INTERFACE_PRO_DATA_QUEUE_SIZE                           (100)        /**< 焦面协议数据处理队列深度 */    
+#define INTERFACE_PRO_POS_DATA_QUEUE_SIZE                       (3 * 1024)   /**< 焦面协议pos数据处理队列深度 */
 
 #define INTERFACE_1_BASE_ADDR                                   (0x1000000000)  /**< 接口板1 C2C基地址 */
 #define INTERFACE_2_BASE_ADDR                                   (0x1100000000)  /**< 接口板2 C2C基地址 */
@@ -127,6 +128,13 @@ public:
      */
     int SetProtocolData(UpperDataProtocolType_t &data);
 
+    /**
+     * @brief 写入协议POS数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolDataPos(UpperDataProtocolType_t &data);
+
 private:
 
     /**
@@ -139,6 +147,11 @@ private:
      * @brief 接口板线程
      */
     void InterfaceThread(void);
+
+    /**
+     * @brief 接口板POS数据处理线程
+     */
+    void InterfacePosThread(void);
 
     /**
      * @brief 选择相机
@@ -279,6 +292,10 @@ private:
 
     std::thread *InterfaceThread_;        /**< 焦面板线程句柄 */
     bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
+
+    std::thread *InterfacePosThread_;     /**< 焦面板POS线程句柄 */
+    bool InterfacePosThreadQuite_;        /**< 焦面板POS线程退出标志 */
+
     int interfaceId_;                     /**< 焦面板ID */
 
     int *cam_kb_virtual_addr = NULL;       /**< 相机 kb文件虚拟地址,用于传输KB文件 */
@@ -292,8 +309,10 @@ private:
 
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
+    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    posQueue_;    /**< 协议POS数据投递队列 */
 
     std::map<InterfaceCtrlCMDIdType_e, InterfaceCallback> interfaceMap_; /**< 接口板回调函数表 */
+    std::map<InterfaceCtrlPosDataIdType_e, InterfaceCallback> interfacePosMap_; /**< 接口板POS数据回调函数表 */
 
     /**
      * @brief 抽帧参数表

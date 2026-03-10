@@ -26,6 +26,8 @@
  */
 ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int interfaceId) : InterfaceThread_(nullptr),
                                                 InterfaceThreadQuite_(true),
+                                                InterfacePosThread_(nullptr),
+                                                InterfacePosThreadQuite_(true),
                                                 interfaceId_(interfaceId)
 {
     manufacturer = "ZMVision Technology";
@@ -71,6 +73,11 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int 
     dataQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(INTERFACE_PRO_DATA_QUEUE_SIZE);
     if (!dataQueue_) {
         FWLOG_ERROR("dataQueue_ make failed!");
+    }
+
+    posQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(INTERFACE_PRO_POS_DATA_QUEUE_SIZE);
+    if (!posQueue_) {
+        FWLOG_ERROR("posQueue_ make failed!");
     }
 
 }
@@ -124,12 +131,14 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_SET_CAMERA_DEBUG_MODE,      &ComputeDeviceInterface::InterfaceSetCameraDebugMode },
             { INTERFACE_CMD_SET_CAMERA_SEM_MODE,        &ComputeDeviceInterface::InterfaceSetCameraSemMode },
 
+            { INTERFACE_CMD_POWER_UP,                   &ComputeDeviceInterface::InterfacePowerUp },
+            { INTERFACE_CMD_POWER_DOWN,                 &ComputeDeviceInterface::InterfacePowerDown },
+        };
+
+        interfacePosMap_ = {
             { INTERFACE_CMD_MES_WS_RAW_SEND,            &ComputeDeviceInterface::InterfaceMesWsRawSend },
             { INTERFACE_CMD_MES_GNSS_FORMAT_SEND,       &ComputeDeviceInterface::InterfaceMesGnssFormatSend },
             { INTERFACE_CMD_MES_POS_RES_SEND,           &ComputeDeviceInterface::InterfaceMesPosResSend },
-
-            { INTERFACE_CMD_POWER_UP,                   &ComputeDeviceInterface::InterfacePowerUp },
-            { INTERFACE_CMD_POWER_DOWN,                 &ComputeDeviceInterface::InterfacePowerDown },
         };
 
 
@@ -141,6 +150,17 @@ int ComputeDeviceInterface::Open()
         } else {
             InterfaceThreadQuite_ = false;
         }
+
+
+        InterfacePosThread_ = new std::thread(std::bind(&ComputeDeviceInterface::InterfacePosThread, this));
+        if (!InterfacePosThread_) {
+            FWLOG_ERROR("Thread InterfacePosThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            InterfacePosThreadQuite_ = false;
+        }
+
 
 
         FWLOG_INFO("Start init compute device Interface Resources success.");
@@ -159,7 +179,9 @@ int ComputeDeviceInterface::Open()
 int ComputeDeviceInterface::Close()
 {
     InterfaceThreadQuite_ = true;
+    InterfacePosThreadQuite_ = true;
     DestoryThread(InterfaceThread_);
+    DestoryThread(InterfacePosThread_);
     FWLOG_INFO("Start release compute device Interface Resources.");
     return 0;
 }
@@ -219,6 +241,38 @@ int ComputeDeviceInterface::SetProtocolData(UpperDataProtocolType_t &data)
         }
 
         dataQueue_->push_back(data);
+
+    } while (0);
+
+    return ret;
+}
+
+
+
+/**
+ * @brief 写入协议POS数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceInterface::SetProtocolDataPos(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+
+        if (!posQueue_) {
+            FWLOG_ERROR("The posQueue_ is nullptr!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        if (posQueue_->full()) {
+            UpperDataProtocolType_t tmpData;
+            posQueue_->wait(tmpData);
+            FWLOG_WARN("The posQueue_ is overflow!");
+        }
+
+        posQueue_->push_back(data);
 
     } while (0);
 
@@ -373,6 +427,79 @@ void ComputeDeviceInterface::InterfaceThread(void)
         }
     }
 }
+
+
+
+/**
+ * @brief 接口板POS数据处理线程
+ */
+void ComputeDeviceInterface::InterfacePosThread(void)
+{
+    bool res = false;
+    UpperDataProtocolType_t protocolData = {0};
+
+
+    while (!InterfacePosThreadQuite_) {   
+
+        /* 等待投递数据 */
+        res = posQueue_->wait_for(protocolData, 200);
+        if (!res) {
+            continue;
+        }
+
+
+        if (this->powerUpOrDown == false) {
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", this->interfaceId_);
+#endif
+            continue;
+        }
+
+        if (!this->posAssistDataTranEn) {
+            // 辅助数据传输未使能，直接退出
+            continue;
+        }
+
+        /* 根据命令ID执行对应回调函数 */
+        auto it = interfacePosMap_.find((InterfaceCtrlPosDataIdType_e)protocolData.cmdId);
+        if(it != interfacePosMap_.end()){
+            InterfaceCallback function = it->second;
+            if(function != NULL){
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+                FWLOG_INFO("Head    :%04X", protocolData.head);
+                FWLOG_INFO("Count   :%04X", protocolData.count);
+                FWLOG_INFO("Len     :%02X", protocolData.len);
+                FWLOG_INFO("DevId   :%02X", protocolData.devId);
+                FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
+                FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
+                FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+#endif
+
+                function(protocolData, this);
+            } else {
+                FWLOG_ERROR("The %04X cmd callback function is nullptr!", protocolData.cmdId);
+#if 0
+                /**
+                 * @note POS数据作为内部转发的数据，不需要回复上位机
+                 */
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
+#endif
+                continue;
+            }
+
+        } else {
+           
+            FWLOG_ERROR("Can't find %04X match callback functin!", protocolData.cmdId);
+#if 0
+            WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
+#endif
+            continue;
+        }
+    }
+}
+
+
 
 
 
@@ -1103,12 +1230,6 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
-    if (computeInterface->powerUpOrDown == false) {
-#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-#endif
-        return ;
-    }
 
     if (data.frame.size() < sizeof(GeosunWsRawNeedDataType_t)) {
 #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
@@ -1117,10 +1238,6 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
         return;
     }
 
-    if (!computeInterface->posAssistDataTranEn) {
-        // 辅助数据传输未使能，直接退出
-        return ;
-    }
 
     GeosunWsRawNeedDataType_t Wsdata{};
     std::memcpy(&Wsdata, data.frame.data(), sizeof(Wsdata));
@@ -1155,12 +1272,6 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
-    if (computeInterface->powerUpOrDown == false) {
-#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-#endif
-        return ;
-    }
 
     if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
 #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
@@ -1169,10 +1280,6 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
         return;
     }
 
-    if (!computeInterface->posAssistDataTranEn) {
-        // 辅助数据传输未使能，直接退出
-        return ;
-    }
 
     GensunGnssFormatNeedDataType_t Gnssdata{};
     std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
@@ -1220,12 +1327,6 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 
     if (!computeInterface || !computeInterface->pos_data_virtual_addr) return;
 
-    if (computeInterface->powerUpOrDown == false) {
-#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-        FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-#endif
-        return ;
-    }
 
     if (data.frame.size() < sizeof(GeosunPosResultNeedDataType_t)) {
 #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
@@ -1234,10 +1335,6 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
         return;
     }
 
-    if (!computeInterface->posAssistDataTranEn) {
-        // 辅助数据传输未使能，直接退出
-        return ;
-    }
 
     GeosunPosResultNeedDataType_t Posdata{};
     std::memcpy(&Posdata, data.frame.data(), sizeof(Posdata));

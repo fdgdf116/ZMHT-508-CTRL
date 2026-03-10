@@ -420,25 +420,25 @@ void WorkManager::WorkManagerDATARecvThread(void)
             }
 
             case DeviceIdType_e::DEVICE_ID_IF1_BOARD: {
-                ret = interface1Device->SetProtocolData(tmpData);
+                ret = interface1Device->SetProtocolDataPos(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_WARN("Interface set protocol data failed!");
+                    FWLOG_WARN("Interface set protocol pos data failed!");
                 }
                 break;
             }
 
             case DeviceIdType_e::DEVICE_ID_IF2_BOARD: {
-                ret = interface2Device->SetProtocolData(tmpData);
+                ret = interface2Device->SetProtocolDataPos(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_WARN("Interface set protocol data failed!");
+                    FWLOG_WARN("Interface set protocol pos data failed!");
                 }
                 break;
             }
             
             case DeviceIdType_e::DEVICE_ID_IF3_BOARD: {
-                ret = interface3Device->SetProtocolData(tmpData);
+                ret = interface3Device->SetProtocolDataPos(tmpData);
                 if (ret != FW_SUCCESS) {
-                    FWLOG_WARN("Interface set protocol data failed!");
+                    FWLOG_WARN("Interface set protocol pos data failed!");
                 }
                 break;
             }
