@@ -27,7 +27,9 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
                                     UpperDataParse_(nullptr),
                                     UpperDataParseQuite_(true),
                                     UpperAiFlushThread_(nullptr),
-                                    UpperAiFlushQuite_(true)
+                                    UpperAiFlushQuite_(true),
+                                    UpperDmaFlushThread_(nullptr),
+                                    UpperDmaFlushQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "TeleCtrlWgt";
@@ -46,7 +48,7 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
     }
     rawDataParseVector_->reserve(UPPER_RAW_DATA_PARSE_VECTOR_SIZE);
 
-    dmaSendQueue_ = std::make_unique<BlockQueue<DmaDataType_t>>(UPPER_DMA_DATA_QUEUE_SIZE);
+    dmaSendQueue_ = std::make_unique<BlockQueue<std::vector<uint8_t>>>(UPPER_DMA_DATA_QUEUE_SIZE);
     if (!dmaSendQueue_) {
         FWLOG_ERROR("dmaSendQueue_ make failed!");
     }
@@ -138,6 +140,16 @@ int CommDeviceUpper::Open()
             UpperAiFlushQuite_ = false;
         }
 
+        /* 创建DMA队列刷新线程 */
+        UpperDmaFlushThread_ = new std::thread(std::bind(&CommDeviceUpper::UpperDmaQueueFlushThread, this));
+        if (!UpperDmaFlushThread_) {
+            FWLOG_ERROR("Thread UpperDmaQueueFlushThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            UpperDmaFlushQuite_ = false;
+        }
+
         status = DEVICE_STATUS_NORMAL;
 
         FWLOG_INFO("Start init comm device upper Resources success.");
@@ -158,9 +170,11 @@ int CommDeviceUpper::Close()
     UpperMongoosePollQuite_ = true;
     UpperDataParseQuite_ = true;
     UpperAiFlushQuite_ = true;
+    UpperDmaFlushQuite_ = true;
     DestoryThread(UpperMongoosePoll_);
     DestoryThread(UpperDataParse_);
     DestoryThread(UpperAiFlushThread_);
+    DestoryThread(UpperDmaFlushThread_);
 
     FWLOG_INFO("Start release compute device upper Resources success.");
 
@@ -263,14 +277,16 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
         return FW_ERROR;
     }
 
-
     if (dmaSendQueue_->full()) {
-        DmaDataType_t temp;
-        dmaSendQueue_->wait(temp);
         FWLOG_ERROR("DMA send queue overflow one packet!");
+        return FW_SUCCESS;
     }
 
-    dmaSendQueue_->push_back(data.dmaData);
+    std::vector<uint8_t> buffer(data.dmaData.dmaDataLen);
+    memcpy(buffer.data(), data.dmaData.dmaDataAddr, data.dmaData.dmaDataLen);
+
+
+    dmaSendQueue_->push_back(std::move(buffer));
 
     // 唤醒 Mongoose 线程处理队列
     if (device_.interfaceDataConfig.wakeupConn_ != nullptr) {
@@ -418,6 +434,30 @@ void CommDeviceUpper::UpperAiQueueFlushThread(void)
 }
 
 /**
+ * @brief DMA队列刷新线程
+ */
+void CommDeviceUpper::UpperDmaQueueFlushThread(void)
+{
+    FWLOG_INFO("UpperDmaQueueFlushThread Enter...");
+
+    using namespace std::chrono_literals;
+
+    while (!UpperDmaFlushQuite_) {
+        if (dmaSendQueue_ && !dmaSendQueue_->empty() &&
+            device_.interfaceDataConfig.wakeupConn_ != nullptr &&
+            device_.interfaceDataConfig.peerConnect != nullptr) {
+            mg_mgr_wakeup(device_.interfaceDataConfig.wakeupConn_);
+            std::this_thread::sleep_for(5ms);
+            continue;
+        }
+
+        std::this_thread::sleep_for(20ms);
+    }
+
+    FWLOG_INFO("UpperDmaQueueFlushThread Exit...");
+}
+
+/**
  * @brief 上位机Mongoose命令端口事件处理函数
  * @param [in] c: 连接对象句柄
  * @param [in] ev: 事件类型
@@ -553,10 +593,10 @@ void CommDeviceUpper::UpperDmaWakeupHandler(struct mg_connection *c, int ev, voi
                 break;
             }
 
-            DmaDataType_t dataToSend;
+            std::vector<uint8_t> dataToSend;
             userPtr->dmaSendQueue_->wait(dataToSend);
 
-            mg_send(userPtr->device_.interfaceDataConfig.peerConnect, dataToSend.dmaDataAddr, dataToSend.dmaDataLen);
+            mg_send(userPtr->device_.interfaceDataConfig.peerConnect, dataToSend.data(), dataToSend.size());
 
             count++;
         }
