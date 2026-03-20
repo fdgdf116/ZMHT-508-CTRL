@@ -56,6 +56,7 @@ typedef enum CMDResponseErrCodeType_e {
     CMD_RESPONSE_INTERFACE_BOARD_REPEAT_UP,         /**< 接口板重复上电 */
     CMD_RESPONSE_INTERFACE_BOARD_RESET_ERROR,       /**< 接口板复位失败 */
     CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR,     /**< 接口板KB文件传输失败 */
+    CMD_RESPONSE_MASTER_COMPRESS_DOWN_REPEAT_START, /**< 主控板压缩下传重复启动 */
 
 
     /* Max Value 255 */

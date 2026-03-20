@@ -92,6 +92,18 @@ typedef struct MasterCtrlDmaTpye_t {
     int *virtual_addr = NULL;                           /**< 缓冲区虚拟地址 */
 }MasterCtrlDmaTpye_t;
 
+/**
+ * @brief 主控板压缩下传状态枚举
+ */
+typedef enum MasterCtrlCompressDownStatusType_e {
+    MASTER_CTRL_CD_STATUS_IDLE = 0,                     /**< 空闲 */
+    MASTER_CTRL_CD_STATUS_INTERFACE1,                   /**< 接口板1开启下传 */
+    MASTER_CTRL_CD_STATUS_INTERFACE2,                   /**< 接口板2开启下传 */
+    MASTER_CTRL_CD_STATUS_INTERFACE3,                   /**< 接口板3开启下传 */
+    MASTER_CTRL_CD_STATUS_STOP,                         /**< 停止下传 */
+}MasterCtrlCompressDownStatusType_e;
+
+
 class ComputeDeviceCtrl : public ComputeDevice {
 public:
     /**
@@ -273,7 +285,9 @@ private:
 
     std::atomic<bool> compressDownEn_;    /**< 压缩下传使能 */
 
-    MasterCtrlGpioCtrlListType_t masterCtrlGpioList_;   /**< 主控板GPIO控制表 */            
+    MasterCtrlGpioCtrlListType_t masterCtrlGpioList_;   /**< 主控板GPIO控制表 */       
+    
+    MasterCtrlCompressDownStatusType_e compressDownStatus;  /**< 压缩下传状态 */
 
 };
 

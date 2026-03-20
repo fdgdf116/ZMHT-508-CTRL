@@ -42,6 +42,7 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
     status = DEVICE_STATUS_UNKNOW;
     
     compressDownEn_ = false;
+    compressDownStatus = MASTER_CTRL_CD_STATUS_IDLE;
 
     telemetryData = {0};
 
@@ -1007,50 +1008,74 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
     FWLOG_INFO("The MasterCtrlCompressDown callback enter!");
 
     uint8_t cmd = data.frame.at(8);
+    uint8_t interface_id = data.frame.at(9);
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
 
+        if (cmd != 0x00 && cmd != 0x01) {
+            FWLOG_ERROR("Invalid cmd param! cmd:%d", cmd);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
+            break;
+        }
+
+        if (interface_id != 1 && interface_id != 2 && interface_id != 3) {
+            FWLOG_ERROR("Invalid cmd param! interface_id:%d", interface_id);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
+            break;
+        }
+
+
         if (cmd == 0x01) {
 
-            computeCtrl->MasterCtrlDma0RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma0RecvThread, computeCtrl));
-            if (!computeCtrl->MasterCtrlDma0RecvThread_) {
-                FWLOG_ERROR("Thread MasterCtrlDma0RecvThread create failed!");
-                computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
-                errCode = CMD_RESPONSE_UNKNOW_ERROR;
+            if (computeCtrl->compressDownStatus > MASTER_CTRL_CD_STATUS_IDLE && computeCtrl->compressDownStatus < MASTER_CTRL_CD_STATUS_STOP) {
+                FWLOG_ERROR("The compress down is repeat start, please stop retay!");
+                errCode = CMD_RESPONSE_MASTER_COMPRESS_DOWN_REPEAT_START;
                 break;
-            } else {
-                computeCtrl->MasterCtrlDma0RecvThreadQuite_ = false;
             }
 
-
-            computeCtrl->MasterCtrlDma1RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma1RecvThread, computeCtrl));
-            if (!computeCtrl->MasterCtrlDma1RecvThread_) {
-                FWLOG_ERROR("Thread MasterCtrlDma1RecvThread create failed!");
-                computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
-                errCode = CMD_RESPONSE_UNKNOW_ERROR;
-                break;
+            if (interface_id == 1) {
+                computeCtrl->MasterCtrlDma0RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma0RecvThread, computeCtrl));
+                if (!computeCtrl->MasterCtrlDma0RecvThread_) {
+                    FWLOG_ERROR("Thread MasterCtrlDma0RecvThread create failed!");
+                    computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
+                    errCode = CMD_RESPONSE_UNKNOW_ERROR;
+                    break;
+                } else {
+                    computeCtrl->MasterCtrlDma0RecvThreadQuite_ = false;
+                    computeCtrl->compressDownStatus = MASTER_CTRL_CD_STATUS_INTERFACE1;
+                }
+            } else if (interface_id == 2) {
+                computeCtrl->MasterCtrlDma1RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma1RecvThread, computeCtrl));
+                if (!computeCtrl->MasterCtrlDma1RecvThread_) {
+                    FWLOG_ERROR("Thread MasterCtrlDma1RecvThread create failed!");
+                    computeCtrl->MasterCtrlDma1RecvThreadQuite_ = true;
+                    errCode = CMD_RESPONSE_UNKNOW_ERROR;
+                    break;
+                } else {
+                    computeCtrl->MasterCtrlDma1RecvThreadQuite_ = false;
+                    computeCtrl->compressDownStatus = MASTER_CTRL_CD_STATUS_INTERFACE2;
+                }
             } else {
-                computeCtrl->MasterCtrlDma1RecvThreadQuite_ = false;
-            }
-
-            computeCtrl->MasterCtrlDma2RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma2RecvThread, computeCtrl));
-            if (!computeCtrl->MasterCtrlDma2RecvThread_) {
-                FWLOG_ERROR("Thread MasterCtrlDma2RecvThread create failed!");
-                computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
-                errCode = CMD_RESPONSE_UNKNOW_ERROR;
-                break;
-            } else {
-                computeCtrl->MasterCtrlDma2RecvThreadQuite_ = false;
+                computeCtrl->MasterCtrlDma2RecvThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlDma2RecvThread, computeCtrl));
+                if (!computeCtrl->MasterCtrlDma2RecvThread_) {
+                    FWLOG_ERROR("Thread MasterCtrlDma2RecvThread create failed!");
+                    computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
+                    errCode = CMD_RESPONSE_UNKNOW_ERROR;
+                    break;
+                } else {
+                    computeCtrl->MasterCtrlDma2RecvThreadQuite_ = false;
+                    computeCtrl->compressDownStatus = MASTER_CTRL_CD_STATUS_INTERFACE3;
+                }
             }
 
 
             computeCtrl->SetDmaStartFpgaReg();
             computeCtrl->compressDownEn_ = true;
             FWLOG_INFO("Master ctrl enable compress down!");
-        } else if (cmd == 0x00) {
+        } else {
 
             computeCtrl->MasterCtrlDma0RecvThreadQuite_ = true;
             DestoryThread(computeCtrl->MasterCtrlDma0RecvThread_);
@@ -1069,11 +1094,8 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
 
             computeCtrl->SetDmaStopFpgaReg();
             computeCtrl->compressDownEn_ = false;
+            computeCtrl->compressDownStatus = MASTER_CTRL_CD_STATUS_STOP;
             FWLOG_INFO("Master ctrl disable compress down!");
-        } else {
-            FWLOG_ERROR("Invalid param cmd value:%d", cmd);
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            break;
         }
 
     } while (0);
