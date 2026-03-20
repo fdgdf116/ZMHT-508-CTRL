@@ -11,7 +11,7 @@
                 <reg_6 name="insrc_col" delay="1" val="0x000005DC" addr="0x11A0000028"/> 
                 <reg_7 name="line_row" delay="1" val="0x00001388" addr="0x11A0000060"/>
                 <reg_8 name="line_space" delay="1" val="0x0001B198" addr="0x11A000002C"/>
-                <reg_9 name="ms_ch_sel" delay="1" val="0x00000002" addr="0x11A000006C"/>
+                <reg_9 name="ms_ch_sel" delay="1" val="0x00000000" addr="0x11A000006C"/>
 		        <reg_10 name="m_a_s_sel" delay="1" val="0x00000000" addr="0x11A0000074"/>
                 <reg_11 name="rd_ddr_ready" delay="1" val="0x00000000" addr="0x11A0000070"/> 
                 <reg_12 name="soft_rstn" delay="1" val="0x00000001" addr="0x11A000000C"/>
@@ -108,7 +108,7 @@
     </StartSystem>
 
     <StopSystem name="StopSystem">
-        <reg_seq_0 name="StopSystem" num="13">
+        <reg_seq_0 name="StopSystem" num="16">
             <reg_1 name="soft_rstn" delay="1" val="0x00000000" addr="0x11A000000C"/>
             <reg_2 name="insrc_en" delay="1" val="0x00000000" addr="0x11A0000024"/>
             <reg_3 name="all_rx_en" delay="1" val="0x00000000" addr="0x11A0000038"/> 
