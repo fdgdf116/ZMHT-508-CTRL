@@ -423,7 +423,7 @@ void CommDeviceUpper::UpperAiQueueFlushThread(void)
             device_.aiDataConfig.wakeupConn_ != nullptr &&
             device_.aiDataConfig.peerConnect != nullptr) {
             mg_mgr_wakeup(device_.aiDataConfig.wakeupConn_);
-            std::this_thread::sleep_for(5ms);
+            std::this_thread::sleep_for(20ms);
             continue;
         }
 
@@ -447,7 +447,7 @@ void CommDeviceUpper::UpperDmaQueueFlushThread(void)
             device_.interfaceDataConfig.wakeupConn_ != nullptr &&
             device_.interfaceDataConfig.peerConnect != nullptr) {
             mg_mgr_wakeup(device_.interfaceDataConfig.wakeupConn_);
-            std::this_thread::sleep_for(5ms);
+            std::this_thread::sleep_for(20ms);
             continue;
         }
 
@@ -540,6 +540,11 @@ void CommDeviceUpper::UpperAiWakeupHandler(struct mg_connection *c, int ev, void
         const size_t MAX_SEND_SIZE = 50 * 1024 * 1024;  // 50MB
 
         int count = 0;
+
+        if (c->recv.len > 0) {
+            mg_iobuf_del(&c->recv, 0, c->recv.len);
+        }
+
         while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->aiSendQueue_->empty()) {
             // 检查连接是否有效
             if (userPtr->device_.aiDataConfig.peerConnect == nullptr) {
@@ -582,6 +587,11 @@ void CommDeviceUpper::UpperDmaWakeupHandler(struct mg_connection *c, int ev, voi
         const size_t MAX_SEND_SIZE = 50 * 1024 * 1024;  // 50MB
 
         int count = 0;
+
+        if (c->recv.len > 0) {
+            mg_iobuf_del(&c->recv, 0, c->recv.len);
+        }
+
         while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->dmaSendQueue_->empty()) {
             // 检查连接是否有效
             if (userPtr->device_.interfaceDataConfig.peerConnect == nullptr) {
@@ -658,7 +668,11 @@ void CommDeviceUpper::UpperCmdWakeupHandler(struct mg_connection *c, int ev, voi
     if (ev == MG_EV_READ) {
         // 收到 wakeup 信号，从队列中取数据并发送
         const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
-        const size_t MAX_SEND_SIZE = 100 * 1024 * 1024;  // 100MB
+        const size_t MAX_SEND_SIZE = 1 * 1024 * 1024;  // 1MB
+
+        if (c->recv.len > 0) {
+            mg_iobuf_del(&c->recv, 0, c->recv.len);
+        }
 
         int count = 0;
         while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->cmdSendQueue_->empty()) {
