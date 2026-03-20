@@ -423,11 +423,11 @@ void CommDeviceUpper::UpperAiQueueFlushThread(void)
             device_.aiDataConfig.wakeupConn_ != nullptr &&
             device_.aiDataConfig.peerConnect != nullptr) {
             mg_mgr_wakeup(device_.aiDataConfig.wakeupConn_);
-            std::this_thread::sleep_for(20ms);
+            std::this_thread::sleep_for(100ms);
             continue;
         }
 
-        std::this_thread::sleep_for(20ms);
+        std::this_thread::sleep_for(100ms);
     }
 
     FWLOG_INFO("UpperAiQueueFlushThread Exit...");
@@ -447,11 +447,11 @@ void CommDeviceUpper::UpperDmaQueueFlushThread(void)
             device_.interfaceDataConfig.wakeupConn_ != nullptr &&
             device_.interfaceDataConfig.peerConnect != nullptr) {
             mg_mgr_wakeup(device_.interfaceDataConfig.wakeupConn_);
-            std::this_thread::sleep_for(20ms);
+            std::this_thread::sleep_for(100ms);
             continue;
         }
 
-        std::this_thread::sleep_for(20ms);
+        std::this_thread::sleep_for(100ms);
     }
 
     FWLOG_INFO("UpperDmaQueueFlushThread Exit...");

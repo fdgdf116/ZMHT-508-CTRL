@@ -1086,11 +1086,13 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
             computeCtrl->MasterCtrlDma2RecvThreadQuite_ = true;
             DestoryThread(computeCtrl->MasterCtrlDma2RecvThread_);
 
+#if 0
             /**
              * @note 通知上位机清空下DMA发送缓冲区，避免下次传输污染
              */
             data.devId = DEVICE_ID_UPPER_CTRL_DMA_CLEAR;
             WorkManager::GetInstance()->SetProtocolData(data, WORK_MANAGER_TYPE_CMD);
+#endif
 
             computeCtrl->SetDmaStopFpgaReg();
             computeCtrl->compressDownEn_ = false;
