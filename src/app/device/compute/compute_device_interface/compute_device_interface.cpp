@@ -658,6 +658,7 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
     uint32_t value = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
+    int ret = FW_SUCCESS;
 
     do {    
 
@@ -672,6 +673,15 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x34, &value, sizeof(uint32_t));
 
         } else if (cmd == 0x02) { // KB矫正
+
+#if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
+            ret = computeInterface->InterfaceKbFileTrans();
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
+                errCode = CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR;
+                break;
+            }
+#endif
             value = 0x22;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x34, &value, sizeof(uint32_t));
 
@@ -1394,15 +1404,6 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
         }
 
         computeInterface->SetInterfaceFpgaInitReg();
-
-#if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
-        ret = computeInterface->InterfaceKbFileTrans();
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
-            errCode = CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR;
-            break;
-        }
-#endif
             
         computeInterface->powerUpOrDown = true; 
     } while(0);
