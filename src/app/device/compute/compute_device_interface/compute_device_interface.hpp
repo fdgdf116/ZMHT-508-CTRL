@@ -327,6 +327,7 @@ private:
     };
 
     bool posAssistDataTranEn;   /**< POS辅助数据传输使能 */
+    bool kbParamFileTranEn;     /**< KB参数文件传输使能 */
 
     std::atomic<bool> powerUpOrDown;  /**< 电源上下电状态 true:上电, false:下电 */
 };

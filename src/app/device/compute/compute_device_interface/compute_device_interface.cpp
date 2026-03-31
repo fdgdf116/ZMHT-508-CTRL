@@ -40,6 +40,7 @@ ComputeDeviceInterface::ComputeDeviceInterface(int index_, bool isvirtual_, int 
     index = index_;
     isvirtual = isvirtual_;
     posAssistDataTranEn = false;
+    kbParamFileTranEn = false;
     powerUpOrDown = false;
 
 
@@ -675,11 +676,15 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
         } else if (cmd == 0x02) { // KB矫正
 
 #if COMPUTE_DEVICE_INTERFACE_KB_TURN_EN
-            ret = computeInterface->InterfaceKbFileTrans();
-            if (ret != FW_SUCCESS) {
-                FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
-                errCode = CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR;
-                break;
+
+            if (computeInterface->kbParamFileTranEn == true) {
+                ret = computeInterface->InterfaceKbFileTrans();
+                if (ret != FW_SUCCESS) {
+                    FWLOG_ERROR("Interface %02x Kb file trans failed!", computeInterface->interfaceId_);
+                    errCode = CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR;
+                    break;
+                }
+                computeInterface->kbParamFileTranEn = false;
             }
 #endif
             value = 0x22;
@@ -1406,6 +1411,7 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
         computeInterface->SetInterfaceFpgaInitReg();
             
         computeInterface->powerUpOrDown = true; 
+        computeInterface->kbParamFileTranEn = true;
     } while(0);
 
    
@@ -1439,6 +1445,7 @@ void ComputeDeviceInterface::InterfacePowerDown(UpperDataProtocolType_t &data, v
     WorkManager::GetInstance()->ProcessCMDResponse(responData, CMD_RESPONSE_SUCCESS);
 
     computeInterface->powerUpOrDown = false; 
+    computeInterface->kbParamFileTranEn = false;
 }
 
 
