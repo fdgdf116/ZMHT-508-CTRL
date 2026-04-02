@@ -53,7 +53,7 @@ CommDeviceUpper::CommDeviceUpper() : UpperMongoosePoll_(nullptr),
         FWLOG_ERROR("dmaSendQueue_ make failed!");
     }
 
-    aiSendQueue_ = std::make_unique<BlockQueue<std::vector<uint8_t>>>(UPPER_AI_DATA_QUEUE_SIZE);
+    aiSendQueue_ = std::make_unique<BlockQueue<UpperAiDataType_t>>(UPPER_AI_DATA_QUEUE_SIZE);
     if (!aiSendQueue_) {
         FWLOG_ERROR("aiSendQueue_ make failed!");
     }
@@ -269,6 +269,8 @@ int CommDeviceUpper::SetProtocolData(UpperDataProtocolType_t &data)
  */
 int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
 {
+    static int overflowCnt = 0;
+
     if (!device_.interfaceDataConfig.peerConnect) {
         return FW_ERROR;
     }
@@ -278,8 +280,14 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
     }
 
     if (dmaSendQueue_->full()) {
-        FWLOG_ERROR("DMA send queue overflow one packet!");
+        overflowCnt ++;
         return FW_SUCCESS;
+    }
+
+
+    if (overflowCnt) {
+        FWLOG_ERROR("DMA send queue overflow %d packet!", overflowCnt);
+        overflowCnt = 0;
     }
 
     std::vector<uint8_t> buffer(data.dmaData.dmaDataLen);
@@ -303,6 +311,9 @@ int CommDeviceUpper::SetProtocolDataDma(UpperDataProtocolType_t &data)
  */
 int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
 {
+
+    static int overflowCnt = 0;
+
     if (!device_.aiDataConfig.peerConnect) {
         return FW_ERROR;
     }
@@ -311,13 +322,43 @@ int CommDeviceUpper::SetProtocolDataAiSlice(UpperDataProtocolType_t &data)
         return FW_ERROR;
     }
 
-    if (aiSendQueue_->full()) {
+    int packetNum = (data.frame.size() + UPPER_AI_DATA_BUF_SIZE - 1) / UPPER_AI_DATA_BUF_SIZE;
+
+    if ((UPPER_AI_DATA_QUEUE_SIZE - aiSendQueue_->size()) < packetNum) {
         std::vector<uint8_t>().swap(data.frame);
-        FWLOG_WARN("Ai send queue overflow one packet!");
+        overflowCnt ++;
+        
         return FW_SUCCESS;
     }
 
-    aiSendQueue_->push_back(std::move(data.frame));
+    if (overflowCnt) {
+        FWLOG_WARN("Ai send queue overflow %d packet!", overflowCnt);
+        overflowCnt = 0;
+    }
+
+
+    UpperAiDataType_t aiData = {0};
+
+    /* 分包入队 */
+    for (int i = 0; i < packetNum; i++) {
+        // 原始数据偏移位置
+        size_t pos = i * UPPER_AI_DATA_BUF_SIZE;
+
+        if (i == (packetNum - 1)) {
+            // 最后一包长度
+            size_t lastPacketLen = data.frame.size() - pos;
+
+            memcpy(aiData.aiData, data.frame.data() + pos, lastPacketLen);
+            aiData.len = lastPacketLen;
+        } else {
+
+            memcpy(aiData.aiData, data.frame.data() + pos, UPPER_AI_DATA_BUF_SIZE);
+            aiData.len = UPPER_AI_DATA_BUF_SIZE;
+        }
+
+        aiSendQueue_->push_back(aiData);
+
+    }
 
     // 唤醒 Mongoose 线程处理队列
     if (device_.aiDataConfig.wakeupConn_ != nullptr) {
@@ -556,10 +597,10 @@ void CommDeviceUpper::UpperAiWakeupHandler(struct mg_connection *c, int ev, void
                 break;
             }
 
-            std::vector<uint8_t> dataToSend;
+            UpperAiDataType_t dataToSend;
             userPtr->aiSendQueue_->wait(dataToSend);
 
-            mg_send(userPtr->device_.aiDataConfig.peerConnect, dataToSend.data(), dataToSend.size());
+            mg_send(userPtr->device_.aiDataConfig.peerConnect, dataToSend.aiData, dataToSend.len);
 
             count++;
         }

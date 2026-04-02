@@ -30,9 +30,11 @@
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
-#define UPPER_DMA_DATA_QUEUE_SIZE                   (20)    /**< DMA数据队列大小, DMA数据每包都是4M, 最大缓存160M */
-#define UPPER_AI_DATA_QUEUE_SIZE                    (40)   /**< AI切片数据队列大小 */
+#define UPPER_DMA_DATA_QUEUE_SIZE                   (20)    /**< DMA数据队列大小, DMA数据每包都是4M, 最大缓存80M */
+#define UPPER_AI_DATA_QUEUE_SIZE                    (10 * 1024)   /**< AI切片数据队列大小 */
 #define UPPER_CMD_DATA_QUEUE_SIZE                   (1024)  /**< 命令数据队列大小 */
+
+#define UPPER_AI_DATA_BUF_SIZE                      (4 * 1024)  /**< AI数据Buf大小 */
 
 /**
  * @brief 上位机设备网络配置结构体
@@ -66,6 +68,13 @@ typedef struct UpperDataType_t {
 }UpperDataType_t;
 
 
+/**
+ * @brief 上位机AI数据结构体
+ */
+typedef struct UpperAiDataType_t {
+    char aiData[UPPER_AI_DATA_BUF_SIZE];        /**< AI数据 */
+    size_t len;                                 /**< 数据长度 */
+} UpperAiDataType_t;
 
 
 
@@ -243,7 +252,7 @@ private:
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */
 
     std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  dmaSendQueue_;  /**< DMA发送队列 */
-    std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  aiSendQueue_;   /**< AI切片数据发送队列 */
+    std::unique_ptr<BlockQueue<UpperAiDataType_t>>     aiSendQueue_;   /**< AI切片数据发送队列 */
     std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  cmdSendQueue_;   /**< 命令数据发送队列 */
 };
 
