@@ -584,6 +584,12 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
             int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
             if (ret != FW_SUCCESS) {
                 FWLOG_WARN("Set interface %d camera srim param failed!", i);
+
+                // 焦面板3的相机3默认不接，不上报焦面板3的相机3异常信息
+                if (!(computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2)) {
+                    WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_COMM_ERROR);
+                }
+                
             }    
         }
 
