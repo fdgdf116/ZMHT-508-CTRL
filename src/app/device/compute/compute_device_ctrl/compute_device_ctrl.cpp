@@ -183,7 +183,7 @@ int ComputeDeviceCtrl::Open()
         }
 
         // 2048 * 0.6 = 1228
-        const int fanSpeed = 1288;
+        const int fanSpeed = 0;
         ret = MasterCtrlFanCtrl(fanSpeed);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MasterCtrl fan speed %d failed!", fanSpeed);
