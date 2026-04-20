@@ -52,6 +52,7 @@ typedef struct MasterCtrlTelemetryType_t {
     uint8_t interface2_status;              /**< 接口板2上下电状态 */
     uint8_t interface3_status;              /**< 接口板3上下电状态 */
     uint8_t ai_status;                      /**< AI板上下电状态 */ 
+    uint8_t save_temperature_status;        /**< 存储板温度状态，0正常，1异常 */
 }MasterCtrlTelemetryType_t;
 
 /**
@@ -241,6 +242,13 @@ private:
     static void MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, void *userData);
 
     
+    /**
+     * @brief 存储板温度异常回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlSaveTemperatureAbnormal(UpperDataProtocolType_t &data, void *userData);
+
+
     static int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
 
     /**

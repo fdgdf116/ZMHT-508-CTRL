@@ -104,7 +104,13 @@ typedef enum MasterCtrlCMDIdType_e {
     CTRL_CMD_CAMERA_7           = 0x0206,       /**< 相机7控制 */
     CTRL_CMD_CAMERA_8           = 0x0207,       /**< 相机8控制 */
 
+    CTRL_CMD_SAVE_TEMPERATURE_REPORT = 0x0300,  /**< 存储板温度异常上报 */
+
     CTRL_CMD_TELEMETRY          = 0x1111,       /**< 获取遥测 */
+
+    /* 内部命令，用于主控板workmanager内部转发 */
+    CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL = 0xF100,       /**< 存储板温度异常 */
+
 }MasterCtrlCMDIdType_e; 
 
 /**

@@ -32,6 +32,9 @@
 #define SAVE_INTERNAL_CMD_HEAD                     (0x03CCF0FF)    /**< 存储板命令帧头 */
 #define SAVE_INTERNAL_RECV_HEAD                    (0x05CCF0FF)    /**< 存储板回复帧头 */
 
+#define SAVE_TEMPERATURE_ABNORMAL_VALUE            (7000)  /**< 存储板温度异常阈值，单位0.01°C */
+#define SAVE_TEMPERATURE_REQ_INTERVAL_MS           (5000)  /**< 存储板温度请求周期，单位ms */
+
 #define SAVE_RECORD_FILE_PATH                       "/run/media/mmcblk0p3/"
 
 
@@ -106,6 +109,7 @@ typedef enum SaveInternalCMDIdType_e {
     SAVE_INT_CMD_AI_CTRL_STOP    = 0x0602,      /**< AI板控制停止传输 */
 
     SAVE_INT_CMD_GET_TELEMETRY   = 0x0700,      /**< 获取遥测数据*/
+    SAVE_INT_CMD_GET_TEMPERATURE = 0x0701,      /**< 获取温度数据 */
 }SaveInternalCMDIdType_e;
 
 
@@ -217,10 +221,25 @@ private:
      */
     int MakeSaveTelemetryProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon);
 
+
+    /**
+     * @brief 构建获取温度命令协议数据
+     * @param [out] proData: 构建后的协议数据
+     * @param [in] saveRespon: 解析后的存储板回复数据
+     * @return 参考app_config.h错误码定义
+     */
+    int MakeSaveTemperatureProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon);
+
+
     /**
      * @brief 存储板投递数据处理线程
      */
     void SaveSubmitProcThread(void);
+
+    /**
+     * @brief 存储板温度请求线程
+     */
+    void SaveTemperatureRequestThread(void);
 
     /**
      * @brief 开始记录
@@ -279,6 +298,9 @@ private:
 
     std::thread *SaveSubmitProc_;           /**< 存储板投递数据处理线程句柄 */
     bool SaveSubmitProcQuite_;              /**< 存储板投递数据处理线程退出标志 */   
+
+    std::thread *SaveTemperatureRequest_;   /**< 存储板温度请求线程句柄 */
+    bool SaveTemperatureRequestQuite_;      /**< 存储板温度请求线程退出标志 */
 
     std::unique_ptr<BlockQueue<SaveDataType_t>>       rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>         rawDataParseVector_;    /**< 原始数据解析向量 */

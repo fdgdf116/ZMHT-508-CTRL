@@ -29,7 +29,9 @@ ComputeDeviceSave::ComputeDeviceSave() : SaveMongoosePoll_(nullptr),
                                       SaveDataParse_(nullptr),
                                       SaveDataParseQuite_(true),
                                       SaveSubmitProc_(nullptr),
-                                      SaveSubmitProcQuite_(true)  
+                                      SaveSubmitProcQuite_(true),
+                                      SaveTemperatureRequest_(nullptr),
+                                      SaveTemperatureRequestQuite_(true)
 {
     manufacturer = "ZMVision Technology";
     model = "Save Board";
@@ -133,6 +135,16 @@ int ComputeDeviceSave::Open()
             SaveSubmitProcQuite_ = false;
         }
 
+        /* 创建存储板温度请求线程 */
+        SaveTemperatureRequest_ = new std::thread(std::bind(&ComputeDeviceSave::SaveTemperatureRequestThread, this));
+        if (!SaveTemperatureRequest_) {
+            FWLOG_ERROR("Thread SaveTemperatureRequestThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            SaveTemperatureRequestQuite_ = false;
+        }
+
 
 
         FWLOG_INFO("Start init compute device Save Resources.");
@@ -155,9 +167,11 @@ int ComputeDeviceSave::Close()
     SaveMongoosePollQuite_ = true;
     SaveDataParseQuite_ = true;
     SaveSubmitProcQuite_ = true;
+    SaveTemperatureRequestQuite_ = true;
     DestoryThread(SaveMongoosePoll_);
     DestoryThread(SaveDataParse_);
     DestoryThread(SaveSubmitProc_);
+    DestoryThread(SaveTemperatureRequest_);
 
     FWLOG_INFO("Start release compute device Save Resources.");
     return 0;
@@ -487,6 +501,11 @@ void ComputeDeviceSave::SaveDataParseThread(void)
                     break;
                 }
 
+                case SAVE_INT_CMD_GET_TEMPERATURE: {
+                    ret = MakeSaveTemperatureProtocolData(protocolData, saveRespond);
+                    break;
+                }
+
                 /* 不对这些回复做处理 */
                 case SAVE_INT_CMD_WRITE_FPGA_REG:
                 case SAVE_INT_CMD_WRITE_PLAN_OP:
@@ -773,6 +792,75 @@ int ComputeDeviceSave::MakeSaveTelemetryProtocolData(UpperDataProtocolType_t &pr
 
 
 /**
+ * @brief 构建获取温度命令协议数据
+ * @param [out] proData: 构建后的协议数据
+ * @param [in] saveRespon: 解析后的存储板回复数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceSave::MakeSaveTemperatureProtocolData(UpperDataProtocolType_t &proData, SaveRespondProtocolType_t &saveRespon)
+{
+    int ret = FW_ERROR;
+
+    uint32_t PLTemp = 0;
+    uint32_t PSTemp = 0;
+
+    static uint32_t lastPLTemp = 0;
+    static uint32_t lastPSTemp = 0;
+    
+    // 记录连续超过阈值的次数
+    static uint32_t continuousOverTempCount = 0;
+
+    do {
+
+        if (saveRespon.fram.size() < 24) {
+            FWLOG_ERROR("Save temperature frame len invalid: %zu", saveRespon.fram.size());
+            break;
+        }
+
+        PLTemp = (saveRespon.fram[16] << 24) | (saveRespon.fram[17] << 16) | \
+                (saveRespon.fram[18] << 8) | saveRespon.fram[19];
+
+   
+        PSTemp = (saveRespon.fram[20] << 24) | (saveRespon.fram[21] << 16) | \
+                (saveRespon.fram[22] << 8) | saveRespon.fram[23];
+
+
+        FWLOG_INFO("Get save board temperature PL(%.2f °C) PS(%.2f °C)", (PLTemp * 0.01), (PSTemp * 0.01));
+
+        // 检查是否超过阈值
+        if (PLTemp > SAVE_TEMPERATURE_ABNORMAL_VALUE || PSTemp > SAVE_TEMPERATURE_ABNORMAL_VALUE) {
+            continuousOverTempCount++;  // 增加连续超温计数
+            
+            FWLOG_WARN("Temperature exceeds threshold, count(%d/3) PL(%.2f °C) PS(%.2f °C) Threshold(%.2f °C)", 
+                      continuousOverTempCount, (PLTemp * 0.01), (PSTemp * 0.01), (SAVE_TEMPERATURE_ABNORMAL_VALUE * 0.01));
+            
+            // 连续3次超过阈值才发送报警
+            if (continuousOverTempCount >= 3) {
+                FWLOG_WARN("Continuous 3 times over temperature, send alarm!");
+                
+                proData.devId = DEVICE_ID_MASTER_CTRL;
+                proData.cmdId = CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL;
+                proData.frame.clear();
+                ret = FW_SUCCESS;
+                
+                // 发送报警后重置计数器，避免重复发送
+                continuousOverTempCount = 0;
+            }
+            break;
+        } else {
+            // 温度正常，重置计数器
+            continuousOverTempCount = 0;
+        }
+
+    } while (0);
+
+    lastPLTemp = PLTemp;
+    lastPSTemp = PSTemp;
+
+    return ret;
+}
+
+/**
  * @brief 存储板投递数据处理线程
  */
 void ComputeDeviceSave::SaveSubmitProcThread(void)
@@ -826,6 +914,55 @@ void ComputeDeviceSave::SaveSubmitProcThread(void)
         }
     }
 
+}
+
+/**
+ * @brief 存储板温度请求线程
+ */
+void ComputeDeviceSave::SaveTemperatureRequestThread(void)
+{
+    FWLOG_INFO("SaveTemperatureRequestThread Enter...");
+
+    uint8_t temperatureData[64] = {0};
+
+    uint32_t head = ntohl(SAVE_INTERNAL_CMD_HEAD);
+    uint32_t len = ntohl(0x02);
+    uint16_t count = 0;
+    uint16_t index = ntohs(SAVE_INT_CMD_GET_TEMPERATURE);
+    uint32_t crc = ntohl(0x0);
+    uint32_t payload = 0x00;
+
+    while (!SaveTemperatureRequestQuite_) {
+        if (!device_.peerConnect) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(SAVE_TEMPERATURE_REQ_INTERVAL_MS));
+            continue;
+        }
+
+        int pos = 0;
+        memset(temperatureData, 0x0, sizeof(temperatureData));
+
+        memcpy(temperatureData + pos, &head, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(temperatureData + pos, &len, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(temperatureData + pos, &count, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(temperatureData + pos, &index, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(temperatureData + pos, &crc, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+        memcpy(temperatureData + pos, &payload, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        if (!mg_send(device_.peerConnect, temperatureData, pos)) {
+            FWLOG_ERROR("Save temperature request mg_send failed!");
+        }
+
+        count++;
+        std::this_thread::sleep_for(std::chrono::milliseconds(SAVE_TEMPERATURE_REQ_INTERVAL_MS));
+    }
+
+    FWLOG_INFO("SaveTemperatureRequestThread Exit...");
 }
 
 /**

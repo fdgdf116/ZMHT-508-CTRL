@@ -158,7 +158,9 @@ int ComputeDeviceCtrl::Open()
             { CTRL_CMD_CAMERA_7,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
             { CTRL_CMD_CAMERA_8,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
 
-            { CTRL_CMD_TELEMETRY,           &ComputeDeviceCtrl::MasterCtrlGetTelemetry }
+            { CTRL_CMD_TELEMETRY,           &ComputeDeviceCtrl::MasterCtrlGetTelemetry },
+
+            { CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL, &ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal }
         };
 
 
@@ -181,7 +183,7 @@ int ComputeDeviceCtrl::Open()
         }
 
         // 2048 * 0.6 = 1228
-        const int fanSpeed = 0;
+        const int fanSpeed = 1288;
         ret = MasterCtrlFanCtrl(fanSpeed);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("MasterCtrl fan speed %d failed!", fanSpeed);
@@ -975,6 +977,9 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 
                 /* 设置存储板上下电状态，用于遥测回复 */
                 computeCtrl->telemetryData.save_power_status = cmd;
+
+                /* 重置存储板温度状态，避免重复警告 */
+                computeCtrl->telemetryData.save_temperature_status = 0;
                 WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_SUCCESS);
 
                 FWLOG_INFO("Save board set %d value success!", value);
@@ -1130,9 +1135,9 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长12字节,去除头2个字节,因此len长度应该是10
+     * @note 遥测数据总长17字节,去除头2个字节,因此len长度应该是15
      */
-    const uint8_t cmdLen = 14;
+    const uint8_t cmdLen = 15;
 
     uint8_t crc = 0;
     int crcOffset = 0;
@@ -1152,7 +1157,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
             .interface1_status = computeCtrl->telemetryData.interface1_status,
             .interface2_status = computeCtrl->telemetryData.interface2_status,
             .interface3_status = computeCtrl->telemetryData.interface3_status,
-            .ai_status = computeCtrl->telemetryData.ai_status
+            .ai_status = computeCtrl->telemetryData.ai_status,
+            .save_temperature_status = computeCtrl->telemetryData.save_temperature_status
         };
 
         memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
@@ -1191,6 +1197,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         pos += sizeof(uint8_t);
         memcpy(telemetryBuf + pos, &telemetry.ai_status, sizeof(uint8_t));
         pos += sizeof(uint8_t);          
+        memcpy(telemetryBuf + pos, &telemetry.save_temperature_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
 
         crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
         memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));
@@ -1211,6 +1219,95 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         WorkManager::GetInstance()->SetProtocolData(telemetryProData, WORK_MANAGER_TYPE_CMD);
 
     } while (0);
+}
+
+
+
+/**
+ * @brief 存储板温度异常回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal(UpperDataProtocolType_t &data, void *userData)
+{
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+
+    FWLOG_INFO("The MasterCtrlSaveTemperatureAbnormal callback enter!");
+
+    unsigned char protocolBuf[128] = {0};
+    UpperDataProtocolType_t protocolData = {0};
+    int pos = 0;
+
+    const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_CTL);
+    static uint16_t countNum = 0;
+    /**
+     * @note 命令数据总长10字节,去除头2个字节,因此len长度应该是8
+     */
+    const uint8_t cmdLen = 8;
+    uint8_t devId = DEVICE_ID_MASTER_CTRL;
+    uint16_t cmdId = CTRL_CMD_SAVE_TEMPERATURE_REPORT;
+    uint8_t payload = 0xFF;
+
+    uint8_t crc = 0;
+    int crcOffset = 0;
+
+    uint16_t tmp = 0;
+
+
+    do {
+
+        // 存储板下电
+        computeCtrl->masterCtrlGpioList_.save_power->ZynqGpioSetValue(0);
+
+        // 更新存储板温度状态，用于遥测回复
+        computeCtrl->telemetryData.save_temperature_status = 1;
+        computeCtrl->telemetryData.save_power_status = 0;
+
+        memset(protocolBuf, 0x0, sizeof(protocolBuf));
+
+        memcpy(protocolBuf + pos, &frameHead, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        
+        /**
+         * @note CRC计算范围暂不清楚，暂定 除去帧头所有字节计算
+         */
+        crcOffset = pos;
+
+        tmp = ntohs(countNum);
+        memcpy(protocolBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(protocolBuf + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(protocolBuf + pos, &devId, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        tmp = ntohs(cmdId);
+        memcpy(protocolBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        memcpy(protocolBuf + pos, &payload, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        crc = sum_crc(protocolBuf + crcOffset, pos - crcOffset);
+        memcpy(protocolBuf + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        countNum ++;
+
+        protocolData.frame.clear();
+        protocolData.frame.insert(protocolData.frame.end(), protocolBuf, protocolBuf + pos);
+
+        /**
+         * @note 这里修改protocolData的设备ID为上位机，用于WorkManagerRecvThread能够正确转发
+         *       实际protocolData.frame原始数据内设备ID依然是主控板ID
+         */
+        protocolData.devId = DEVICE_ID_UPPER;
+
+        /* 数据发送到 WorkManager */
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+
+    } while (0);
+
 }
 
 
