@@ -30,8 +30,8 @@
 
 #define UPPER_DATA_MIN_LEN                          (10)    /**< 上位机数据最小长度 */
 
-#define UPPER_DMA_DATA_QUEUE_SIZE                   (20)    /**< DMA数据队列大小, DMA数据每包都是4M, 最大缓存80M */
-#define UPPER_AI_DATA_QUEUE_SIZE                    (10 * 1024)   /**< AI切片数据队列大小 */
+#define UPPER_DMA_DATA_QUEUE_SIZE                   (10)    /**< DMA数据队列大小, DMA数据每包都是4M, 最大缓存80M */
+#define UPPER_AI_DATA_QUEUE_SIZE                    (1024)   /**< AI切片数据队列大小 */
 #define UPPER_CMD_DATA_QUEUE_SIZE                   (1024)  /**< 命令数据队列大小 */
 
 #define UPPER_AI_DATA_BUF_SIZE                      (4 * 1024)  /**< AI数据Buf大小 */

@@ -578,7 +578,7 @@ void CommDeviceUpper::UpperAiWakeupHandler(struct mg_connection *c, int ev, void
     if (ev == MG_EV_READ) {
         // 收到 wakeup 信号，从队列中取数据并发送
         const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
-        const size_t MAX_SEND_SIZE = 50 * 1024 * 1024;  // 50MB
+        const size_t MAX_SEND_SIZE = 25 * 1024 * 1024;  // 25MB
 
         int count = 0;
 
@@ -625,7 +625,7 @@ void CommDeviceUpper::UpperDmaWakeupHandler(struct mg_connection *c, int ev, voi
     if (ev == MG_EV_READ) {
         // 收到 wakeup 信号，从队列中取数据并发送
         const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
-        const size_t MAX_SEND_SIZE = 50 * 1024 * 1024;  // 50MB
+        const size_t MAX_SEND_SIZE = 25 * 1024 * 1024;  // 25MB
 
         int count = 0;
 
