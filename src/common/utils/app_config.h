@@ -92,6 +92,7 @@ typedef enum MasterCtrlCMDIdType_e {
     CTRL_CMD_POWER_INTERFACE_3  = 0x0003,       /**< 接口板3电源控制 */
     CTRL_CMD_POWER_SAVE         = 0x0004,       /**< 存储板电源控制 */
     CTRL_CMD_POWER_AI           = 0x0005,       /**< AI板电源控制 */
+    CTRL_CMD_FAN_SPEED          = 0x0006,       /**< 风扇转速控制 */
 
     CTRL_CMD_COMPRESS_DOWN      = 0x0100,       /**< 压缩下传控制 */
 

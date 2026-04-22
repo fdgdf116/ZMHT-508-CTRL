@@ -146,6 +146,7 @@ int ComputeDeviceCtrl::Open()
             { CTRL_CMD_POWER_INTERFACE_3,   &ComputeDeviceCtrl::MasterCtrlPower },
             { CTRL_CMD_POWER_SAVE,          &ComputeDeviceCtrl::MasterCtrlPower },
             { CTRL_CMD_POWER_AI,            &ComputeDeviceCtrl::MasterCtrlPower },
+            { CTRL_CMD_FAN_SPEED,           &ComputeDeviceCtrl::MasterCtrlFanSpeed },
             
             { CTRL_CMD_COMPRESS_DOWN,       &ComputeDeviceCtrl::MasterCtrlCompressDown },
             
@@ -182,14 +183,14 @@ int ComputeDeviceCtrl::Open()
             break;
         }
 
-        // 2048 * 0.6 = 1228
-        const int fanSpeed = 0;
-        ret = MasterCtrlFanCtrl(fanSpeed);
+        // 上电默认50%转速
+        ret = MasterCtrlFanCtrl(MASTER_CTRL_FAN_SPEED_LEVEL_50);
         if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("MasterCtrl fan speed %d failed!", fanSpeed);
+            FWLOG_ERROR("MasterCtrl fan speed %d failed!", MASTER_CTRL_FAN_SPEED_LEVEL_50);
             ret = FW_ERROR;
             break;
         }
+        telemetryData.fan_speed = MASTER_CTRL_FAN_SPEED_LEVEL_50;
 
 
         FWLOG_INFO("Start init compute device Master Ctrl Resources success.");     
@@ -825,22 +826,17 @@ int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
 
 /**
  * @brief 主控板风扇控制
- * @param [in] speed: 风扇转速 0 - 2048
+ * @param [in] speedLevel: 风扇转速等级，参考MasterCtrlFanSpeedLevelType_e枚举
  * @return 参考app_config.h错误码定义
  */
-int ComputeDeviceCtrl::MasterCtrlFanCtrl(int speed)
+int ComputeDeviceCtrl::MasterCtrlFanCtrl(MasterCtrlFanSpeedLevelType_e speedLevel)
 {
 #define MASTER_CTRL_FAN_CTRL_ADDR       (0xa0000000)    /**< 主控风扇控制寄存器地址 */
     int ret = FW_SUCCESS;
     int *master_ctrl_fan = nullptr;
-    int fanSpeed = speed;
+    int fanSpeed = 0;
 
     do {
-        if (fanSpeed < 0 || fanSpeed > 2048) {
-            FWLOG_ERROR("Invalid param, fan %d speed not [0 - 2048]", fanSpeed);
-            ret = FW_ERROR;
-            break;
-        }
 
         master_ctrl_fan = hardware::MapAddrPhy2Vir(MASTER_CTRL_FAN_CTRL_ADDR, sizeof(uint32_t));
         if (!master_ctrl_fan) {
@@ -848,6 +844,16 @@ int ComputeDeviceCtrl::MasterCtrlFanCtrl(int speed)
             ret = FW_ERROR;
             break;
         }
+
+        switch(speedLevel) {
+            case MASTER_CTRL_FAN_SPEED_LEVEL_0:   fanSpeed = 2048; break;
+            case MASTER_CTRL_FAN_SPEED_LEVEL_30:  fanSpeed = 1600; break;
+            case MASTER_CTRL_FAN_SPEED_LEVEL_50:  fanSpeed = 1024; break;
+            case MASTER_CTRL_FAN_SPEED_LEVEL_80:  fanSpeed = 600;  break; 
+            case MASTER_CTRL_FAN_SPEED_LEVEL_100: fanSpeed = 0;    break;    
+        }
+
+        telemetryData.fan_speed = speedLevel;
 
         memcpy((void *)master_ctrl_fan, &fanSpeed, sizeof(int));
         FWLOG_INFO("Master ctrl set fan speed %d success!", fanSpeed);
@@ -1011,6 +1017,41 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
 }
 
 
+
+/**
+ * @brief 风扇转速控制回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlFanSpeed(UpperDataProtocolType_t &data, void *userData)
+{
+    uint8_t cmd = data.frame.at(8);
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    int ret = 0;
+
+    FWLOG_INFO("The MasterCtrlPower callback enter!");
+
+    do {
+        if (cmd < MASTER_CTRL_FAN_SPEED_LEVEL_0 || cmd > MASTER_CTRL_FAN_SPEED_LEVEL_100) {
+            FWLOG_ERROR("Invalid param!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        ret = computeCtrl->MasterCtrlFanCtrl((MasterCtrlFanSpeedLevelType_e)cmd);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Set master ctrl fan speed level %d failed!", cmd);
+            errCode = CMD_RESPONSE_UNKNOW_ERROR;
+            break;
+        }
+
+    } while (0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+
+}
+
 /**
  * @brief 压缩下穿回调
  * @param [in] data: 协议数据
@@ -1142,9 +1183,9 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长17字节,去除头2个字节,因此len长度应该是15
+     * @note 遥测数据总长18字节,去除头2个字节,因此len长度应该是16
      */
-    const uint8_t cmdLen = 15;
+    const uint8_t cmdLen = 16;
 
     uint8_t crc = 0;
     int crcOffset = 0;
@@ -1165,7 +1206,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
             .interface2_status = computeCtrl->telemetryData.interface2_status,
             .interface3_status = computeCtrl->telemetryData.interface3_status,
             .ai_status = computeCtrl->telemetryData.ai_status,
-            .save_temperature_status = computeCtrl->telemetryData.save_temperature_status
+            .save_temperature_status = computeCtrl->telemetryData.save_temperature_status,
+            .fan_speed = computeCtrl->telemetryData.fan_speed
         };
 
         memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
@@ -1205,6 +1247,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         memcpy(telemetryBuf + pos, &telemetry.ai_status, sizeof(uint8_t));
         pos += sizeof(uint8_t);          
         memcpy(telemetryBuf + pos, &telemetry.save_temperature_status, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+        memcpy(telemetryBuf + pos, &telemetry.fan_speed, sizeof(uint8_t));
         pos += sizeof(uint8_t);
 
         crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);

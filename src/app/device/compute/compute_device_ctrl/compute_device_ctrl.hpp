@@ -53,6 +53,7 @@ typedef struct MasterCtrlTelemetryType_t {
     uint8_t interface3_status;              /**< 接口板3上下电状态 */
     uint8_t ai_status;                      /**< AI板上下电状态 */ 
     uint8_t save_temperature_status;        /**< 存储板温度状态，0正常，1异常 */
+    uint8_t fan_speed;                      /**< 风扇转速 */
 }MasterCtrlTelemetryType_t;
 
 /**
@@ -104,6 +105,16 @@ typedef enum MasterCtrlCompressDownStatusType_e {
     MASTER_CTRL_CD_STATUS_STOP,                         /**< 停止下传 */
 }MasterCtrlCompressDownStatusType_e;
 
+/**
+ * @brief 主控板风扇转速等级枚举
+ */
+typedef enum MasterCtrlFanSpeedLevelType_e {
+    MASTER_CTRL_FAN_SPEED_LEVEL_0   = 0,                  /**< 转速百分之0 */
+    MASTER_CTRL_FAN_SPEED_LEVEL_30  = 1,                  /**< 转速百分之30 */
+    MASTER_CTRL_FAN_SPEED_LEVEL_50  = 2,                  /**< 转速百分之50 */
+    MASTER_CTRL_FAN_SPEED_LEVEL_80  = 3,                  /**< 转速百分之80 */
+    MASTER_CTRL_FAN_SPEED_LEVEL_100 = 4,                  /**< 转速百分之100 */
+}MasterCtrlFanSpeedLevelType_e;
 
 class ComputeDeviceCtrl : public ComputeDevice {
 public:
@@ -210,10 +221,10 @@ private:
 
     /**
      * @brief 主控板风扇控制
-     * @param [in] speed: 风扇转速 0 - 2048
+     * @param [in] speedLevel: 风扇转速等级，参考MasterCtrlFanSpeedLevelType_e枚举
      * @return 参考app_config.h错误码定义
      */
-    int MasterCtrlFanCtrl(int speed);
+    int MasterCtrlFanCtrl(MasterCtrlFanSpeedLevelType_e speedLevel);
 
     /**
      * @brief 电源控制回调
@@ -221,6 +232,11 @@ private:
      */
     static void MasterCtrlPower(UpperDataProtocolType_t &data, void *userData);
 
+    /**
+     * @brief 风扇转速控制回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlFanSpeed(UpperDataProtocolType_t &data, void *userData);
 
     /**
      * @brief 压缩下穿回调
