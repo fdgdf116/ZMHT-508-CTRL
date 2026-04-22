@@ -832,19 +832,20 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_TEL);
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长53字节, 2+1+1+2+46+1
+     * @note 遥测数据总长95字节, 2+1+1+2+88+1
      */
-    const uint8_t cmdLen = 53;
+    const uint8_t cmdLen = 95;
     uint8_t crc = 0;
     
     uint32_t CL0_Traffic = 0;
     uint32_t CL1_Traffic = 0;
     uint32_t CL2_Traffic = 0;
 
-    uint16_t CL0_Status = 0;
-    uint16_t CL1_Status = 0;
-    uint16_t CL2_Status = 0;
+    uint32_t CL0_Status = 0;
+    uint32_t CL1_Status = 0;
+    uint32_t CL2_Status = 0;
 
+    uint32_t VfifoFill[9] = {0};
     uint32_t GT_Traffic[7] = {0};
 
     if (computeInterface->powerUpOrDown == false) {
@@ -854,13 +855,17 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     }
 
     /* 从指定地址中获取接口板遥测数据 */
-    memcpy(&CL0_Traffic, computeInterface->system_ctrl_virtual_addr + 0x3C, sizeof(uint32_t));
-    memcpy(&CL1_Traffic, computeInterface->system_ctrl_virtual_addr + 0x40, sizeof(uint32_t));
-    memcpy(&CL2_Traffic, computeInterface->system_ctrl_virtual_addr + 0x44, sizeof(uint32_t));
+    memcpy(&CL0_Traffic, computeInterface->system_ctrl_virtual_addr + 0x140, sizeof(uint32_t));
+    memcpy(&CL1_Traffic, computeInterface->system_ctrl_virtual_addr + 0x144, sizeof(uint32_t));
+    memcpy(&CL2_Traffic, computeInterface->system_ctrl_virtual_addr + 0x148, sizeof(uint32_t));
 
-    memcpy(&CL0_Status, computeInterface->system_ctrl_virtual_addr + 0x48, sizeof(uint16_t));
-    memcpy(&CL1_Status, computeInterface->system_ctrl_virtual_addr + 0x4C, sizeof(uint16_t));
-    memcpy(&CL2_Status, computeInterface->system_ctrl_virtual_addr + 0x50, sizeof(uint16_t));   
+    memcpy(&CL0_Status, computeInterface->system_ctrl_virtual_addr + 0x14C, sizeof(uint32_t));
+    memcpy(&CL1_Status, computeInterface->system_ctrl_virtual_addr + 0x150, sizeof(uint32_t));
+    memcpy(&CL2_Status, computeInterface->system_ctrl_virtual_addr + 0x154, sizeof(uint32_t));   
+
+    for (size_t i = 0; i < sizeof(VfifoFill)/sizeof(VfifoFill[0]); i++) {
+        memcpy(&VfifoFill[i], computeInterface->system_ctrl_virtual_addr + 0x180 + (i * 0x04), sizeof(uint32_t));  
+    }
 
     for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
         memcpy(&GT_Traffic[i], computeInterface->system_ctrl_virtual_addr + ((i + 1) * 0x400) + 0x14, sizeof(uint32_t));
@@ -893,12 +898,18 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     pos += sizeof(uint32_t);
     memcpy(telemetryBuf + pos, &CL2_Traffic, sizeof(uint32_t));
     pos += sizeof(uint32_t);
-    memcpy(telemetryBuf + pos, &CL0_Status, sizeof(uint16_t));
-    pos += sizeof(uint16_t);
-    memcpy(telemetryBuf + pos, &CL1_Status, sizeof(uint16_t));
-    pos += sizeof(uint16_t);
-    memcpy(telemetryBuf + pos, &CL2_Status, sizeof(uint16_t));
-    pos += sizeof(uint16_t);
+    memcpy(telemetryBuf + pos, &CL0_Status, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+    memcpy(telemetryBuf + pos, &CL1_Status, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+    memcpy(telemetryBuf + pos, &CL2_Status, sizeof(uint32_t));
+    pos += sizeof(uint32_t);
+
+    for (size_t i = 0; i < sizeof(VfifoFill)/sizeof(VfifoFill[0]); i++) {
+        memcpy(telemetryBuf + pos, &VfifoFill[i], sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+    }
+
     for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
         memcpy(telemetryBuf + pos, &GT_Traffic[i], sizeof(uint32_t));
         pos += sizeof(uint32_t);
