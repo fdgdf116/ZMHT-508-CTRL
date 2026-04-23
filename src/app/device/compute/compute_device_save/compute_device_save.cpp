@@ -367,6 +367,10 @@ void ComputeDeviceSave::SaveMgHandler(struct mg_connection *c, int ev, void *ev_
         /* 设置下对端连接句柄，用与发送 */
         userPtr->device_.peerConnect = c;
 
+        /* 链接上存储板后发起一次时间同步 */
+        UpperDataProtocolType_t protocolData;
+        userPtr->SaveSyncSystemTime(protocolData, fn_data);
+
     } else if (ev == MG_EV_READ) {
         /* 验证连接对象是否为当前活跃连接 */
         if (c != userPtr->device_.peerConnect) {
@@ -507,6 +511,7 @@ void ComputeDeviceSave::SaveDataParseThread(void)
                 }
 
                 /* 不对这些回复做处理 */
+                case SAVE_INT_CMD_SET_SYSTEM_TIME:
                 case SAVE_INT_CMD_WRITE_FPGA_REG:
                 case SAVE_INT_CMD_WRITE_PLAN_OP:
                 case SAVE_INT_CMD_DELETE_FILE_DIR:
@@ -1366,6 +1371,51 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
     } while (0);
 }
 
+
+
+/**
+ * @brief 同步系统时间
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceSave::SaveSyncSystemTime(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The SaveSyncSystemTime callback enter!");
+
+    ComputeDeviceSave *computeSave = (ComputeDeviceSave *)userData;
+    char * msg = nullptr;
+    int regCnt = 0;
+    uint64_t payload = time(NULL);
+    int msgLen = sizeof(SaveRequestType_t) + sizeof(payload);
+
+    do {
+        msg = (char *)malloc(msgLen);
+        if (!msg) {
+            FWLOG_ERROR("Malloc %d size failed!", msgLen);
+            break;
+        }
+
+        SaveRequestType_t *request = (SaveRequestType_t *)msg;
+        request->cmd_code = ntohl(SAVE_INTERNAL_CMD_HEAD);
+        request->count = ntohs(0x1);
+        request->crc = ntohl(0x0);
+        request->length = ntohl(sizeof(payload));
+        request->index = ntohs(SAVE_INT_CMD_SET_SYSTEM_TIME);
+
+        *(uint64_t *)(msg + sizeof(SaveRequestType_t)) = payload;
+
+        FWLOG_INFO("msg_len:%d ori: %ld ", msgLen, payload);
+
+        if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
+            FWLOG_ERROR("Save device mg_send failed!");
+            goto RET_FREE;
+        }
+    } while (0);
+
+RET_FREE:
+    if (msg) {
+        free(msg);
+    }
+}
 
 /**
  * @brief 获取XML路径下所有寄存器

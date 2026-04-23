@@ -14,6 +14,7 @@
 #include "mongoose.h"
 #include "block_queue.hpp"
 
+#include <chrono>
 #include <thread>
 
 
@@ -352,6 +353,9 @@ private:
     GeosunWsFormatDataType_t WsFormatData;
     //GeosunPosResultDataType_t PosResultData;
     GeosunPosResultNeedDataType_t PosResultData;
+
+    std::chrono::steady_clock::time_point wsLastTimeSyncTp_; /**< WS上次系统时间同步时刻(steady clock) */
+    bool wsHasTimeSynced_ = false;                           /**< 是否已进行过WS时间同步 */
 };
 
 

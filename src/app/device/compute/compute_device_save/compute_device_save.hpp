@@ -92,6 +92,8 @@ typedef struct SaveRespondProtocolType_t {
  */
 typedef enum SaveInternalCMDIdType_e {
 
+    SAVE_INT_CMD_SET_SYSTEM_TIME = 0x0102,      /**< 设置系统时间 */
+
     SAVE_INT_CMD_WRITE_PLAN_OP  = 0x0200,       /**< 写盘操作 */
 
     SAVE_INT_CMD_DELETE_FILE_DIR = 0x0301,      /**< 删除文件或目录 */
@@ -276,6 +278,13 @@ private:
      * @param [in] data: 协议数据
      */
     static void SaveGetTelemetry(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 同步系统时间
+     * @param [in] data: 协议数据
+     */
+    static void SaveSyncSystemTime(UpperDataProtocolType_t &data, void *userData);
+
 
     /**
      * @brief 获取XML路径下所有寄存器

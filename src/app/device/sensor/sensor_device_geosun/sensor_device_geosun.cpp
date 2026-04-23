@@ -11,7 +11,9 @@
 #include "work_manager.hpp"
 #include "config_manager.hpp"
 #include "net_tools.hpp"
+#include "misc_tools.hpp"
 
+#include <chrono>
 #include <functional>
 #include <sstream>
 
@@ -414,6 +416,27 @@ std::vector<uint8_t> SensorDeviceGeosun::analyse_Ws(std::vector<uint8_t> frameOu
         return {};
     }
 
+    const auto now = std::chrono::steady_clock::now();
+    constexpr auto kSyncInterval = std::chrono::minutes(1);
+    if (!wsHasTimeSynced_ || (now - wsLastTimeSyncTp_) >= kSyncInterval) {
+        DataTimeType_t dt{};
+        dt.year = pkt.year;
+        dt.month = pkt.mon;
+        dt.day = pkt.day;
+        dt.hour = pkt.hour;
+        dt.minute = pkt.min;
+        dt.second = pkt.ms / 1000;
+        dt.millisecond = pkt.ms % 1000;
+
+        if (SetSystemTimeFromStruct(&dt) != 0) {
+            FWLOG_ERROR("%s sync system time failed, POS time: %04u-%02u-%02u %02u:%02u:%02u.%03u",
+                        TAG, pkt.year, pkt.mon, pkt.day, pkt.hour, pkt.min, pkt.ms / 1000, pkt.ms % 1000);
+        }
+        wsLastTimeSyncTp_ = now;
+        wsHasTimeSynced_ = true;
+
+    }
+
 #if SENSOR_DEVICE_GEOSUN_DEBUG_EN
     FWLOG_INFO("=== %s ===", TAG);
     FWLOG_INFO("head        : 0x%04X", pkt.head);
@@ -675,7 +698,6 @@ bool SensorDeviceGeosun::FindOnePacketData(std::vector<uint8_t> &frameOut)
 
     return ret;
 }
-
 
 
 
