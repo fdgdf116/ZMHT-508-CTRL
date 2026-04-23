@@ -9,6 +9,7 @@
 #define WORK_MANAGER_HPP_
 
 #include <thread>
+#include <atomic>
 
 #include "app_config.h"
 #include "u_single.h"
@@ -134,10 +135,10 @@ private:
 private:
 
     std::thread *workManagerCMDRecv_;  /**< 工作管理命令接收线程句柄 */
-    bool workManagerCMDRecvQuite_;     /**< 工作管理命令接收线程退出标志 */ 
+    std::atomic<bool> workManagerCMDRecvQuite_; /**< 工作管理命令接收线程退出标志 */ 
 
     std::thread *workManagerDATARecv_; /**< 工作管理数据接收线程句柄 */
-    bool workManagerDATARecvQuite_;    /**< 工作管理数据接收线程退出标志 */ 
+    std::atomic<bool> workManagerDATARecvQuite_; /**< 工作管理数据接收线程退出标志 */ 
 
 
     DeviceSharedPtrParamType_t deviceHandle_;   /**< 设备句柄 */

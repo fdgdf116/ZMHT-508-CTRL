@@ -17,6 +17,7 @@
 #include <thread>
 #include <map>
 #include <functional>
+#include <atomic>
 
 #define COMPUTE_DEVICE_INTERFACE_DEBUG_EN                       (0)         /**< 接口板调试打印开关 */
 
@@ -291,10 +292,10 @@ private:
     bool isvirtual;
 
     std::thread *InterfaceThread_;        /**< 焦面板线程句柄 */
-    bool InterfaceThreadQuite_;           /**< 焦面板线程退出标志 */
+    std::atomic<bool> InterfaceThreadQuite_; /**< 焦面板线程退出标志 */
 
     std::thread *InterfacePosThread_;     /**< 焦面板POS线程句柄 */
-    bool InterfacePosThreadQuite_;        /**< 焦面板POS线程退出标志 */
+    std::atomic<bool> InterfacePosThreadQuite_; /**< 焦面板POS线程退出标志 */
 
     int interfaceId_;                     /**< 焦面板ID */
 

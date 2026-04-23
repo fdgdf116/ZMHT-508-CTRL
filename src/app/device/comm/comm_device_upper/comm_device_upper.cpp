@@ -834,7 +834,7 @@ void CommDeviceUpper::UpperDataParseThread(void)
         }
     }
 
-    FWLOG_INFO("UpperDataParseThread Enter...");
+    FWLOG_INFO("UpperDataParseThread Exit...");
 }
 
 

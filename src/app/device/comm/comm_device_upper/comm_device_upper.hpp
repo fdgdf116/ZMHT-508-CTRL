@@ -14,6 +14,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <atomic>
 
 
 #include "comm_device.hpp"
@@ -237,16 +238,16 @@ private:
     UpperDeviceType_t device_;              /**< 上位机设备结构体 */
 
     std::thread *UpperMongoosePoll_;        /**< 上位机Mongoose轮询线程句柄 */
-    bool UpperMongoosePollQuite_;           /**< 上位机Mongoose轮询线程退出标志 */
+    std::atomic<bool> UpperMongoosePollQuite_; /**< 上位机Mongoose轮询线程退出标志 */
 
     std::thread *UpperDataParse_;           /**< 上位机数据解析线程句柄 */
-    bool UpperDataParseQuite_;              /**< 上位机数据解析线程退出标志 */    
+    std::atomic<bool> UpperDataParseQuite_; /**< 上位机数据解析线程退出标志 */    
 
     std::thread *UpperAiFlushThread_;       /**< AI队列刷新线程句柄 */
-    bool UpperAiFlushQuite_;                /**< AI队列刷新线程退出标志 */
+    std::atomic<bool> UpperAiFlushQuite_;   /**< AI队列刷新线程退出标志 */
 
     std::thread *UpperDmaFlushThread_;      /**< DMA队列刷新线程句柄 */
-    bool UpperDmaFlushQuite_;               /**< DMA队列刷新线程退出标志 */
+    std::atomic<bool> UpperDmaFlushQuite_;  /**< DMA队列刷新线程退出标志 */
 
     std::unique_ptr<BlockQueue<UpperDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */

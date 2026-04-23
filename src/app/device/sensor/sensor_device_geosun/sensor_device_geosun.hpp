@@ -16,6 +16,7 @@
 
 #include <chrono>
 #include <thread>
+#include <atomic>
 
 
 #define SENSOR_DEVICE_GEOSUN_DEBUG_EN               (0)     /**< POS 调试打印开关 */
@@ -334,10 +335,10 @@ private:
     GeosunDeviceType_t device_;             /**< POS 设备结构体 */
 
     std::thread *GeosunMongoosePoll_;       /**< POS Mongoose轮询线程句柄 */
-    bool GeosunMongoosePollQuite_;          /**< POS Mongoose轮询线程退出标志 */
+    std::atomic<bool> GeosunMongoosePollQuite_; /**< POS Mongoose轮询线程退出标志 */
 
     std::thread *GeosunDataParse_;          /**< POS 数据解析线程句柄 */
-    bool GeosunDataParseQuite_;             /**< POS 数据解析线程退出标志 */
+    std::atomic<bool> GeosunDataParseQuite_; /**< POS 数据解析线程退出标志 */
 
 
     std::unique_ptr<BlockQueue<GeosunDataType_t>>    rawDataQueue_;   /**< 原始数据队列 */

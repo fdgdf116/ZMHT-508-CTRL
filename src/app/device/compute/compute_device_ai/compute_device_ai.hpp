@@ -11,6 +11,7 @@
 #include "compute_device.hpp"
 
 #include <thread>
+#include <atomic>
 
 #include "app_config.h"
 #include "mongoose.h"
@@ -139,10 +140,10 @@ private:
     AIDeviceType_t device_;                 /**< AI板设备结构体 */
 
     std::thread *AiMongoosePoll_;           /**< AI板Mongoose轮询线程句柄 */
-    bool AiMongoosePollQuite_;              /**< AI板Mongoose轮询线程退出标志 */
+    std::atomic<bool> AiMongoosePollQuite_; /**< AI板Mongoose轮询线程退出标志 */
 
     std::thread *AiDataParse_;              /**< AI板数据解析线程句柄 */
-    bool AiDataParseQuite_;                 /**< AI板数据解析线程退出标志 */   
+    std::atomic<bool> AiDataParseQuite_;    /**< AI板数据解析线程退出标志 */   
 
     std::unique_ptr<BlockQueue<AiDataType_t>>       rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>              rawDataParseVector_;    /**< 原始数据解析向量 */

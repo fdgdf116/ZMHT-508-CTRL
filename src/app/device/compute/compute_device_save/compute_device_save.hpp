@@ -13,6 +13,7 @@
 #include <thread>
 #include <map>
 #include <functional>
+#include <atomic>
 
 #include "app_config.h"
 #include "mongoose.h"
@@ -300,16 +301,16 @@ private:
     SaveDeviceType_t device_;               /**< 存储板设备结构体 */
 
     std::thread *SaveMongoosePoll_;         /**< 存储板Mongoose轮询线程句柄 */
-    bool SaveMongoosePollQuite_;            /**< 存储板Mongoose轮询线程退出标志 */
+    std::atomic<bool> SaveMongoosePollQuite_; /**< 存储板Mongoose轮询线程退出标志 */
 
     std::thread *SaveDataParse_;            /**< 存储板数据解析线程句柄 */
-    bool SaveDataParseQuite_;               /**< 存储板数据解析线程退出标志 */   
+    std::atomic<bool> SaveDataParseQuite_;  /**< 存储板数据解析线程退出标志 */   
 
     std::thread *SaveSubmitProc_;           /**< 存储板投递数据处理线程句柄 */
-    bool SaveSubmitProcQuite_;              /**< 存储板投递数据处理线程退出标志 */   
+    std::atomic<bool> SaveSubmitProcQuite_; /**< 存储板投递数据处理线程退出标志 */   
 
     std::thread *SaveTemperatureRequest_;   /**< 存储板温度请求线程句柄 */
-    bool SaveTemperatureRequestQuite_;      /**< 存储板温度请求线程退出标志 */
+    std::atomic<bool> SaveTemperatureRequestQuite_; /**< 存储板温度请求线程退出标志 */
 
     std::unique_ptr<BlockQueue<SaveDataType_t>>       rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>         rawDataParseVector_;    /**< 原始数据解析向量 */
