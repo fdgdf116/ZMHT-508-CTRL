@@ -894,16 +894,16 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                     cameraValue[i] = (cmd >> i) & 0x01;
                 }
 
-                computeCtrl->masterCtrlGpioList_.camera1_power->ZynqGpioSetValue(cameraValue[0]);
-                computeCtrl->masterCtrlGpioList_.camera2_power->ZynqGpioSetValue(cameraValue[1]);
-                computeCtrl->masterCtrlGpioList_.camera3_power->ZynqGpioSetValue(cameraValue[2]);
-                computeCtrl->masterCtrlGpioList_.camera4_power->ZynqGpioSetValue(cameraValue[3]);
-                computeCtrl->masterCtrlGpioList_.camera5_power->ZynqGpioSetValue(cameraValue[4]);
-                computeCtrl->masterCtrlGpioList_.camera6_power->ZynqGpioSetValue(cameraValue[5]);
-                computeCtrl->masterCtrlGpioList_.camera7_power->ZynqGpioSetValue(cameraValue[6]);
-                computeCtrl->masterCtrlGpioList_.camera8_power->ZynqGpioSetValue(cameraValue[7]);
-                FWLOG_INFO("Set camera power list: %d %d %d %d %d %d %d %d", cameraValue[0], cameraValue[1], cameraValue[2], cameraValue[3], \
-                                                                             cameraValue[4], cameraValue[5], cameraValue[6], cameraValue[7]);
+                computeCtrl->masterCtrlGpioList_.camera1_power->ZynqGpioSetValue(cameraValue[7]);
+                computeCtrl->masterCtrlGpioList_.camera2_power->ZynqGpioSetValue(cameraValue[6]);
+                computeCtrl->masterCtrlGpioList_.camera3_power->ZynqGpioSetValue(cameraValue[5]);
+                computeCtrl->masterCtrlGpioList_.camera4_power->ZynqGpioSetValue(cameraValue[4]);
+                computeCtrl->masterCtrlGpioList_.camera5_power->ZynqGpioSetValue(cameraValue[3]);
+                computeCtrl->masterCtrlGpioList_.camera6_power->ZynqGpioSetValue(cameraValue[2]);
+                computeCtrl->masterCtrlGpioList_.camera7_power->ZynqGpioSetValue(cameraValue[1]);
+                computeCtrl->masterCtrlGpioList_.camera8_power->ZynqGpioSetValue(cameraValue[0]);
+                FWLOG_INFO("Set camera power list: %d %d %d %d %d %d %d %d", cameraValue[7], cameraValue[6], cameraValue[5], cameraValue[4], \
+                                                                             cameraValue[3], cameraValue[2], cameraValue[1], cameraValue[0]);
 
 
                 /* 设置相机上下电状态，用于遥测回复 */
