@@ -812,22 +812,27 @@ void CommDeviceUpper::UpperDataParseThread(void)
 
         while (FindOnePacketData(protocolData.frame))
         {
-            protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
-            protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
-            protocolData.len = protocolData.frame[4];
-            protocolData.devId = protocolData.frame[5];
-            protocolData.cmdId = (protocolData.frame[6] << 8) | protocolData.frame[7];
-            protocolData.checkSum = protocolData.frame.back();
+            try {
+                protocolData.head = (protocolData.frame[0] << 8) | protocolData.frame[1];
+                protocolData.count = (protocolData.frame[2] << 8) | protocolData.frame[3];
+                protocolData.len = protocolData.frame[4];
+                protocolData.devId = protocolData.frame[5];
+                protocolData.cmdId = (protocolData.frame[6] << 8) | protocolData.frame[7];
+                protocolData.checkSum = protocolData.frame.back();
 
 #if COMM_DEVICE_UPPER_DEBUG_EN
-            FWLOG_INFO("Head    :%04X", protocolData.head);
-            FWLOG_INFO("Count   :%04X", protocolData.count);
-            FWLOG_INFO("Len     :%02X", protocolData.len);
-            FWLOG_INFO("DevId   :%02X", protocolData.devId);
-            FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
-            FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
-            FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+                FWLOG_INFO("Head    :%04X", protocolData.head);
+                FWLOG_INFO("Count   :%04X", protocolData.count);
+                FWLOG_INFO("Len     :%02X", protocolData.len);
+                FWLOG_INFO("DevId   :%02X", protocolData.devId);
+                FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
+                FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
+                FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
 #endif
+            } catch(...) {
+                FWLOG_ERROR("Upper data parse dump failed!");
+                continue;
+            }
 
             /* 数据发送到 WorkManager */
             WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);

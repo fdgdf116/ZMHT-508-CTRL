@@ -874,8 +874,8 @@ int ComputeDeviceCtrl::MasterCtrlFanCtrl(MasterCtrlFanSpeedLevelType_e speedLeve
  */
 void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *userData)
 {
-    uint8_t cmd = data.frame.at(8);
-    uint32_t value = (cmd == 0xFF) ? 1 : 0;
+    uint8_t cmd = 0;
+    uint32_t value = 0;
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
 
@@ -884,6 +884,15 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
     FWLOG_INFO("The MasterCtrlPower callback enter!");
 
     do {
+
+        try {
+            cmd = data.frame.at(8);
+            value = (cmd == 0xFF) ? 1 : 0;
+        } catch(...) {
+            FWLOG_ERROR("The MasterCtrlPower cmd parse failed!");
+            WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+            break;
+        }
 
         switch(data.cmdId){
             case CTRL_CMD_POWER_CAMERA: {
@@ -1024,7 +1033,7 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
  */
 void ComputeDeviceCtrl::MasterCtrlFanSpeed(UpperDataProtocolType_t &data, void *userData)
 {
-    uint8_t cmd = data.frame.at(8);
+    uint8_t cmd = 0;
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
@@ -1033,6 +1042,15 @@ void ComputeDeviceCtrl::MasterCtrlFanSpeed(UpperDataProtocolType_t &data, void *
     FWLOG_INFO("The MasterCtrlPower callback enter!");
 
     do {
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The MasterCtrlFanSpeed cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
         if (cmd < MASTER_CTRL_FAN_SPEED_LEVEL_0 || cmd > MASTER_CTRL_FAN_SPEED_LEVEL_100) {
             FWLOG_ERROR("Invalid param!");
             errCode = CMD_RESPONSE_INVALID_CMD;
@@ -1060,13 +1078,22 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
 {
     FWLOG_INFO("The MasterCtrlCompressDown callback enter!");
 
-    uint8_t cmd = data.frame.at(8);
-    uint8_t interface_id = data.frame.at(9);
+    uint8_t cmd = 0;
+    uint8_t interface_id = 0;
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            cmd = data.frame.at(8);
+            interface_id = data.frame.at(9);
+        } catch(...) {
+            FWLOG_ERROR("The MasterCtrlCompressDown cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (cmd != 0x00 && cmd != 0x01) {
             FWLOG_ERROR("Invalid cmd param! cmd:%d", cmd);

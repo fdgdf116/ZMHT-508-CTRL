@@ -822,12 +822,19 @@ int ComputeDeviceSave::MakeSaveTemperatureProtocolData(UpperDataProtocolType_t &
             break;
         }
 
-        PLTemp = (saveRespon.fram[16] << 24) | (saveRespon.fram[17] << 16) | \
-                (saveRespon.fram[18] << 8) | saveRespon.fram[19];
+        try {
+            PLTemp = (saveRespon.fram[16] << 24) | (saveRespon.fram[17] << 16) | \
+                    (saveRespon.fram[18] << 8) | saveRespon.fram[19];
 
    
-        PSTemp = (saveRespon.fram[20] << 24) | (saveRespon.fram[21] << 16) | \
-                (saveRespon.fram[22] << 8) | saveRespon.fram[23];
+            PSTemp = (saveRespon.fram[20] << 24) | (saveRespon.fram[21] << 16) | \
+                    (saveRespon.fram[22] << 8) | saveRespon.fram[23];
+
+        } catch (...) {
+            FWLOG_ERROR("The MakeSaveTemperatureProtocolData cmd parse failed!");
+            break;
+        }
+
 
 
         FWLOG_INFO("Get save board temperature PL(%.2f °C) PS(%.2f °C)", (PLTemp * 0.01), (PSTemp * 0.01));
@@ -983,11 +990,20 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
     char * msg = nullptr;
     int regCnt = 0;
 
-    uint8_t payloadChannelId = data.frame.at(8);
+    uint8_t payloadChannelId = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
     
 
     do {
+
+        try {
+            payloadChannelId = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The SaveRecordStart cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
@@ -1079,10 +1095,19 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
     int msgLen = sizeof(SaveRequestType_t) + (1024 * sizeof(char));
     char * msg = nullptr;
     int regCnt = 0;
-    uint8_t payloadChannelId = data.frame.at(8);
+    uint8_t payloadChannelId = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            payloadChannelId = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The SaveRecordStop cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);
@@ -1159,13 +1184,22 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
     int msgLen = sizeof(SaveRequestType_t) + data.len;
 
     char payloadDirPath[256] = {0};
-    uint32_t payloadType = data.frame.at(8);
+    uint32_t payloadType = 0;
 
     int pos = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
 
     do {
+
+        try {
+            payloadType = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The SaveDeleteFile cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
        //换头？
 #if 1
         msg = (char *)malloc(msgLen);
@@ -1278,10 +1312,19 @@ void ComputeDeviceSave::SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *us
     char * msg = nullptr;
     int regCnt = 0;
     int msgLen = sizeof(SaveRequestType_t) + data.len;
-    uint8_t payload = data.frame.at(8);
+    uint8_t payload = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            payload = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The SaveAiRecordCtrl cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
         msg = (char *)malloc(msgLen);
         if (!msg) {
             FWLOG_ERROR("Malloc %d size failed!", msgLen);

@@ -541,11 +541,20 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint8_t cmd = data.frame.at(8);
+    uint8_t cmd = 0;
     uint32_t value = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {    
+        
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceStartPhoto cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+        
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
             errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
@@ -620,11 +629,19 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
     FWLOG_INFO("The InterfacePhotoModeSelect callback enter!");
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = data.frame.at(8);
+    uint8_t cmd = 0;
     uint32_t value = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {    
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The InterfacePhotoModeSelect cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -661,13 +678,21 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
     FWLOG_INFO("The InterfaceCalibEnable callback enter!");
     
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = data.frame.at(8);
+    uint8_t cmd = 0;
     uint32_t value = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     int ret = FW_SUCCESS;
 
     do {    
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceCalibEnable cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -744,8 +769,8 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
     FWLOG_INFO("The InterfacePhotoFrameExt callback enter!");
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint8_t frameExtRatio = data.frame.at(8);
-    uint8_t frameChMask = data.frame.at(9);
+    uint8_t frameExtRatio = 0;
+    uint8_t frameChMask = 0;
     InterfaceFrameExtType_t param = {};
 
     std::vector<int> frameExtChNum;
@@ -756,6 +781,15 @@ void ComputeDeviceInterface::InterfacePhotoFrameExt(UpperDataProtocolType_t &dat
 
 
     do {
+
+        try {
+            frameExtRatio = data.frame.at(8);
+            frameChMask = data.frame.at(9);
+        } catch(...) {
+            FWLOG_ERROR("The InterfacePhotoFrameExt cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -947,12 +981,20 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolT
     FWLOG_INFO("The InterfacePhotoTriggerCycleSelect callback enter!");
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = data.frame.at(8);
+    uint8_t cmd = 0;
     uint32_t value = 0;
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {    
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The InterfacePhotoTriggerCycleSelect cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -990,9 +1032,8 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint8_t selectCamera = data.frame.at(8);
-    uint32_t expTimeUs = (data.frame.at(9) << 24) | (data.frame.at(10) << 16) | \
-                        (data.frame.at(11) << 8) | data.frame.at(12);
+    uint8_t selectCamera = 0;
+    uint32_t expTimeUs = 0;
 
     char cmdBuf[64] = {0};
     char recv[64] = {0};
@@ -1001,6 +1042,17 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            selectCamera = data.frame.at(8);
+            expTimeUs = (data.frame.at(9) << 24) | (data.frame.at(10) << 16) | \
+                        (data.frame.at(11) << 8) | data.frame.at(12);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceSetCameraExp cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
             errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
@@ -1053,8 +1105,8 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint8_t selectCamera = data.frame.at(8);
-    uint8_t debugMode = data.frame.at(9);
+    uint8_t selectCamera = 0;
+    uint8_t debugMode = 0;
 
     char cmdBuf[64] = {0};
     char recv[64] = {0};
@@ -1063,6 +1115,15 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            selectCamera = data.frame.at(8);
+            debugMode = data.frame.at(9);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceSetCameraDebugMode cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -1115,8 +1176,8 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint8_t selectCamera = data.frame.at(8);
-    uint8_t semMode = data.frame.at(9);
+    uint8_t selectCamera = 0;
+    uint8_t semMode = 0;
 
     char cmdBuf[64] = {0};
     char recv[64] = {0};
@@ -1125,6 +1186,15 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            selectCamera = data.frame.at(8);
+            semMode = data.frame.at(9);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceSetCameraSemMode cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -1193,12 +1263,20 @@ void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolTy
 
     ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
 
-    uint32_t cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
+    uint32_t cmd = 0;
     uint32_t value = 0;
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
     do {
+
+        try {
+            cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceSetCameraSemMode cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
         if (computeInterface->powerUpOrDown == false) {
             FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -1244,7 +1322,12 @@ void ComputeDeviceInterface::InterfaceMesWsRawSend(UpperDataProtocolType_t &data
 
 
     GeosunWsRawNeedDataType_t Wsdata{};
-    std::memcpy(&Wsdata, data.frame.data(), sizeof(Wsdata));
+    try {
+        std::memcpy(&Wsdata, data.frame.data(), sizeof(Wsdata));
+    } catch(...) {
+        FWLOG_ERROR("The InterfaceMesWsRawSend data parse failed!");
+        return;
+    }
 
 #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
     FWLOG_INFO("InterfaceMesWsRawSend: %d-%d-%d %d:%d:%d", Wsdata.year, Wsdata.mon, Wsdata.day, Wsdata.hour, Wsdata.min, Wsdata.ms);
@@ -1286,7 +1369,12 @@ void ComputeDeviceInterface::InterfaceMesGnssFormatSend(UpperDataProtocolType_t 
 
 
     GensunGnssFormatNeedDataType_t Gnssdata{};
-    std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
+    try {
+        std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
+    } catch(...) {
+        FWLOG_ERROR("The InterfaceMesGnssFormatSend data parse failed!");
+        return;
+    }
 
 
 #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
@@ -1341,7 +1429,12 @@ void ComputeDeviceInterface::InterfaceMesPosResSend(UpperDataProtocolType_t &dat
 
 
     GeosunPosResultNeedDataType_t Posdata{};
-    std::memcpy(&Posdata, data.frame.data(), sizeof(Posdata));
+    try {
+        std::memcpy(&Posdata, data.frame.data(), sizeof(Posdata));
+    } catch(...) {
+        FWLOG_ERROR("The InterfaceMesPosResSend data parse failed!");
+        return;
+    }
 
 #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
     FWLOG_INFO("InterfaceMesPosResSend:");
