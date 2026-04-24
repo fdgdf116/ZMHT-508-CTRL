@@ -675,6 +675,50 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
         if (cmd == 0x01) {
 
+            CameraConfigType_t config;
+            int ret = ConfigManager::ReadCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't read camera config failed!");
+                errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
+                break;
+            }
+
+            switch (computeInterface->interfaceId_) {
+                case DEVICE_ID_IF1_BOARD: {
+                    if (!(config.camera[0].triggerMode == config.camera[1].triggerMode && config.camera[1].triggerMode == config.camera[2].triggerMode)) 
+                    {
+                        errCode = CMD_RESPONSE_CAMERA_TRIGGER_DIFFERENT;
+                        ret = FW_ERROR;
+                    }
+
+                    break;
+                }
+                case DEVICE_ID_IF2_BOARD: {
+                    if (!(config.camera[3].triggerMode == config.camera[4].triggerMode && config.camera[4].triggerMode == config.camera[5].triggerMode)) 
+                    {
+                        errCode = CMD_RESPONSE_CAMERA_TRIGGER_DIFFERENT;
+                        ret = FW_ERROR;
+                    }
+
+                    break;
+                }
+                case DEVICE_ID_IF3_BOARD: {
+                    if (!(config.camera[6].triggerMode == config.camera[7].triggerMode)) 
+                    {
+                        errCode = CMD_RESPONSE_CAMERA_TRIGGER_DIFFERENT;
+                        ret = FW_ERROR;
+                    }
+
+                    break;
+                }
+            }
+
+            // 如果配置中的触发模式不一致，不进入采集
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("The camera trigger mode differente!");
+                break;
+            }
+
             computeInterface->SetInterfaceFpgaStartReg();
 
 /**
@@ -1160,6 +1204,7 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
         ret = ConfigManager::ReadCameraConfig(config);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Can't read camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }
 
@@ -1177,6 +1222,7 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
         ret = ConfigManager::WriteCameraConfig(config);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Can't write camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }
 
@@ -1264,6 +1310,7 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
         ret = ConfigManager::ReadCameraConfig(config);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Can't read camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }
 
@@ -1278,6 +1325,7 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
         ret = ConfigManager::WriteCameraConfig(config);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Can't write camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }
 
@@ -1380,6 +1428,7 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
         ret = ConfigManager::ReadCameraConfig(config);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Can't read camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }
 
@@ -1394,6 +1443,7 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
         ret = ConfigManager::WriteCameraConfig(config);
         if (ret != FW_SUCCESS) {
             FWLOG_ERROR("Can't write camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }
 
