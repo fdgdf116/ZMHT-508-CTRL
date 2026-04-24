@@ -170,6 +170,28 @@ private:
     int InterfaceCmdSend(const char *cmd[], size_t size);
 
     /**
+     * @brief 获取相机触发模式命令发送
+     * @param [out] triggerMode: 参考CameraTriggerModeType_e枚举定义
+     * @return 参考app_config.h错误码定义
+     */
+    int InterfaceCmdSendGetTriggerMode(int &triggerMode);
+
+    /**
+     * @brief 获取相机曝光时间命令发送
+     * @param [out] expTime: 曝光时间，单位us
+     * @return 参考app_config.h错误码定义
+     */
+    int InterfaceCmdSendGetExpTime(int &expTime);
+
+    /**
+     * @brief 获取相机图像工作模式命令发送
+     * @param [out] workMode: 参考CameraPhotoWorkModeType_e枚举定义
+     * @return 参考app_config.h错误码定义
+     */
+    int InterfaceCmdSendGetWorkMode(int &workMode);
+
+
+    /**
      * @brief 开始相机采集回调
      * @param [in] data: 协议数据
      */
@@ -285,6 +307,11 @@ private:
 
 
     int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
+
+    /**
+     * @brief 尝试从相机内获取更新配置信息，在相机上电时尝试更新配置信息
+     */
+    void TryToUpdateCameraConfig(void);
 
 private:
     
