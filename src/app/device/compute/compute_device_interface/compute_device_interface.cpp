@@ -128,9 +128,6 @@ int ComputeDeviceInterface::Open()
 
             { INTERFACE_CMD_TELEMETRY,                  &ComputeDeviceInterface::InterfaceGetTelemetry },
 
-            { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT, &ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect },
-            { INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED,  &ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed },
-
             { INTERFACE_CMD_SET_CAMERA_EXP,             &ComputeDeviceInterface::InterfaceSetCameraExp },
             { INTERFACE_CMD_SET_CAMERA_DEBUG_MODE,      &ComputeDeviceInterface::InterfaceSetCameraDebugMode },
             { INTERFACE_CMD_SET_CAMERA_SEM_MODE,        &ComputeDeviceInterface::InterfaceSetCameraSemMode },
@@ -1088,56 +1085,6 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
 
 
 /**
- * @brief 外触发行周期选择回调
- * @param [in] data: 协议数据
- */
-void ComputeDeviceInterface::InterfacePhotoTriggerCycleSelect(UpperDataProtocolType_t &data, void *userData)
-{
-    FWLOG_INFO("The InterfacePhotoTriggerCycleSelect callback enter!");
-
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-    uint8_t cmd = 0;
-    uint32_t value = 0;
-
-    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
-
-    do {    
-
-        try {
-            cmd = data.frame.at(8);
-        } catch(...) {
-            FWLOG_ERROR("The InterfacePhotoTriggerCycleSelect cmd parse failed!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-
-        if (computeInterface->powerUpOrDown == false) {
-            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
-            break;
-        }
-
-        if (cmd == 0x00) {  // 00: 自行推算
-            value = 0;
-            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x14, &value, sizeof(uint32_t));
-
-        } else if(cmd == 0x01){ // 固定参数上传
-            value = 1;
-            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x14, &value, sizeof(uint32_t));
-
-        } else {
-            FWLOG_ERROR("InterfacePhotoTriggerCycleSelect unknow cmd value:%02x", cmd);
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-
-    } while (0);
-    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
-
-}
-
-
-/**
  * @brief 设置相机曝光回调
  * @param [in] data: 协议数据
  */
@@ -1455,57 +1402,6 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
     WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
 
-
-/**
- * @brief 外触发行周期固定参数回调
- * @param [in] data: 协议数据
- */
-void ComputeDeviceInterface::InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData)
-{
-#define INTERFACE_TRIGGER_CYCLE_MAX             (23000)                         /**< 外触发周期参数最大值 单位ms  */
-#define INTERFACE_TRIGGER_RATE                  (179856)                        /**< 外触发周期参数换算比例 */
-    FWLOG_INFO("The InterfacePhotoTriggerCycleFixed callback enter!");
-
-    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
-
-    uint32_t cmd = 0;
-    uint32_t value = 0;
-
-    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
-
-    do {
-
-        try {
-            cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
-        } catch(...) {
-            FWLOG_ERROR("The InterfaceSetCameraSemMode cmd parse failed!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-
-        if (computeInterface->powerUpOrDown == false) {
-            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
-            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
-            break;
-        }
-
-        if (cmd < 0 || cmd > 23000) {
-            FWLOG_ERROR("The interface %02x invalid param, mast [0 - %d]ms!", computeInterface->interfaceId_, INTERFACE_TRIGGER_CYCLE_MAX);
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-    
-        value = cmd * INTERFACE_TRIGGER_RATE;
-        memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x1C, &value, sizeof(uint32_t));
-
-        FWLOG_INFO("Interface %02x trigger cycle set %d * %d = %d", computeInterface->interfaceId_, cmd, INTERFACE_TRIGGER_RATE, value);
-    } while (0);
-
-    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
-
-#undef INTERFACE_TRIGGER_RATE
-#undef INTERFACE_TRIGGER_CYCLE_MAX
-}
 
 /**
  * @param [in] data: 协议数据

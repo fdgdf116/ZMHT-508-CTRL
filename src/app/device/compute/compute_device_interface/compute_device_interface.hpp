@@ -231,12 +231,6 @@ private:
     static void InterfaceGetTelemetry(UpperDataProtocolType_t &data, void *userData);
 
     /**
-     * @brief 外触发行周期选择回调
-     * @param [in] data: 协议数据
-     */
-    static void InterfacePhotoTriggerCycleSelect(UpperDataProtocolType_t &data, void *userData);
-
-    /**
      * @brief 设置相机曝光回调
      * @param [in] data: 协议数据
      */
@@ -255,12 +249,6 @@ private:
      */
     static void InterfaceSetCameraSemMode(UpperDataProtocolType_t &data, void *userData);
 
-
-    /**
-     * @brief 外触发行周期固定参数回调
-     * @param [in] data: 协议数据
-     */
-    static void InterfacePhotoTriggerCycleFixed(UpperDataProtocolType_t &data, void *userData);
 
     static void InterfaceMesWsRawSend(UpperDataProtocolType_t &data, void *userData);
 

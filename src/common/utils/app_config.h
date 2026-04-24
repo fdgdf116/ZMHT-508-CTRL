@@ -129,9 +129,6 @@ typedef enum InterfaceCtrlCMDIdType_e {
 
     INTERFACE_CMD_TELEMETRY                     = 0x0400,       /**< 状态获取 */
 
-    INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_SELECT    = 0x0500,       /**< 外触发行周期选择 */
-    INTERFACE_CMD_PHOTO_TRIGGER_CYCLE_FIXED     = 0x0501,       /**< 外触发行周期固定参数 */
-
     INTERFACE_CMD_SET_CAMERA_EXP                = 0x0600,       /**< 设置相机曝光 */
     INTERFACE_CMD_SET_CAMERA_DEBUG_MODE         = 0x0601,       /**< 设置相机测试模式 */
     INTERFACE_CMD_SET_CAMERA_SEM_MODE           = 0x0602,       /**< 设置相机触发模式 */
