@@ -261,3 +261,111 @@ int ConfigManager::WriteKbCalibFileConfig(const KbFileConfigType_t &config)
 }
 
 
+
+/**
+ * @brief 读取相机配置信息
+ * @param [out] config: 读取到的配置信息
+ * @return 参考app_config.h错误码定义
+ */
+int ConfigManager::ReadCameraConfig(CameraConfigType_t &config)
+{
+    int ret = FW_SUCCESS;
+
+    std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + CAMERA_CONFIG_PATH;
+    std::ifstream file(filePath);
+    json json;
+    
+    try {
+
+        do {
+            if (!file.is_open()) {
+                FWLOG_ERROR("Cannot open camera config file:%s", filePath.c_str());
+                ret = FW_ERROR;
+                break;
+            }
+
+            file >> json;
+
+            for (size_t i = 0; i < ARRAY_SIZE(config.camera); i++) {
+                std::string key = "Camera" + std::to_string(i + 1);
+                config.camera[i].cameraVersion = json[key]["CameraVersion"];
+                config.camera[i].cameraSerial  = json[key]["CameraSerial"];
+                config.camera[i].triggerMode   = json[key]["CameraTriggerMode"];
+                config.camera[i].expTime       = json[key]["CameraExpTime"];
+                config.camera[i].workMode      = json[key]["CameraPhotoMode"];
+            }
+
+            config.extTriggerSelect      = json.value("ExtTriggerCycleSelect", CAMERA_EXT_TRIGGER_FIXED_PARAM);
+
+#if CONFIG_MANAGER_DEBUG_EN
+
+            for (size_t i = 0; i < ARRAY_SIZE(config.camera); i++) {
+                FWLOG_INFO("Camera %zu: version(%s) serial(%s) triggerMode(%d) expTime(%d) photoMode(%d)", i, config.camera[i].cameraVersion.c_str(), \
+                            config.camera[i].cameraSerial.c_str(), config.camera[i].triggerMode, config.camera[i].expTime, config.camera[i].workMode);
+            }
+            FWLOG_INFO("extTriggerCycleSelect(%d)", config.extTriggerSelect);
+#endif
+
+        } while (0);
+
+    } catch(const std::exception& e) {
+        FWLOG_ERROR("Nlohmann::json: parse %s json file failed, throw exception %s", filePath.c_str(), e.what());
+        ret = FW_ERROR;
+    }
+
+    if (file.is_open()) {
+        file.close();
+    }
+
+    return ret;
+}
+
+/**
+ * @brief 写入相机配置信息
+ * @param [in] config: 待写入的配置信息
+ * @return 参考app_config.h错误码定义
+ */
+int ConfigManager::WriteCameraConfig(const CameraConfigType_t &config)
+{
+    int ret = FW_SUCCESS;
+
+    std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + CAMERA_CONFIG_PATH;
+    std::ofstream outFile(filePath);
+    json json;
+    
+    try {
+
+        do {
+
+            for (size_t i = 0; i < ARRAY_SIZE(config.camera); i++) {
+                std::string key = "Camera" + std::to_string(i + 1);
+                json[key]["CameraVersion"]      = config.camera[i].cameraVersion;
+                json[key]["CameraSerial"]       = config.camera[i].cameraSerial;
+                json[key]["CameraTriggerMode"]  = config.camera[i].triggerMode;
+                json[key]["CameraExpTime"]      = config.camera[i].expTime;
+                json[key]["CameraPhotoMode"]    = config.camera[i].workMode;
+            }
+
+            json["ExtTriggerCycleSelect"] = config.extTriggerSelect;
+
+            if (!outFile.is_open()) {
+                FWLOG_ERROR("Cannot open camera config file for writing: %s", filePath.c_str());
+                ret = FW_ERROR;
+                break;
+            }
+
+            outFile << json.dump(4);
+
+        } while (0);
+
+    } catch(const std::exception& e) {
+        FWLOG_ERROR("Nlohmann::json: write %s json file failed, throw exception %s", filePath.c_str(), e.what());
+        ret = FW_ERROR;
+    }
+
+    if (outFile.is_open()) {
+        outFile.close();
+    }
+
+    return ret;
+}

@@ -1,0 +1,60 @@
+{
+    "Camera1": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera2": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera3": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera4": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera5": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera6": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera7": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+    "Camera8": {
+        "CameraVersion": "",
+        "CameraSerial": "",
+        "CameraTriggerMode": 0,
+        "CameraExpTime": 0,
+        "CameraPhotoMode": 0
+    },
+
+    "ExtTriggerCycleSelect": 0
+}

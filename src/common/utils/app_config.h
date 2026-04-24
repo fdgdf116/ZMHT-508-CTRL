@@ -32,6 +32,8 @@
 
 #define NET_CONFIG_FILE_PATH                    "config/NetConfig/NetConfig.json"           /**< 网络配置文件路径 */
 #define KB_FILE_CONFIG_PATH                     "config/CalibConfig/KbCalibFile.json"       /**< KB参数配置文件路径 */
+#define CAMERA_CONFIG_PATH                      "config/SensorConfig/CameraConfig.json"     /**< 相机配置文件路径 */
+
 
 #define FWLOG_ZLOG_CONF_FILE                    "config/OtherConfig/zlog.conf"              /**< zlog配置文件路径 */
 #define FWLOG_FILE_SAVE_NAME                    "fwlog"                                     /**< zlog日志文件名称 */
