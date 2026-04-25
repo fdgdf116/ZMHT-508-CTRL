@@ -10,6 +10,7 @@
 #include "h_fpga.h"
 #include "thread.hpp"
 #include "util.h"
+#include "config_manager.hpp"
 #include "work_manager.hpp"
 #include "x_hardware.h"
 #include "misc_tools.hpp"
@@ -161,7 +162,11 @@ int ComputeDeviceCtrl::Open()
 
             { CTRL_CMD_TELEMETRY,           &ComputeDeviceCtrl::MasterCtrlGetTelemetry },
 
-            { CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL, &ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal }
+            { CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL, &ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal },
+
+            { CTRL_CMD_EXT_TRIGGER_CYCLE_SELECT,  &ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSelect },
+            { CTRL_CMD_EXT_TRIGGER_SET_PARAM,     &ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam },
+            { CTRL_CMD_EXT_TRIGGER_START,         &ComputeDeviceCtrl::MasterCtrlExtTriggerStart }
         };
 
 
@@ -175,6 +180,8 @@ int ComputeDeviceCtrl::Open()
         }
 
         SetDmaInitFpgaReg();
+
+        SetExtTriggerResetFpgaReg();
 
         ret = MasterCtrlGpioInit();
         if (ret != FW_SUCCESS) {
@@ -761,7 +768,6 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
  */
 int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
 {
-#define MASTER_CTRL_FPGA_REG_BASE                  (0xA0010000)     /**< 主控板FPGA寄存器基地址 */
     int ret = FW_SUCCESS;
     uint64_t intf_rstn_reg = 0;
     uint64_t c2c_aresetn_reg = 0;
@@ -817,7 +823,6 @@ int ComputeDeviceCtrl::MasterCtrlResetInterfaceBoard(int interfaceId)
 
         FWLOG_INFO("Master ctrl reset interface %d", interfaceId + 1);
     } while (0);
-#undef MASTER_CTRL_FPGA_REG_BASE
     return ret;
 }
 
@@ -1389,6 +1394,188 @@ void ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal(UpperDataProtocolType_
 }
 
 
+/**
+ * @brief 外触发周期选择回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSelect(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The MasterCtrlExtTriggerCycleSelect callback enter!");
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+    uint8_t cmd = 0;
+    uint32_t value = 0;
+
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+
+    CameraConfigType_t config;
+    int ret = FW_SUCCESS;
+
+    do {    
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerCycleSelect cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        if (cmd != 0x00 && cmd != 0x01) {
+            FWLOG_ERROR("Invalid param, payload [%02x] mast be 0:Auto, 1:Fixed!", cmd);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        ret = ConfigManager::ReadCameraConfig(config);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Can't read camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
+            break;
+        }
+
+        config.extTriggerSelect = (cmd == 0) ? CAMERA_EXT_TRIGGER_AUTO_CALCULATE : CAMERA_EXT_TRIGGER_FIXED_PARAM;
+
+        ret = ConfigManager::WriteCameraConfig(config);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Can't read camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
+            break;
+        }
+
+    } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+}
+
+/**
+ * @brief 外触发周期参数设置回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam(UpperDataProtocolType_t &data, void *userData)
+{
+#define EXT_TRIGGER_CYCLE_PARAM_MIN                 (800)            /**< 外触发周期参数最小值，单位us */
+#define EXT_TRIGGER_CYCLE_PARAM_MAX                 (40 * 1000000)   /**< 外触发周期参数最大值，单位us */
+#define EXT_TRIGGER_CYCLE_RATE                      (100)            /**< 外触发周期参数寄存器换算比例 */
+
+    FWLOG_INFO("The MasterCtrlExtTriggerCycleSetParam callback enter!");
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+
+    uint32_t cmd = 0;
+    uint32_t value = 0;
+
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+
+    uint32_t ppsCyc = 0;
+    uint32_t ppsNCyc = 0;
+
+    do {
+
+        try {
+            cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
+        } catch(...) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerCycleSetParam cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+
+        if (cmd < EXT_TRIGGER_CYCLE_PARAM_MIN || cmd > EXT_TRIGGER_CYCLE_PARAM_MAX) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerCycleSetParam invalid param, mast [%d - %d]us!", EXT_TRIGGER_CYCLE_PARAM_MIN, EXT_TRIGGER_CYCLE_PARAM_MAX);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        value = cmd * EXT_TRIGGER_CYCLE_RATE;
+
+        ppsCyc = value;
+        ppsNCyc = value / 4;
+
+        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_CYC,   ppsCyc);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_N_CYC, ppsNCyc);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  1);
+        usleep(10 * 1000);
+        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  0);
+
+        FWLOG_INFO("Ext trigger cycle set %d us", cmd);
+    } while (0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+}
+
+
+/**
+ * @brief 外触发启动设置回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlExtTriggerStart(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The MasterCtrlExtTriggerStart callback enter!");
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+
+    uint32_t cmd = 0;
+    int ret = FW_SUCCESS;
+    bool hasInternalTrigger = false;
+
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    CameraConfigType_t config;
+
+
+    do {
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerStart cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+
+        if (cmd != 0 && cmd != 1) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerStart invalid param, mast 0:start, 1:stop!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+
+        ret = ConfigManager::ReadCameraConfig(config);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Can't read camera config failed!");
+            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
+            break;
+        }
+
+        
+        for (size_t i = 0; i < ARRAY_SIZE(config.camera); i++) {
+            if (config.camera[i].triggerMode == CAMERA_TRIGGER_INTERNAL) {
+                hasInternalTrigger = true;
+                break;
+            }
+        }
+
+        if (cmd == 0 && hasInternalTrigger) {
+            FWLOG_ERROR("Start Ext trigger failed, Now camera list has internal trigger mode!");
+            errCode = CMD_RESPONSE_EXT_TRIGGER_HAS_INTERNAL;
+            break;
+        }
+
+        if (cmd == 0) {
+            DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_EN,   1);
+        } else {
+            DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_EN,   0);
+        }
+
+        FWLOG_INFO("Master ctrl ext trigger %s success", cmd ? "stop" : "start");
+
+    } while (0);
+
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode); 
+}
+
+
+
 int ComputeDeviceCtrl::GetRegistersInPath(const std::string xmlPath, const std::string& base_path)
 {
     HardwareXml x_hw(xmlPath.c_str());
@@ -1526,3 +1713,16 @@ void ComputeDeviceCtrl::SetDmaStopFpgaReg()
     FWLOG_INFO("StartSystem mod_seq_1 Success regCnt = %d",regCnt);
 
 }
+
+
+/**
+ * @brief 设置FPGA寄存器 外触发复位
+ */
+void ComputeDeviceCtrl::SetExtTriggerResetFpgaReg()
+{
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_RSTN,  1);
+    usleep(10 * 1000);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_RSTN,  0);
+    FWLOG_INFO("Set ext trigger reset reg success.");
+}
+

@@ -37,6 +37,13 @@
 
 #define MASTER_CTRL_DMA_UNIT_SIZE                         (0x400000)                /**< DMA ringbuf块大小 */
 
+#define MASTER_CTRL_FPGA_REG_BASE                         (0xA0010000)              /**< 主控板FPGA系统控制寄存器基地址 */
+#define MASTER_CTRL_FPGA_REG_PPS_RSTN                     (MASTER_CTRL_FPGA_REG_BASE + ((0x60) * 4))    /**< 主控板PPS复位寄存器地址 */
+#define MASTER_CTRL_FPGA_REG_PPS_N_CYC                    (MASTER_CTRL_FPGA_REG_BASE + ((0x61) * 4))    /**< 主控板PPS脉冲宽度寄存器地址 */
+#define MASTER_CTRL_FPGA_REG_PPS_CYC                      (MASTER_CTRL_FPGA_REG_BASE + ((0x62) * 4))    /**< 主控板PPS脉冲周期寄存器地址 */
+#define MASTER_CTRL_FPGA_REG_PPS_FLAG                     (MASTER_CTRL_FPGA_REG_BASE + ((0x63) * 4))    /**< 主控板PPS参数设置标志寄存器地址 */
+#define MASTER_CTRL_FPGA_REG_PPS_EN                       (MASTER_CTRL_FPGA_REG_BASE + ((0x64) * 4))    /**< 主控板PPS脉冲使能寄存器地址 */
+
 
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
@@ -264,6 +271,25 @@ private:
      */
     static void MasterCtrlSaveTemperatureAbnormal(UpperDataProtocolType_t &data, void *userData);
 
+    /**
+     * @brief 外触发周期选择回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlExtTriggerCycleSelect(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 外触发周期参数设置回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlExtTriggerCycleSetParam(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 外触发启动设置回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlExtTriggerStart(UpperDataProtocolType_t &data, void *userData);
+    
+
 
     static int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
 
@@ -281,6 +307,11 @@ private:
      * @brief 设置FPGA寄存器 停止DMA传输
      */
     void SetDmaStopFpgaReg();
+
+    /**
+     * @brief 设置FPGA寄存器 外触发复位
+     */
+    void SetExtTriggerResetFpgaReg();
 
 private:
 

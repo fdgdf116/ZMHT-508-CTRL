@@ -109,6 +109,10 @@ typedef enum MasterCtrlCMDIdType_e {
 
     CTRL_CMD_SAVE_TEMPERATURE_REPORT = 0x0300,  /**< 存储板温度异常上报 */
 
+    CTRL_CMD_EXT_TRIGGER_CYCLE_SELECT = 0x0400, /**< 外触发周期选择 */
+    CTRL_CMD_EXT_TRIGGER_SET_PARAM    = 0x0401, /**< 外触发周期参数设置 */
+    CTRL_CMD_EXT_TRIGGER_START        = 0x0402, /**< 外触发启动 */
+
     CTRL_CMD_TELEMETRY          = 0x1111,       /**< 获取遥测 */
 
     /* 内部命令，用于主控板workmanager内部转发 */

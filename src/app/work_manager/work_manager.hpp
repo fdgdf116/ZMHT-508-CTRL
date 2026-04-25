@@ -60,6 +60,7 @@ typedef enum CMDResponseErrCodeType_e {
     CMD_RESPONSE_MASTER_COMPRESS_DOWN_REPEAT_START, /**< 主控板压缩下传重复启动 */
     CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED,        /**< 相机配置文件访问失败 */
     CMD_RESPONSE_CAMERA_TRIGGER_DIFFERENT,          /**< 相机触发模式不一致 */
+    CMD_RESPONSE_EXT_TRIGGER_HAS_INTERNAL,          /**< 相机外触发启动失败,相机存在内触发模式 */
 
 
     /* Max Value 255 */
