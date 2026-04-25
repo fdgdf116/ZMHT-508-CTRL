@@ -120,6 +120,17 @@ typedef enum MasterCtrlCMDIdType_e {
 
 }MasterCtrlCMDIdType_e; 
 
+
+/**
+ * @brief 主控板POS数据ID枚举
+ */
+typedef enum MasterCtrlPosDataIdType_e {
+
+    /* 内部命令，用于主控板workmanager内部转发 */
+    CTRL_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,       /**< POS gnss格式数据发送 */
+}MasterCtrlPosDataIdType_e;
+
+
 /**
  * @brief 接口板指令ID枚举
  */

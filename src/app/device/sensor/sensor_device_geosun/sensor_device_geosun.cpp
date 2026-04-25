@@ -351,6 +351,14 @@ void SensorDeviceGeosun::GeosunDataParseThread(void)
                 WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
             }
             
+            // 把GNSS数据路由给主控板一份,用于计算外触发行周期参数
+            if (mesType == GEOSUN_MES_TYPE_GNSS_FORMAT) {
+                protocolData.frame = needframe;
+                
+                protocolData.devId = DEVICE_ID_MASTER_CTRL;
+                WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_DATA);
+            }
+
         }
 
 

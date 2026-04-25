@@ -6,6 +6,7 @@
  */
 
 #include "compute_device_ctrl.hpp"
+#include "sensor_device_geosun.hpp"
 #include "duart.h"
 #include "h_fpga.h"
 #include "thread.hpp"
@@ -29,6 +30,8 @@
  */
 ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
                                         MasterCtrlThreadQuite_(true),
+                                        MasterCtrlPosThread_(nullptr),
+                                        MasterCtrlPosThreadQuite_(true),
                                         MasterCtrlDma0RecvThread_(nullptr),
                                         MasterCtrlDma0RecvThreadQuite_(true),
                                         MasterCtrlDma1RecvThread_(nullptr),
@@ -51,6 +54,12 @@ ComputeDeviceCtrl::ComputeDeviceCtrl() : MasterCtrlThread_(nullptr),
     if (!dataQueue_) {
         FWLOG_ERROR("dataQueue_ make failed!");
     }
+
+    posQueue_ = std::make_unique<BlockQueue<UpperDataProtocolType_t>>(MASTER_CTRL_PRO_POS_DATA_QUEUE_SIZE);
+    if (!posQueue_) {
+        FWLOG_ERROR("posQueue_ make failed!");
+    }
+
 
     /* -------- DMA0 ------- */
     masterCtrlDma0_.dmaHandle = std::make_unique<hardware::Sgdma>(0, hardware::Sgdma::S2MM);
@@ -169,6 +178,10 @@ int ComputeDeviceCtrl::Open()
             { CTRL_CMD_EXT_TRIGGER_START,         &ComputeDeviceCtrl::MasterCtrlExtTriggerStart }
         };
 
+        masterCtrlPosMap_ = {
+            { CTRL_CMD_MES_GNSS_FORMAT_SEND,      &ComputeDeviceCtrl::MasterCtrlPosGnssSend }
+        };
+
 
         MasterCtrlThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlThread, this));
         if (!MasterCtrlThread_) {
@@ -178,6 +191,16 @@ int ComputeDeviceCtrl::Open()
         } else {
             MasterCtrlThreadQuite_ = false;
         }
+
+        MasterCtrlPosThread_ = new std::thread(std::bind(&ComputeDeviceCtrl::MasterCtrlPosThread, this));
+        if (!MasterCtrlPosThread_) {
+            FWLOG_ERROR("Thread MasterCtrlPosThread create failed!");
+            ret = FW_ERROR;
+            break;
+        } else {
+            MasterCtrlPosThreadQuite_ = false;
+        }
+
 
         SetDmaInitFpgaReg();
 
@@ -217,10 +240,12 @@ int ComputeDeviceCtrl::Open()
 int ComputeDeviceCtrl::Close()
 {
     MasterCtrlThreadQuite_ = true;
+    MasterCtrlPosThreadQuite_ = true;
     MasterCtrlDma0RecvThreadQuite_ = true;
     MasterCtrlDma1RecvThreadQuite_ = true;
     MasterCtrlDma2RecvThreadQuite_ = true;
     DestoryThread(MasterCtrlThread_);
+    DestoryThread(MasterCtrlPosThread_);
     DestoryThread(MasterCtrlDma0RecvThread_);
     DestoryThread(MasterCtrlDma1RecvThread_);
     DestoryThread(MasterCtrlDma2RecvThread_);
@@ -290,6 +315,37 @@ int ComputeDeviceCtrl::SetProtocolData(UpperDataProtocolType_t &data)
     return ret;
 }
 
+/**
+ * @brief 写入协议POS数据
+ * @param [in] data: 协议数据
+ * @return 参考app_config.h错误码定义
+ */
+int ComputeDeviceCtrl::SetProtocolDataPos(UpperDataProtocolType_t &data)
+{
+    int ret = FW_SUCCESS;
+
+    do {
+
+        if (!posQueue_) {
+            FWLOG_ERROR("The posQueue_ is nullptr!");
+            ret = FW_ERROR;
+            break;
+        }
+
+        if (posQueue_->full()) {
+            UpperDataProtocolType_t tmpData;
+            posQueue_->wait(tmpData);
+            FWLOG_WARN("The posQueue_ is overflow!");
+        }
+
+        posQueue_->push_back(data);
+
+    } while (0);
+
+    return ret;
+}
+
+
 
 /**
  * @brief 主控板线程
@@ -337,6 +393,63 @@ void ComputeDeviceCtrl::MasterCtrlThread(void)
             continue;
         }
 
+    }
+}
+
+
+
+/**
+ * @brief 主控板POS数据线程
+ */
+void ComputeDeviceCtrl::MasterCtrlPosThread(void)
+{
+    bool res = false;
+    UpperDataProtocolType_t protocolData = {0};
+
+    while (!MasterCtrlPosThread_) {   
+
+        /* 等待投递数据 */
+        res = posQueue_->wait_for(protocolData, 200);
+        if (!res) {
+            continue;
+        }
+
+        /* 根据命令ID执行对应回调函数 */
+        auto it = masterCtrlPosMap_.find((MasterCtrlPosDataIdType_e)protocolData.cmdId);
+        if(it != masterCtrlPosMap_.end()){
+            MasterCtrlCallback function = it->second;
+            if(function != NULL){
+
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+                FWLOG_INFO("Head    :%04X", protocolData.head);
+                FWLOG_INFO("Count   :%04X", protocolData.count);
+                FWLOG_INFO("Len     :%02X", protocolData.len);
+                FWLOG_INFO("DevId   :%02X", protocolData.devId);
+                FWLOG_INFO("CmdId   :%04X", protocolData.cmdId);
+                FWLOG_INFO("CheckSum:%02X", protocolData.checkSum);
+                FWLOG_INFO_HEX((char *)protocolData.frame.data(), protocolData.frame.size());
+#endif
+
+                function(protocolData, this);
+            } else {
+                FWLOG_ERROR("The %04X cmd callback function is nullptr!", protocolData.cmdId);
+#if 0
+                /**
+                 * @note POS数据作为内部转发的数据，不需要回复上位机
+                 */
+                WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
+#endif
+                continue;
+            }
+
+        } else {
+           
+            FWLOG_ERROR("Can't find %04X match callback functin!", protocolData.cmdId);
+#if 0
+            WorkManager::GetInstance()->ProcessCMDResponse(protocolData, CMD_RESPONSE_INVALID_CMD);
+#endif
+            continue;
+        }
     }
 }
 
@@ -1453,8 +1566,6 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSelect(UpperDataProtocolType_t 
  */
 void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam(UpperDataProtocolType_t &data, void *userData)
 {
-#define EXT_TRIGGER_CYCLE_PARAM_MIN                 (800)            /**< 外触发周期参数最小值，单位us */
-#define EXT_TRIGGER_CYCLE_PARAM_MAX                 (40 * 1000000)   /**< 外触发周期参数最大值，单位us */
 #define EXT_TRIGGER_CYCLE_RATE                      (100)            /**< 外触发周期参数寄存器换算比例 */
 
     FWLOG_INFO("The MasterCtrlExtTriggerCycleSetParam callback enter!");
@@ -1491,11 +1602,7 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam(UpperDataProtocolType_
         ppsCyc = value;
         ppsNCyc = value / 4;
 
-        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_CYC,   ppsCyc);
-        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_N_CYC, ppsNCyc);
-        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  1);
-        usleep(10 * 1000);
-        DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  0);
+        computeCtrl->SetExtTriggerParamFpgaReg(ppsCyc, ppsNCyc);
 
         FWLOG_INFO("Ext trigger cycle set %d us", cmd);
     } while (0);
@@ -1572,6 +1679,86 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerStart(UpperDataProtocolType_t &data,
     } while (0);
 
     WorkManager::GetInstance()->ProcessCMDResponse(data, errCode); 
+}
+
+
+/**
+ * @brief POS-GNSS数据发送回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlPosGnssSend(UpperDataProtocolType_t &data, void *userData)
+{
+    ComputeDeviceCtrl *computeMasterCtrl = (ComputeDeviceCtrl *)userData;
+
+    if (!computeMasterCtrl) return;
+
+    if (data.frame.size() < sizeof(GensunGnssFormatNeedDataType_t)) {
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+        FWLOG_ERROR("MasterCtrlPosGnssSend frame too small: %zu", data.frame.size());
+#endif
+        return;
+    }
+
+
+    GensunGnssFormatNeedDataType_t Gnssdata{};
+    try {
+        std::memcpy(&Gnssdata, data.frame.data(), sizeof(Gnssdata));
+    } catch(...) {
+        FWLOG_ERROR("The MasterCtrlPosGnssSend data parse failed!");
+        return;
+    }
+
+
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+    FWLOG_INFO("MasterCtrlPosGnssSend:");
+    FWLOG_INFO("BLH      [%.6f %.6f %.6f]", Gnssdata.BLH[0], Gnssdata.BLH[1], Gnssdata.BLH[2]);
+    FWLOG_INFO("deltaENH [%.6f %.6f %.6f]", Gnssdata.deltaENH[0], Gnssdata.deltaENH[1], Gnssdata.deltaENH[2]);
+    FWLOG_INFO("VENH     [%.6f %.6f %.6f]", Gnssdata.VENH[0], Gnssdata.VENH[1], Gnssdata.VENH[2]);
+    FWLOG_INFO("deltaVENH[%.6f %.6f %.6f]", Gnssdata.deltaVENH[0], Gnssdata.deltaVENH[1], Gnssdata.deltaVENH[2]);
+    FWLOG_INFO("quality  [%d]", Gnssdata.quality);
+#endif
+
+    CameraConfigType_t config;
+    int ret = ConfigManager::ReadCameraConfig(config);
+    if (ret != FW_SUCCESS) {
+        FWLOG_ERROR("Read camera config failed!");
+        return;
+    }
+
+    bool hasInternalTrigger = false;
+
+    for (size_t i = 0; i < ARRAY_SIZE(config.camera); i++) {
+        if (config.camera[i].triggerMode == CAMERA_TRIGGER_INTERNAL) {
+            hasInternalTrigger = true;
+            break;
+        }
+    }
+
+    // 所有相机都是外触发，并且外触发是自动计算
+    if (hasInternalTrigger == false && config.extTriggerSelect == CAMERA_EXT_TRIGGER_AUTO_CALCULATE) {
+ 
+        const double pixelSize = 5.5 * 1e-6;    // 像元尺寸 5.5um
+        const double focalLength = 61 * 1e-3;   // 焦距 61mm
+
+        /**
+         * @todo: 速度和高度需要从POS中获取，如何转换需要郑老师给出
+         */
+        double velocity = 10;                   // 速度 m/s 
+        double height = 10;                     // 高度m
+
+        double integrationTime  = (height * pixelSize) / (velocity * focalLength);
+        uint32_t integrationTimeUs = integrationTime * 1000000;
+
+        if (integrationTimeUs < EXT_TRIGGER_CYCLE_PARAM_MIN || integrationTimeUs > EXT_TRIGGER_CYCLE_PARAM_MAX) {
+            FWLOG_ERROR("The MasterCtrlPosGnssSend invalid value(%d), mast [%d - %d]us!", integrationTimeUs, EXT_TRIGGER_CYCLE_PARAM_MIN, EXT_TRIGGER_CYCLE_PARAM_MAX);
+            return ;
+        }
+
+        uint32_t ppsCyc = integrationTimeUs;
+        uint32_t ppsNCyc = integrationTimeUs / 4;
+
+        computeMasterCtrl->SetExtTriggerParamFpgaReg(ppsCyc, ppsNCyc);
+    }
 }
 
 
@@ -1724,5 +1911,20 @@ void ComputeDeviceCtrl::SetExtTriggerResetFpgaReg()
     usleep(10 * 1000);
     DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_RSTN,  0);
     FWLOG_INFO("Set ext trigger reset reg success.");
+}
+
+
+/**
+ * @brief 设置FPGA寄存器 外触发参数
+ * @param [in] ppsCyc: 外触发脉冲周期，单位us
+ * @param [in] ppsNCyc: 外触发脉冲宽度，单位us
+ */
+void ComputeDeviceCtrl::SetExtTriggerParamFpgaReg(uint32_t ppsCyc, uint32_t ppsNCyc)
+{
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_CYC,   ppsCyc);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_N_CYC, ppsNCyc);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  1);
+    usleep(10 * 1000);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  0);
 }
 

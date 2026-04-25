@@ -370,6 +370,12 @@ void WorkManager::WorkManagerDATARecvThread(void)
         FWLOG_ERROR("Upper device ptr is null, please check Upper open!");
         workManagerDATARecvQuite_ = true;
     }
+
+    if (!deviceHandle_.CtrlPtr) {
+        FWLOG_ERROR("Ctrl device ptr is null, please check Ctrl open!");
+        workManagerCMDRecvQuite_ = true;
+    }
+
     if (!deviceHandle_.InterfacePtr1) {
         FWLOG_ERROR("Interface1 device ptr is null, please check Interface1 open!");
         workManagerDATARecvQuite_ = true;
@@ -387,6 +393,7 @@ void WorkManager::WorkManagerDATARecvThread(void)
 
 
     auto upperDevice = std::dynamic_pointer_cast<CommDeviceUpper>(deviceHandle_.UpperPtr);
+    auto ctrlDevice = std::dynamic_pointer_cast<ComputeDeviceCtrl>(deviceHandle_.CtrlPtr);
     auto interface1Device = std::dynamic_pointer_cast<ComputeDeviceInterface>(deviceHandle_.InterfacePtr1);
     auto interface2Device = std::dynamic_pointer_cast<ComputeDeviceInterface>(deviceHandle_.InterfacePtr2);
     auto interface3Device = std::dynamic_pointer_cast<ComputeDeviceInterface>(deviceHandle_.InterfacePtr3);
@@ -440,6 +447,15 @@ void WorkManager::WorkManagerDATARecvThread(void)
                 if (ret != FW_SUCCESS) {
                     FWLOG_WARN("Interface set protocol pos data failed!");
                 }
+                break;
+            }
+
+            case DeviceIdType_e::DEVICE_ID_MASTER_CTRL: {
+                ret = ctrlDevice->SetProtocolDataPos(tmpData);
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Master ctrl set protocol pos data failed!");
+                }
+
                 break;
             }
 

@@ -24,6 +24,7 @@
 #define COMPUTE_DEVICE_CTRL_DEBUG_EN                      (0)     /**<主控板调试打印开关 */
 
 #define MASTER_CTRL_PRO_DATA_QUEUE_SIZE                   (10)    /**< 主控协议数据处理队列深度 */     
+#define MASTER_CTRL_PRO_POS_DATA_QUEUE_SIZE               (3 * 1024)   /**< 主控协议pos数据处理队列深度 */
 
 
 #define MASTER_CTRL_DMA_BASE                              (0x0400000000)            /**< DMA缓冲区物理地址基地址 */
@@ -44,6 +45,8 @@
 #define MASTER_CTRL_FPGA_REG_PPS_FLAG                     (MASTER_CTRL_FPGA_REG_BASE + ((0x63) * 4))    /**< 主控板PPS参数设置标志寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_EN                       (MASTER_CTRL_FPGA_REG_BASE + ((0x64) * 4))    /**< 主控板PPS脉冲使能寄存器地址 */
 
+#define EXT_TRIGGER_CYCLE_PARAM_MIN                       (800)            /**< 外触发周期参数最小值，单位us */
+#define EXT_TRIGGER_CYCLE_PARAM_MAX                       (40 * 1000000)   /**< 外触发周期参数最大值，单位us */
 
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
@@ -177,12 +180,26 @@ public:
      */
     int SetProtocolData(UpperDataProtocolType_t &data);
 
+
+    /**
+     * @brief 写入协议POS数据
+     * @param [in] data: 协议数据
+     * @return 参考app_config.h错误码定义
+     */
+    int SetProtocolDataPos(UpperDataProtocolType_t &data);
+
 private:
 
     /**
      * @brief 主控板线程
      */
     void MasterCtrlThread(void);
+
+
+    /**
+     * @brief 主控板POS数据线程
+     */
+    void MasterCtrlPosThread(void);
 
     /**
      * @brief 主控板DMA0接收线程
@@ -291,6 +308,13 @@ private:
     
 
 
+    /**
+     * @brief POS-GNSS数据发送回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlPosGnssSend(UpperDataProtocolType_t &data, void *userData);
+
+    
     static int GetRegistersInPath(const std::string xmlPath, const std::string& base_path);
 
     /**
@@ -312,11 +336,21 @@ private:
      * @brief 设置FPGA寄存器 外触发复位
      */
     void SetExtTriggerResetFpgaReg();
+    
+    /**
+     * @brief 设置FPGA寄存器 外触发参数
+     * @param [in] ppsCyc: 外触发脉冲周期
+     * @param [in] ppsNCyc: 外触发脉冲宽度
+     */
+    void SetExtTriggerParamFpgaReg(uint32_t ppsCyc, uint32_t ppsNCyc);
 
 private:
 
     std::thread *MasterCtrlThread_;        /**< 主控板线程句柄 */
     std::atomic<bool> MasterCtrlThreadQuite_;           /**< 主控板线程退出标志 */
+
+    std::thread *MasterCtrlPosThread_;                      /**< 主控板POS数据线程句柄 */
+    std::atomic<bool> MasterCtrlPosThreadQuite_;            /**< 主控板POS数据线程退出标志 */
 
     std::thread *MasterCtrlDma0RecvThread_;                 /**< 主控板DMA0接收线程句柄 */ 
     std::atomic<bool> MasterCtrlDma0RecvThreadQuite_;       /**< 主控板DMA0接收线程退出标志 */
@@ -330,8 +364,10 @@ private:
     MasterCtrlTelemetryType_t telemetryData;    /**< 主控板遥测数据 */
 
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
+    std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    posQueue_;    /**< 协议POS数据投递队列 */
 
     std::map<MasterCtrlCMDIdType_e, MasterCtrlCallback> masterCtrlMap_; /**< 主控回调函数表 */
+    std::map<MasterCtrlPosDataIdType_e, MasterCtrlCallback> masterCtrlPosMap_; /**< 主控POS数据回调函数表 */
 
 
     MasterCtrlDmaTpye_t masterCtrlDma0_;
