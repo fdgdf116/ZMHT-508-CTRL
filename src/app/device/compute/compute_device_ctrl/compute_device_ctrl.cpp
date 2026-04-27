@@ -406,7 +406,7 @@ void ComputeDeviceCtrl::MasterCtrlPosThread(void)
     bool res = false;
     UpperDataProtocolType_t protocolData = {0};
 
-    while (!MasterCtrlPosThread_) {   
+    while (!MasterCtrlPosThreadQuite_) {   
 
         /* 等待投递数据 */
         res = posQueue_->wait_for(protocolData, 200);
@@ -1907,9 +1907,9 @@ void ComputeDeviceCtrl::SetDmaStopFpgaReg()
  */
 void ComputeDeviceCtrl::SetExtTriggerResetFpgaReg()
 {
-    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_RSTN,  1);
-    usleep(10 * 1000);
     DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_RSTN,  0);
+    usleep(10 * 1000);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_RSTN,  1);
     FWLOG_INFO("Set ext trigger reset reg success.");
 }
 
