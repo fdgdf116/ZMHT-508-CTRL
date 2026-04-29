@@ -106,6 +106,8 @@ typedef struct MasterCtrlGpioCtrlListType_t {
     std::unique_ptr<ZynqGpioCtrl>  corrective_dev_power;    /**< 矫正仪器电源 */        
     std::unique_ptr<ZynqGpioCtrl>  pos_power;               /**< POS电源 */
 
+    std::unique_ptr<ZynqGpioCtrl>  adc_power;               /**< ADC芯片电源 */
+
 }MasterCtrlGpioCtrlListType_t;
 
 /**

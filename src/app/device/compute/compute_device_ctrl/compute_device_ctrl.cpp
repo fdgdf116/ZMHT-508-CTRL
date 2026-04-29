@@ -868,6 +868,16 @@ int ComputeDeviceCtrl::MasterCtrlGpioInit(void)
             break;
         }
         
+        // 16. ADC芯片电源
+        info.gpio_offset_id = 33;
+        info.gpio_fun_name = "ADC power";
+        info.gpio_out_def_value = 1;
+        ret = MasterCtrlZynqGpioInit(info, masterCtrlGpioList_.adc_power);
+        if (ret != FW_SUCCESS) {
+            break;
+        }
+        
+        
         FWLOG_INFO("All master control GPIOs initialized successfully");
         
     } while (0);
