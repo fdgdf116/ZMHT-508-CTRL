@@ -39,11 +39,27 @@
 #define MASTER_CTRL_DMA_UNIT_SIZE                         (0x400000)                /**< DMA ringbuf块大小 */
 
 #define MASTER_CTRL_FPGA_REG_BASE                         (0xA0010000)              /**< 主控板FPGA系统控制寄存器基地址 */
+#define MASTER_CTRL_FPGA_REG_SPI_EN                       (MASTER_CTRL_FPGA_REG_BASE + ((0x56) * 4))    /**< 主控板电源SPI使能寄存器地址 */
+#define MASTER_CTRL_FPGA_REG_SPI_RSTN                     (MASTER_CTRL_FPGA_REG_BASE + ((0x57) * 4))    /**< 主控板电源SPI复位寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_RSTN                     (MASTER_CTRL_FPGA_REG_BASE + ((0x60) * 4))    /**< 主控板PPS复位寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_N_CYC                    (MASTER_CTRL_FPGA_REG_BASE + ((0x61) * 4))    /**< 主控板PPS脉冲宽度寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_CYC                      (MASTER_CTRL_FPGA_REG_BASE + ((0x62) * 4))    /**< 主控板PPS脉冲周期寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_FLAG                     (MASTER_CTRL_FPGA_REG_BASE + ((0x63) * 4))    /**< 主控板PPS参数设置标志寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_EN                       (MASTER_CTRL_FPGA_REG_BASE + ((0x64) * 4))    /**< 主控板PPS脉冲使能寄存器地址 */
+
+
+#define MASTER_CTRL_FPGA_POWER_REG_BASE                   (0x0500000000)            /**< 主控板FPGA电源寄存器基地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_1               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x00) * 4))  /**< 主控板相机1电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_2               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x01) * 4))  /**< 主控板相机2电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_3               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x02) * 4))  /**< 主控板相机3电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_4               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x03) * 4))  /**< 主控板相机4电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_5               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x04) * 4))  /**< 主控板相机5电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_6               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x05) * 4))  /**< 主控板相机6电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_7               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x06) * 4))  /**< 主控板相机7电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CAMERA_8               (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x07) * 4))  /**< 主控板相机8电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_CORRECTIVE             (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x08) * 4))  /**< 主控板矫正仪电源ADC地址 */
+#define MASTER_CTRL_FPGA_POWER_REG_P0S                    (MASTER_CTRL_FPGA_POWER_REG_BASE + ((0x09) * 4))  /**< 主控板POS电源ADC地址 */
+
 
 #define EXT_TRIGGER_CYCLE_PARAM_MIN                       (800)            /**< 外触发周期参数最小值，单位us */
 #define EXT_TRIGGER_CYCLE_PARAM_MAX                       (40 * 1000000)   /**< 外触发周期参数最大值，单位us */
@@ -64,6 +80,7 @@ typedef struct MasterCtrlTelemetryType_t {
     uint8_t ai_status;                      /**< AI板上下电状态 */ 
     uint8_t save_temperature_status;        /**< 存储板温度状态，0正常，1异常 */
     uint8_t fan_speed;                      /**< 风扇转速 */
+    uint32_t power_12v_value;               /**< 电源12V电压值, 单位0.1V */
 }MasterCtrlTelemetryType_t;
 
 /**
@@ -103,6 +120,16 @@ typedef struct MasterCtrlDmaTpye_t {
     int unit_size;                                      /**< 缓冲区分块大小 */
     int *virtual_addr = NULL;                           /**< 缓冲区虚拟地址 */
 }MasterCtrlDmaTpye_t;
+
+/**
+ * @brief 主控板电源电压结构体
+ */
+typedef struct MasterCtrlPowerBoardType_t {
+    float camear_power_voltage[8];                      /**< 8路相机电源电压 */
+    float corrective_power_voltage;                     /**< 矫正仪电源电压 */
+    float pos_power_voltage;                            /**< POS电源电压 */
+} MasterCtrlPowerBoardType_t;
+
 
 /**
  * @brief 主控板压缩下传状态枚举
@@ -281,6 +308,12 @@ private:
      */
     static void MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, void *userData);
 
+    /**
+     * @brief 获取相机遥测回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlGetTelemetryCamera(UpperDataProtocolType_t &data, void *userData);
+
     
     /**
      * @brief 存储板温度异常回调
@@ -336,6 +369,12 @@ private:
      * @brief 设置FPGA寄存器 外触发复位
      */
     void SetExtTriggerResetFpgaReg();
+
+    /**
+     * @brief 设置FPGA寄存器 ADC电源Spi复位
+     */
+    void SetPowerAdcSpiResetFpgaReg();
+
     
     /**
      * @brief 设置FPGA寄存器 外触发参数
@@ -343,6 +382,12 @@ private:
      * @param [in] ppsNCyc: 外触发脉冲宽度
      */
     void SetExtTriggerParamFpgaReg(uint32_t ppsCyc, uint32_t ppsNCyc);
+
+    /**
+     * @brief 获取电源板电压
+     * @param [out] volValue: 获取的电压值
+     */
+    void GetPowerBoardVoltage(MasterCtrlPowerBoardType_t &volValue);
 
 private:
 

@@ -49,7 +49,7 @@ inline uint32_t DevmemRead(uint64_t address)
     char buffer[128];
     uint32_t result = 0;
     
-    snprintf(cmd, sizeof(cmd), "devmem 0x%016X 32", address);
+    snprintf(cmd, sizeof(cmd), "devmem 0x%016" PRIX64 " 32", address);
 #if DEVMEM_PRINT_DEBUG
     FWLOG_INFO("Devmem Read cmd:%s", cmd);
 #endif

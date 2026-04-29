@@ -170,6 +170,7 @@ int ComputeDeviceCtrl::Open()
             { CTRL_CMD_CAMERA_8,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
 
             { CTRL_CMD_TELEMETRY,           &ComputeDeviceCtrl::MasterCtrlGetTelemetry },
+            { CTRL_CMD_TELEMETRY_CAMERA,    &ComputeDeviceCtrl::MasterCtrlGetTelemetryCamera },
 
             { CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL, &ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal },
 
@@ -205,6 +206,8 @@ int ComputeDeviceCtrl::Open()
         SetDmaInitFpgaReg();
 
         SetExtTriggerResetFpgaReg();
+
+        SetPowerAdcSpiResetFpgaReg();
 
         ret = MasterCtrlGpioInit();
         if (ret != FW_SUCCESS) {
@@ -1328,9 +1331,9 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长18字节,去除头2个字节,因此len长度应该是16
+     * @note 遥测数据总长22字节,去除头2个字节,因此len长度应该是20
      */
-    const uint8_t cmdLen = 16;
+    const uint8_t cmdLen = 20;
 
     uint8_t crc = 0;
     int crcOffset = 0;
@@ -1339,10 +1342,16 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
     uint16_t tmp = 0;
+    uint32_t tmp_u32 = 0;
+
+    MasterCtrlPowerBoardType_t powerBoardVoltage = {0};
 
     FWLOG_INFO("The MasterCtrlGetTelemetry callback enter!");
 
     do {
+
+        computeCtrl->GetPowerBoardVoltage(powerBoardVoltage);
+
         MasterCtrlTelemetryType_t telemetry = {
             .crc_status = 0,
             .photo_power_status = computeCtrl->telemetryData.photo_power_status,
@@ -1352,7 +1361,8 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
             .interface3_status = computeCtrl->telemetryData.interface3_status,
             .ai_status = computeCtrl->telemetryData.ai_status,
             .save_temperature_status = computeCtrl->telemetryData.save_temperature_status,
-            .fan_speed = computeCtrl->telemetryData.fan_speed
+            .fan_speed = computeCtrl->telemetryData.fan_speed,
+            .power_12v_value = (uint32_t)(powerBoardVoltage.corrective_power_voltage * 100)
         };
 
         memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
@@ -1395,6 +1405,105 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         pos += sizeof(uint8_t);
         memcpy(telemetryBuf + pos, &telemetry.fan_speed, sizeof(uint8_t));
         pos += sizeof(uint8_t);
+
+        tmp_u32 = ntohl(telemetry.power_12v_value);
+        memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
+        pos += sizeof(uint32_t);
+
+        crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
+        memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        countNum ++;
+
+        telemetryProData.frame.clear();
+        telemetryProData.frame.insert(telemetryProData.frame.end(), telemetryBuf, telemetryBuf + pos);
+
+        /**
+         * @note 这里修改telemetryProData的设备ID为上位机，用于WorkManagerRecvThread能够正确转发
+         *       实际telemetryProData.frame原始数据内设备ID依然是主控板ID
+         */
+        telemetryProData.devId = DEVICE_ID_UPPER;
+
+        /* 数据发送到 WorkManager */
+        WorkManager::GetInstance()->SetProtocolData(telemetryProData, WORK_MANAGER_TYPE_CMD);
+
+    } while (0);
+}
+
+
+/**
+ * @brief 获取相机遥测回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlGetTelemetryCamera(UpperDataProtocolType_t &data, void *userData)
+{
+    unsigned char telemetryBuf[256] = {0};
+    UpperDataProtocolType_t telemetryProData = {0};
+    int pos = 0;
+
+    static uint16_t countNum = 0;
+    uint8_t devId = DEVICE_ID_MASTER_CTRL_CAMERA;
+    /**
+     * @note 遥测数据总长58字节,去除头2个字节,因此len长度应该是6 + 1 +（6 * 8）+ 1 = 56
+     */
+    const uint8_t cmdLen = 56;
+
+    uint8_t crc = 0;
+    int crcOffset = 0;
+
+    const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_TEL);
+
+    ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
+    uint16_t tmp = 0;
+    uint32_t tmp_u32 = 0;
+    CameraConfigType_t config;
+
+    FWLOG_INFO("The MasterCtrlGetTelemetryCamera callback enter!");
+
+    do {
+       
+        int ret = ConfigManager::ReadCameraConfig(config);
+        if (ret != FW_SUCCESS) {
+            FWLOG_ERROR("Can't read camera config failed!");
+            WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+            return;
+        }
+
+        memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
+
+        memcpy(telemetryBuf + pos, &frameHead, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+        
+        crcOffset = pos;
+
+        tmp = ntohs(countNum);
+        memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(telemetryBuf + pos, &cmdLen, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        memcpy(telemetryBuf + pos, &devId, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        tmp = ntohs(data.cmdId);
+        memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
+        pos += sizeof(uint16_t);
+
+        memcpy(telemetryBuf + pos, &config.extTriggerSelect, sizeof(uint8_t));
+        pos += sizeof(uint8_t);
+
+        for (size_t i = 0; i < 8; i++) {
+            memcpy(telemetryBuf + pos, &config.camera[i].triggerMode, sizeof(uint8_t));
+            pos += sizeof(uint8_t);
+            memcpy(telemetryBuf + pos, &config.camera[i].workMode, sizeof(uint8_t));
+            pos += sizeof(uint8_t);
+
+            tmp_u32 = ntohl(config.camera[i].expTime);
+            memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
+            pos += sizeof(uint32_t);
+        }
 
         crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
         memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));
@@ -1915,6 +2024,20 @@ void ComputeDeviceCtrl::SetExtTriggerResetFpgaReg()
 
 
 /**
+ * @brief 设置FPGA寄存器 ADC电源Spi复位
+ */
+void ComputeDeviceCtrl::SetPowerAdcSpiResetFpgaReg()
+{
+    DevmemWrite(MASTER_CTRL_FPGA_REG_SPI_RSTN,  0);
+    usleep(10 * 1000);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_SPI_RSTN,  1);
+    usleep(10 * 1000);
+    DevmemWrite(MASTER_CTRL_FPGA_REG_SPI_EN,  1);
+    FWLOG_INFO("Set power adc spi reset reg success.");
+}
+
+
+/**
  * @brief 设置FPGA寄存器 外触发参数
  * @param [in] ppsCyc: 外触发脉冲周期，单位us
  * @param [in] ppsNCyc: 外触发脉冲宽度，单位us
@@ -1927,4 +2050,46 @@ void ComputeDeviceCtrl::SetExtTriggerParamFpgaReg(uint32_t ppsCyc, uint32_t ppsN
     usleep(10 * 1000);
     DevmemWrite(MASTER_CTRL_FPGA_REG_PPS_FLAG,  0);
 }
+
+
+/**
+ * @brief 获取电源板电压
+ * @param [out] volValue: 获取的电压值
+ */
+void ComputeDeviceCtrl::GetPowerBoardVoltage(MasterCtrlPowerBoardType_t &volValue)
+{
+
+    uint32_t cameraPowerAdc[8] = {0};
+    uint32_t correctivePowerAdc = 0;
+    uint32_t posPowerAdc = 0;
+
+    for (size_t i = 0; i < 8; i++) {
+        uint64_t addr = MASTER_CTRL_FPGA_POWER_REG_BASE + (i * 4);
+        cameraPowerAdc[i] = DevmemRead(addr);
+        usleep(1000);
+    }
+
+    usleep(1000);
+    correctivePowerAdc = DevmemRead(MASTER_CTRL_FPGA_POWER_REG_CORRECTIVE);
+
+    usleep(1000);
+    posPowerAdc = DevmemRead(MASTER_CTRL_FPGA_POWER_REG_P0S);
+
+
+    for (size_t i = 0; i < 8; i++) {
+        volValue.camear_power_voltage[i] = (cameraPowerAdc[i] / 4095.0) * 5 * 3;
+    }
+
+    volValue.corrective_power_voltage = (correctivePowerAdc / 4095.0) * 5 * 3;
+    volValue.pos_power_voltage = (posPowerAdc / 4095.0) * 5 * 3;
+
+#if COMPUTE_DEVICE_CTRL_DEBUG_EN
+    FWLOG_INFO("Get power voltage: (%.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f)V (%.2f %.2f)V", \
+                volValue.camear_power_voltage[0], volValue.camear_power_voltage[1], volValue.camear_power_voltage[2], \
+                volValue.camear_power_voltage[3], volValue.camear_power_voltage[4], volValue.camear_power_voltage[5], \
+                volValue.camear_power_voltage[6], volValue.camear_power_voltage[7], volValue.corrective_power_voltage, \
+                volValue.pos_power_voltage);
+#endif
+}
+
 

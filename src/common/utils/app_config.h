@@ -57,6 +57,8 @@
  */
 typedef enum DeviceIdType_e {
     DEVICE_ID_MASTER_CTRL = 0x00,       /**< 主控板 */
+    DEVICE_ID_MASTER_CTRL_CAMERA = 0x01, /**< 主控板相机，用于独立出来相机遥测 */
+    
     DEVICE_ID_SAVE_BOARD  = 0x10,       /**< 存储板 */
     DEVICE_ID_IF1_BOARD  = 0x20,        /**< 焦面板1 */
     DEVICE_ID_IF2_BOARD  = 0x21,        /**< 焦面板2 */
@@ -114,6 +116,7 @@ typedef enum MasterCtrlCMDIdType_e {
     CTRL_CMD_EXT_TRIGGER_START        = 0x0402, /**< 外触发启动 */
 
     CTRL_CMD_TELEMETRY          = 0x1111,       /**< 获取遥测 */
+    CTRL_CMD_TELEMETRY_CAMERA   = 0x1112,       /**< 获取相机遥测 */
 
     /* 内部命令，用于主控板workmanager内部转发 */
     CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL = 0xF100,       /**< 存储板温度异常 */
