@@ -1038,6 +1038,8 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     uint32_t VfifoFill[9] = {0};
     uint32_t GT_Traffic[7] = {0};
 
+    uint32_t tmp_u32 = 0;
+
     if (computeInterface->powerUpOrDown == false) {
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
         WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED);
@@ -1083,26 +1085,39 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     memcpy(telemetryBuf + pos, &tmp, sizeof(uint16_t));
     pos += sizeof(uint16_t);
 
-    memcpy(telemetryBuf + pos, &CL0_Traffic, sizeof(uint32_t));
+    tmp_u32 = ntohl(CL0_Traffic);
+    memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
     pos += sizeof(uint32_t);
-    memcpy(telemetryBuf + pos, &CL1_Traffic, sizeof(uint32_t));
+
+    tmp_u32 = ntohl(CL1_Traffic);
+    memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
     pos += sizeof(uint32_t);
-    memcpy(telemetryBuf + pos, &CL2_Traffic, sizeof(uint32_t));
+
+    tmp_u32 = ntohl(CL2_Traffic);
+    memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
     pos += sizeof(uint32_t);
-    memcpy(telemetryBuf + pos, &CL0_Status, sizeof(uint32_t));
+
+    tmp_u32 = ntohl(CL0_Status);
+    memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
     pos += sizeof(uint32_t);
-    memcpy(telemetryBuf + pos, &CL1_Status, sizeof(uint32_t));
+
+    tmp_u32 = ntohl(CL1_Status);
+    memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
     pos += sizeof(uint32_t);
-    memcpy(telemetryBuf + pos, &CL2_Status, sizeof(uint32_t));
+
+    tmp_u32 = ntohl(CL2_Status);
+    memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
     pos += sizeof(uint32_t);
 
     for (size_t i = 0; i < sizeof(VfifoFill)/sizeof(VfifoFill[0]); i++) {
-        memcpy(telemetryBuf + pos, &VfifoFill[i], sizeof(uint32_t));
+        tmp_u32 = ntohl(VfifoFill[i]);
+        memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
         pos += sizeof(uint32_t);
     }
 
     for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
-        memcpy(telemetryBuf + pos, &GT_Traffic[i], sizeof(uint32_t));
+        tmp_u32 = ntohl(GT_Traffic[i]);
+        memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
         pos += sizeof(uint32_t);
     }
 
