@@ -98,11 +98,11 @@ ComputeDeviceInterface::~ComputeDeviceInterface()
     status = DEVICE_STATUS_UNKNOW;
 
 
-    if (!system_ctrl_virtual_addr) {
+    if (system_ctrl_virtual_addr) {
         hardware::UnMapAddrPhy2Vir(system_ctrl_virtual_addr, SYSTEM_CTRL_BASE_SIZE);
     }
 
-    if (!pos_data_virtual_addr) {
+    if (pos_data_virtual_addr) {
         hardware::UnMapAddrPhy2Vir(pos_data_virtual_addr, POS_DATA_BASE_SIZE);
     }
     
@@ -1044,21 +1044,22 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
         return ;
     }
 
-    /* 从指定地址中获取接口板遥测数据 */
-    memcpy(&CL0_Traffic, computeInterface->system_ctrl_virtual_addr + 0x140, sizeof(uint32_t));
-    memcpy(&CL1_Traffic, computeInterface->system_ctrl_virtual_addr + 0x144, sizeof(uint32_t));
-    memcpy(&CL2_Traffic, computeInterface->system_ctrl_virtual_addr + 0x148, sizeof(uint32_t));
+    /* 从指定地址中获取接口板遥测数据（按字节偏移访问寄存器） */
+    char *sysCtrlBaseAddr = (char *)computeInterface->system_ctrl_virtual_addr;
+    memcpy(&CL0_Traffic, sysCtrlBaseAddr + 0x140, sizeof(uint32_t));
+    memcpy(&CL1_Traffic, sysCtrlBaseAddr + 0x144, sizeof(uint32_t));
+    memcpy(&CL2_Traffic, sysCtrlBaseAddr + 0x148, sizeof(uint32_t));
 
-    memcpy(&CL0_Status, computeInterface->system_ctrl_virtual_addr + 0x14C, sizeof(uint32_t));
-    memcpy(&CL1_Status, computeInterface->system_ctrl_virtual_addr + 0x150, sizeof(uint32_t));
-    memcpy(&CL2_Status, computeInterface->system_ctrl_virtual_addr + 0x154, sizeof(uint32_t));   
+    memcpy(&CL0_Status, sysCtrlBaseAddr + 0x14C, sizeof(uint32_t));
+    memcpy(&CL1_Status, sysCtrlBaseAddr + 0x150, sizeof(uint32_t));
+    memcpy(&CL2_Status, sysCtrlBaseAddr + 0x154, sizeof(uint32_t));   
 
     for (size_t i = 0; i < sizeof(VfifoFill)/sizeof(VfifoFill[0]); i++) {
-        memcpy(&VfifoFill[i], computeInterface->system_ctrl_virtual_addr + 0x180 + (i * 0x04), sizeof(uint32_t));  
+        memcpy(&VfifoFill[i], sysCtrlBaseAddr + 0x180 + (i * 0x04), sizeof(uint32_t));  
     }
 
     for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
-        memcpy(&GT_Traffic[i], computeInterface->system_ctrl_virtual_addr + ((i + 1) * 0x400) + 0x14, sizeof(uint32_t));
+        memcpy(&GT_Traffic[i], sysCtrlBaseAddr + ((i + 1) * 0x400) + 0x14, sizeof(uint32_t));
     }
 
     /* 组包 */
