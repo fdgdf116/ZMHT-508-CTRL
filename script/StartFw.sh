@@ -29,7 +29,7 @@ StartFW()
     # 终止旧程序
     ${FW_SCP_DIR}/StopFW.sh
 
-    ${FW_BIN_DIR}/prj_508_ctrl &
+    ${FW_BIN_DIR}/prj_508_daemon ${FW_BIN_DIR}/prj_508_ctrl &
 }
 
 
