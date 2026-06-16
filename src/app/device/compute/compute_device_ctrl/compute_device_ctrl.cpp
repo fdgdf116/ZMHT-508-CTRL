@@ -1691,18 +1691,17 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam(UpperDataProtocolType_
 
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
 
-    uint32_t cmd = 0;
+    uint32_t cmdPpsCyc = 0;
+    uint32_t cmdPpsNCyc = 0;
     uint32_t value = 0;
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    uint32_t ppsCyc = 0;
-    uint32_t ppsNCyc = 0;
-
     do {
 
         try {
-            cmd = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
+            cmdPpsCyc = ((uint8_t)data.frame.at(8) << 24) | ((uint8_t)data.frame.at(9) << 16) | ((uint8_t)data.frame.at(10) << 8) | (uint8_t)data.frame.at(11);
+            cmdPpsNCyc = ((uint8_t)data.frame.at(12) << 24) | ((uint8_t)data.frame.at(13) << 16) | ((uint8_t)data.frame.at(14) << 8) | (uint8_t)data.frame.at(15);
         } catch(...) {
             FWLOG_ERROR("The MasterCtrlExtTriggerCycleSetParam cmd parse failed!");
             errCode = CMD_RESPONSE_INVALID_CMD;
@@ -1710,20 +1709,21 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam(UpperDataProtocolType_
         }
 
 
-        if (cmd < EXT_TRIGGER_CYCLE_PARAM_MIN || cmd > EXT_TRIGGER_CYCLE_PARAM_MAX) {
-            FWLOG_ERROR("The MasterCtrlExtTriggerCycleSetParam invalid param, mast [%d - %d]us!", EXT_TRIGGER_CYCLE_PARAM_MIN, EXT_TRIGGER_CYCLE_PARAM_MAX);
+        if (cmdPpsCyc < EXT_TRIGGER_CYCLE_PARAM_MIN || cmdPpsCyc > EXT_TRIGGER_CYCLE_PARAM_MAX) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerCycleSetParam cycle invalid param, mast [%d - %d]us!", EXT_TRIGGER_CYCLE_PARAM_MIN, EXT_TRIGGER_CYCLE_PARAM_MAX);
             errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
 
-        value = cmd * EXT_TRIGGER_CYCLE_RATE;
+        if (cmdPpsNCyc < EXT_TRIGGER_N_CYCLE_PARAM_MIN || cmdPpsNCyc > (cmdPpsCyc - 2)) {
+            FWLOG_ERROR("The MasterCtrlExtTriggerCycleSetParam n cycle invalid param, mast [%d - %d]us!", EXT_TRIGGER_N_CYCLE_PARAM_MIN, cmdPpsCyc - 2);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
 
-        ppsCyc = value;
-        ppsNCyc = value / 4;
+        computeCtrl->SetExtTriggerParamFpgaReg(cmdPpsCyc * EXT_TRIGGER_CYCLE_RATE, cmdPpsNCyc * EXT_TRIGGER_CYCLE_RATE);
 
-        computeCtrl->SetExtTriggerParamFpgaReg(ppsCyc, ppsNCyc);
-
-        FWLOG_INFO("Ext trigger cycle set %d us", cmd);
+        FWLOG_INFO("Ext trigger cycle set cycle[%d] ncycle[%d] us", cmdPpsCyc, cmdPpsNCyc);
     } while (0);
 
     WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);

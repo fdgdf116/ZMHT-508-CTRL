@@ -63,6 +63,7 @@
 
 #define EXT_TRIGGER_CYCLE_PARAM_MIN                       (800)            /**< 外触发周期参数最小值，单位us */
 #define EXT_TRIGGER_CYCLE_PARAM_MAX                       (40 * 1000000)   /**< 外触发周期参数最大值，单位us */
+#define EXT_TRIGGER_N_CYCLE_PARAM_MIN                     (2)              /**< 外触发脉冲宽度最小值，单位us */
 
 
 typedef std::function<void(UpperDataProtocolType_t &, void*)> MasterCtrlCallback;  /**< 主控命令处理回调函数 */
