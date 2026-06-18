@@ -1,0 +1,6 @@
+{
+    "AppProcessPath": "/run/media/mmcblk1p1/master_ctrl/app/bin/prj_508_ctrl",
+    "AppCheckAliveTimeout": 10,
+    "AppContinousRestartSleepTime": 60,
+    "AppContinousRestartMaxCnt": 5
+}

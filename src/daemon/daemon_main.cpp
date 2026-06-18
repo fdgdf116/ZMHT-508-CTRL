@@ -9,14 +9,11 @@
 #include <fcntl.h> 
 #include <sys/stat.h>
 #include <errno.h>
+#include <string>
+#include <fstream>
+#include "json.hpp"
 
-
-#define APP_COMMAND_STR_LEN_MAX                 (256)   /**< APP命令字符串最大长度 */
-
-#define APP_CHECK_TIMEOUT                       (10)    /**< APP检测超时时间,单位秒 */
-#define APP_CONTINOUS_RESTART_SLEEP_TIME        (60)    /**< APP连续重启失败休眠时间 */
-
-#define APP_CONTINOUS_RESTART_MAX_CNT           (5)     /**< APP连续重启最大次数 */
+using json = nlohmann::json;
 
 #if 1
     #define FWLOG_INFO(format, ...)     fprintf(stdout, "[INFO] %s:%d " format "\n", __func__, __LINE__, ##__VA_ARGS__)
@@ -30,9 +27,22 @@
 
 #endif
 
+#define DAEMON_CONFIG_FILE_PATH                 "/run/media/mmcblk1p1/master_ctrl/app/config/DaemonConfig/DaemonConfig.json" /**< 守护进程配置文件路径 */
+
+
+/**
+ * @brief 守护进程配置信息
+ */
+typedef struct DaemonConfigType_t {
+    std::string AppProcessPath;                         /**< APP进程路径信息 */
+    uint32_t AppCheckAliveTimeout;                      /**< APP存活检测超时时间,单位秒 */
+    uint32_t AppContinousRestartSleepTime;              /**< APP连续重启失败休眠时间 */
+    uint32_t AppContinousRestartMaxCnt;                 /**< APP连续重启最大次数 */
+} DaemonConfigType_t;
+
 
 static pid_t child_pid = -1;
-static char target_cmd[APP_COMMAND_STR_LEN_MAX] = {0};
+static DaemonConfigType_t config_info = {};
 
 /**
  * @brief 信号处理函数
@@ -62,25 +72,25 @@ void signal_handler(int sig)
  */
 void Daemonization(void)
 {
-    pid_t pid = fork();
-    if (pid < 0) exit(1);
-    if (pid > 0) exit(0);
+    // pid_t pid = fork();
+    // if (pid < 0) exit(1);
+    // if (pid > 0) exit(0);
     
-    setsid();
-    signal(SIGCHLD, SIG_IGN);
+    // setsid();
+    // signal(SIGCHLD, SIG_IGN);
     
-    pid = fork();
-    if (pid < 0) exit(1);
-    if (pid > 0) exit(0);
+    // pid = fork();
+    // if (pid < 0) exit(1);
+    // if (pid > 0) exit(0);
     
-    chdir("/");
-    close(STDIN_FILENO);
-    close(STDOUT_FILENO);
-    close(STDERR_FILENO);
-    open("/dev/null", O_RDWR);
-    dup(0);
-    dup(0);
-    umask(0);
+    // chdir("/");
+    // close(STDIN_FILENO);
+    // close(STDOUT_FILENO);
+    // close(STDERR_FILENO);
+    // open("/dev/null", O_RDWR);
+    // dup(0);
+    // dup(0);
+    // umask(0);
     
     signal(SIGCHLD, signal_handler);
     signal(SIGTERM, signal_handler);
@@ -127,6 +137,56 @@ int IsProcessAlive(pid_t pid)
     return (kill(pid, 0) == 0);
 }
 
+/**
+ * @brief 获取守护进程配置信息
+ * @param [in] configPath: 配置文件路径
+ * @param [out] config: 存放获取的配置信息
+ * @return int
+ * @retval 0:成功 -1:失败
+ */
+int GetDaemonConfigInfo(const char* configPath, DaemonConfigType_t &config)
+{
+    int ret = 0;
+
+    std::ifstream file(configPath);
+    json json;
+    
+    try {
+
+        do {
+            if (!file.is_open()) {
+                FWLOG_ERROR("Cannot open daemon config file:%s", configPath);
+                ret = -1;
+                break;
+            }
+
+            file >> json;
+
+            config.AppProcessPath               = json["AppProcessPath"];
+            config.AppCheckAliveTimeout         = json["AppCheckAliveTimeout"];
+            config.AppContinousRestartSleepTime = json["AppContinousRestartSleepTime"];
+            config.AppContinousRestartMaxCnt    = json["AppContinousRestartMaxCnt"];
+
+            FWLOG_INFO("Get Daemon config info:");
+            FWLOG_INFO("AppProcessPath:%s", config.AppProcessPath.c_str());
+            FWLOG_INFO("AppCheckAliveTimeout:%d", config.AppCheckAliveTimeout);
+            FWLOG_INFO("AppContinousRestartSleepTime:%d", config.AppContinousRestartSleepTime);
+            FWLOG_INFO("AppContinousRestartMaxCnt:%d", config.AppContinousRestartMaxCnt);
+
+        } while (0);
+
+    } catch(const std::exception& e) {
+        FWLOG_ERROR("Nlohmann::json: parse %s json file failed, throw exception %s", configPath, e.what());
+        ret = -1;
+    }
+
+    if (file.is_open()) {
+        file.close();
+    }
+
+    return ret;
+}
+
 
 
 int main(int argc, char *argv[])
@@ -134,29 +194,25 @@ int main(int argc, char *argv[])
 
     int restart_count = 0;
 
-    if (argc < 2) {
-        FWLOG_ERROR("Usage: %s <command>");
+    if (GetDaemonConfigInfo(DAEMON_CONFIG_FILE_PATH, config_info) < 0) {
+        FWLOG_ERROR("Get daemon config failed!");
         return 1;
     }
-
-    strncpy(target_cmd, argv[1], APP_COMMAND_STR_LEN_MAX - 1);
-    target_cmd[APP_COMMAND_STR_LEN_MAX - 1] = '\0';
-
 
     FWLOG_INFO("Daemon process starting...");
     Daemonization();
     FWLOG_INFO("Daemonization success!");
 
-    child_pid = StartTargetProcess(target_cmd);
+    child_pid = StartTargetProcess(config_info.AppProcessPath.c_str());
     if (child_pid < 0) {
         FWLOG_ERROR("The target process start failed!");
         return 1;
     }
 
-    FWLOG_INFO("The %s target process start success!");
+    FWLOG_INFO("The %s target process start success!", config_info.AppProcessPath.c_str());
 
     while (1) {
-        int remaining = sleep(APP_CHECK_TIMEOUT);
+        int remaining = sleep(config_info.AppCheckAliveTimeout);
         if (remaining > 0) {
             // 如果被其他信号中断，继续睡眠剩余时间
             FWLOG_DEBUG("Sleep interrupted, continue sleeping %d seconds", remaining);
@@ -168,7 +224,7 @@ int main(int argc, char *argv[])
         
         if (!IsProcessAlive(child_pid)) {
             FWLOG_WARN("Target process detected to have exited, restarting now...");
-            child_pid = StartTargetProcess(target_cmd);
+            child_pid = StartTargetProcess(config_info.AppProcessPath.c_str());
             if (child_pid > 0) {
                 FWLOG_INFO("Restart success, new child pid:%d", child_pid);
                 restart_count = 0;
@@ -178,10 +234,10 @@ int main(int argc, char *argv[])
             }
         }
 
-        if (restart_count > APP_CONTINOUS_RESTART_MAX_CNT) {
-            FWLOG_ERROR("Failed to restart %d times in a row, entering sleep for %d seconds", APP_CONTINOUS_RESTART_MAX_CNT, APP_CONTINOUS_RESTART_SLEEP_TIME);
+        if (restart_count > config_info.AppContinousRestartMaxCnt) {
+            FWLOG_ERROR("Failed to restart %d times in a row, entering sleep for %d seconds", config_info.AppContinousRestartMaxCnt, config_info.AppContinousRestartSleepTime);
             restart_count = 0;
-            sleep(APP_CONTINOUS_RESTART_SLEEP_TIME);
+            sleep(config_info.AppContinousRestartSleepTime);
         }
 
     }

@@ -121,6 +121,7 @@ target_include_directories(${APP_TARGET} PRIVATE
 
 target_include_directories(${DAEMON_TARGET} PRIVATE
     ${DAEMON_HEADER_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/json
 )
 
 target_link_libraries(${APP_TARGET}
