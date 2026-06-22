@@ -72,25 +72,25 @@ void signal_handler(int sig)
  */
 void Daemonization(void)
 {
-    // pid_t pid = fork();
-    // if (pid < 0) exit(1);
-    // if (pid > 0) exit(0);
+    pid_t pid = fork();
+    if (pid < 0) exit(1);
+    if (pid > 0) exit(0);
     
-    // setsid();
-    // signal(SIGCHLD, SIG_IGN);
+    setsid();
+    signal(SIGCHLD, SIG_IGN);
     
-    // pid = fork();
-    // if (pid < 0) exit(1);
-    // if (pid > 0) exit(0);
+    pid = fork();
+    if (pid < 0) exit(1);
+    if (pid > 0) exit(0);
     
-    // chdir("/");
-    // close(STDIN_FILENO);
-    // close(STDOUT_FILENO);
-    // close(STDERR_FILENO);
-    // open("/dev/null", O_RDWR);
-    // dup(0);
-    // dup(0);
-    // umask(0);
+    chdir("/");
+    close(STDIN_FILENO);
+    close(STDOUT_FILENO);
+    close(STDERR_FILENO);
+    open("/dev/null", O_RDWR);
+    dup(0);
+    dup(0);
+    umask(0);
     
     signal(SIGCHLD, signal_handler);
     signal(SIGTERM, signal_handler);
