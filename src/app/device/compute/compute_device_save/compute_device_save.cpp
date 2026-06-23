@@ -56,6 +56,11 @@ ComputeDeviceSave::ComputeDeviceSave() : SaveMongoosePoll_(nullptr),
         FWLOG_ERROR("dataQueue_ make failed!");
     }
     
+    
+    cmdSendQueue_ = std::make_unique<BlockQueue<std::vector<uint8_t>>>(SAVE_CMD_DATA_QUEUE_SIZE);
+    if (!cmdSendQueue_) {
+        FWLOG_ERROR("cmdSendQueue_ make failed!");
+    }
 }
 
 /**
@@ -259,6 +264,15 @@ void ComputeDeviceSave::SaveMongoosePollThread(void)
     /* Mongoose初始化 */
     mg_mgr_init(&device_.mgr);
 
+
+    /* 创建 命令 数据 wakeup 管道 */
+    device_.wakeupConn_ = mg_mkpipe(&device_.mgr, SaveCmdWakeupHandler, this);
+    if (!device_.wakeupConn_) {
+        FWLOG_ERROR("Failed to create CMD wakeup pipe");
+    } else {
+        FWLOG_INFO("CMD wakeup pipe created successfully");
+    }
+
     const int reconnectInterval = 5000; // 重连间隔5s
     uint64_t lastTime = 0;
     uint64_t currentTime = 0;
@@ -429,6 +443,52 @@ void ComputeDeviceSave::SaveMgHandler(struct mg_connection *c, int ev, void *ev_
             userPtr->device_.connState = CONN_STATE_RECONNECTING;
             userPtr->device_.peerConnect = nullptr;
         }
+    }
+}
+
+
+/**
+ * @brief 存储板Mongoose 命令数据wakeup事件处理函数
+ * @param [in] c: 连接对象句柄
+ * @param [in] ev: 事件类型
+ * @param [in] ev_data: 事件相关数据
+ * @param [in] fn_data: 用户指针
+ */
+void ComputeDeviceSave::SaveCmdWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data)
+{
+    ComputeDeviceSave* userPtr = (ComputeDeviceSave*)fn_data;
+
+    if (ev == MG_EV_READ) {
+        // 收到 wakeup 信号，从队列中取数据并发送
+        const size_t MAX_PACKETS_PER_WAKEUP = 10;  // 每次 wakeup 最多处理 N 个数据包
+        const size_t MAX_SEND_SIZE = 1 * 1024 * 1024;  // 1MB
+
+        if (c->recv.len > 0) {
+            mg_iobuf_del(&c->recv, 0, c->recv.len);
+        }
+
+        int count = 0;
+        while (count < MAX_PACKETS_PER_WAKEUP && !userPtr->cmdSendQueue_->empty()) {
+            // 检查连接是否有效
+            if (userPtr->device_.peerConnect == nullptr) {
+                break;
+            }
+
+            // 检查缓冲区是否已满
+            if (userPtr->device_.peerConnect->send.len >= MAX_SEND_SIZE) {
+                break;
+            }
+
+            std::vector<uint8_t> dataToSend;
+            userPtr->cmdSendQueue_->wait(dataToSend);
+
+            mg_send(userPtr->device_.peerConnect, dataToSend.data(), dataToSend.size());
+
+            count++;
+        }
+    } else if (ev == MG_EV_CLOSE) {
+        // wakeup 管道关闭
+        userPtr->device_.wakeupConn_ = nullptr;
     }
 }
 
@@ -966,10 +1026,19 @@ void ComputeDeviceSave::SaveTemperatureRequestThread(void)
         memcpy(temperatureData + pos, &payload, sizeof(uint16_t));
         pos += sizeof(uint16_t);
 
-        if (!mg_send(device_.peerConnect, temperatureData, pos)) {
-            FWLOG_ERROR("Save temperature request mg_send failed!");
+        std::vector<uint8_t> tmp(temperatureData, temperatureData + pos);
+        if (cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
         }
+        cmdSendQueue_->push_back(tmp);
 
+        // 唤醒 Mongoose 线程处理队列
+        if (device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(device_.wakeupConn_);
+        }
+        
         count++;
         std::this_thread::sleep_for(std::chrono::milliseconds(SAVE_TEMPERATURE_REQ_INTERVAL_MS));
     }
@@ -993,6 +1062,7 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
     uint8_t payloadChannelId = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
     
+    int sendNum = 0;
 
     do {
 
@@ -1017,17 +1087,171 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
         request->index      = ntohs(0x0400);
         request->crc        = ntohl(0x00000000);
 
-        for(int ch = 0; ch < 8; ch++)
+
         {
-            regCnt = 0;
-            std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
-            regCnt = computeSave->GetRegistersInPath(path, msg + sizeof(SaveRequestType_t));
-            request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
-            if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + regCnt * (sizeof(unsigned long) + sizeof(int)))) {
-                FWLOG_ERROR("Save device mg_send failed!");
-                errCode = CMD_RESPONSE_UNKNOW_ERROR;
-                goto RET_FREE;
+            std::vector<SaveXmlRegInfoType_t> xmlInfo;
+
+            regCnt = computeSave->GetRegistersInPath("/system/InitConfig/mod_seq_1/reg_seq", xmlInfo);
+
+            sendNum = 0;
+
+            for (int i = 0; i < regCnt; i++) {
+
+                *(unsigned long *)(msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int))) = ntohll(xmlInfo[i].addr);
+                *(unsigned int *)(msg + sizeof(SaveRequestType_t)+(sendNum)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(xmlInfo[i].value);
+                sendNum ++;
+
+                FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", i, xmlInfo[i].name.c_str(), xmlInfo[i].addr, xmlInfo[i].value);
+                
+                if (xmlInfo[i].delay > 0 || i == regCnt - 1) {
+                    request->length = ntohl(sendNum * (sizeof(unsigned long) + sizeof(int)));
+
+                    std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int)));
+                    if (computeSave->cmdSendQueue_->full()) {
+                        std::vector<uint8_t> popData;
+                        computeSave->cmdSendQueue_->push_back(popData);
+                        FWLOG_WARN("Cmd data send queue full, drop packet!");
+                    }
+
+                    computeSave->cmdSendQueue_->push_back(tmp);
+
+                    // 唤醒 Mongoose 线程处理队列
+                    if (computeSave->device_.wakeupConn_ != nullptr) {
+                        mg_mgr_wakeup(computeSave->device_.wakeupConn_);
+                    }
+
+                    FWLOG_INFO(" (delay=%dms)", xmlInfo[i].delay);
+                    usleep(xmlInfo[i].delay * 1000);
+                    sendNum = 0;
+                }
             }
+            usleep(200 * 1000); 
+        }
+
+
+        for(int ch = 0; ch < 8; ch++) {
+            std::vector<SaveXmlRegInfoType_t> xmlInfo;
+            std::string path = "/system/InitConfig/mod_seq_0/reg_seq_" + std::to_string(ch);
+
+            sendNum = 0;
+
+            regCnt = computeSave->GetRegistersInPath(path, xmlInfo);
+
+            for (int i = 0; i < regCnt; i++) {
+
+                *(unsigned long *)(msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int))) = ntohll(xmlInfo[i].addr);
+                *(unsigned int *)(msg + sizeof(SaveRequestType_t)+(sendNum)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(xmlInfo[i].value);
+                sendNum ++;
+
+                FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", i, xmlInfo[i].name.c_str(), xmlInfo[i].addr, xmlInfo[i].value);
+                
+                if (xmlInfo[i].delay > 0 || i == regCnt - 1) {
+                    request->length = ntohl(sendNum * (sizeof(unsigned long) + sizeof(int)));
+
+                    std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int)));
+                    
+                    if (computeSave->cmdSendQueue_->full()) {
+                        std::vector<uint8_t> popData;
+                        computeSave->cmdSendQueue_->push_back(popData);
+                        FWLOG_WARN("Cmd data send queue full, drop packet!");
+                    }
+                    computeSave->cmdSendQueue_->push_back(tmp);
+
+                    // 唤醒 Mongoose 线程处理队列
+                    if (computeSave->device_.wakeupConn_ != nullptr) {
+                        mg_mgr_wakeup(computeSave->device_.wakeupConn_);
+                    }
+
+                    FWLOG_INFO(" (delay=%dms)", xmlInfo[i].delay);
+                    usleep(xmlInfo[i].delay * 1000);
+                    sendNum = 0;
+                }
+            }
+            usleep(200 * 1000); 
+        }
+
+        request->index      = ntohs(0x0400);
+
+        {
+            std::vector<SaveXmlRegInfoType_t> xmlInfo;
+
+            regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0", xmlInfo);
+
+            sendNum = 0;
+
+            for (int i = 0; i < regCnt; i++) {
+
+                *(unsigned long *)(msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int))) = ntohll(xmlInfo[i].addr);
+                *(unsigned int *)(msg + sizeof(SaveRequestType_t)+(sendNum)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(xmlInfo[i].value);
+                sendNum ++;
+
+                FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", i, xmlInfo[i].name.c_str(), xmlInfo[i].addr, xmlInfo[i].value);
+                
+                if (xmlInfo[i].delay > 0 || i == regCnt - 1) {
+                    request->length = ntohl(sendNum * (sizeof(unsigned long) + sizeof(int)));
+
+                    std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int)));
+                    
+                    if (computeSave->cmdSendQueue_->full()) {
+                        std::vector<uint8_t> popData;
+                        computeSave->cmdSendQueue_->push_back(popData);
+                        FWLOG_WARN("Cmd data send queue full, drop packet!");
+                    }
+                    computeSave->cmdSendQueue_->push_back(tmp);
+
+                    // 唤醒 Mongoose 线程处理队列
+                    if (computeSave->device_.wakeupConn_ != nullptr) {
+                        mg_mgr_wakeup(computeSave->device_.wakeupConn_);
+                    }
+
+                    FWLOG_INFO(" (delay=%dms)", xmlInfo[i].delay);
+                    usleep(xmlInfo[i].delay * 1000);
+                    sendNum = 0;
+                }
+            } 
+
+            usleep(200 * 1000); 
+        }
+
+        {
+            std::vector<SaveXmlRegInfoType_t> xmlInfo;
+
+            regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0", xmlInfo);
+
+            sendNum = 0;
+
+            for (int i = 0; i < regCnt; i++) {
+
+                *(unsigned long *)(msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int))) = ntohll(xmlInfo[i].addr);
+                *(unsigned int *)(msg + sizeof(SaveRequestType_t)+(sendNum)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(xmlInfo[i].value);
+                sendNum ++;
+
+                FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", i, xmlInfo[i].name.c_str(), xmlInfo[i].addr, xmlInfo[i].value);
+                
+                if (xmlInfo[i].delay > 0 || i == regCnt - 1) {
+                    request->length = ntohl(sendNum * (sizeof(unsigned long) + sizeof(int)));
+
+                    std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int)));
+                    
+                    if (computeSave->cmdSendQueue_->full()) {
+                        std::vector<uint8_t> popData;
+                        computeSave->cmdSendQueue_->push_back(popData);
+                        FWLOG_WARN("Cmd data send queue full, drop packet!");
+                    }
+                    computeSave->cmdSendQueue_->push_back(tmp);
+
+                    // 唤醒 Mongoose 线程处理队列
+                    if (computeSave->device_.wakeupConn_ != nullptr) {
+                        mg_mgr_wakeup(computeSave->device_.wakeupConn_);
+                    }
+
+                    FWLOG_INFO(" (delay=%dms)", xmlInfo[i].delay);
+                    usleep(xmlInfo[i].delay * 1000);
+                    sendNum = 0;
+                }
+            } 
+
+            usleep(200 * 1000); 
         }
 
 #if 1
@@ -1046,30 +1270,23 @@ void ComputeDeviceSave::SaveRecordStart(UpperDataProtocolType_t &data, void *use
         memcpy((char *)(msg + sizeof(SaveRequestType_t) + sizeof(int) + sizeof(int)), SAVE_RECORD_FILE_PATH, sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
         // *(char *)(msg+sizeof(Request)+sizeof(int)+sizeof(int)) = SAVE_RECORD_FILE_PATH;//开启标志
         FWLOG_INFO("memcpy path: %s, len: %ld", SAVE_RECORD_FILE_PATH, sizeof(char) * strlen(SAVE_RECORD_FILE_PATH));
-        if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
-        }
-#endif
-        request->index      = ntohs(0x0400);
+
+        std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + htonl(request->length) + sizeof(SaveRequestType_t));
         
-        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_1/reg_seq_0", msg + sizeof(SaveRequestType_t));
-        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
-        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
+        }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
         }
 
-
-        regCnt = computeSave->GetRegistersInPath("/system/StartSystem/mod_seq_2/reg_seq_0", msg + sizeof(SaveRequestType_t));
-        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));
-        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
-        }
+        usleep(200 * 1000); 
+#endif
 
     } while (0);
 
@@ -1097,6 +1314,7 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
     int regCnt = 0;
     uint8_t payloadChannelId = 0;
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    int sendNum = 0;
 
     do {
 
@@ -1132,12 +1350,44 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
 		// ret |= x_hw->GetAttributeByInt64(tmp.data(), "xdma_ctrl_addr", &xdma_ctrl_addr);
 		// ret |= x_hw->GetAttributeByInt(tmp.data(), "xdma_size", &xdma_size);
 
-        regCnt = computeSave->GetRegistersInPath("/system/StopSystem/mod_seq_0/reg_seq_0", msg + sizeof(SaveRequestType_t));
-        request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
-        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
+
+        {
+            std::vector<SaveXmlRegInfoType_t> xmlInfo;
+
+            regCnt = computeSave->GetRegistersInPath("/system/StopSystem/mod_seq_0/reg_seq_0", xmlInfo);
+
+            sendNum = 0;
+
+            for (int i = 0; i < regCnt; i++) {
+
+                *(unsigned long *)(msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int))) = ntohll(xmlInfo[i].addr);
+                *(unsigned int *)(msg + sizeof(SaveRequestType_t)+(sendNum)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(xmlInfo[i].value);
+                sendNum ++;
+
+                FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", i, xmlInfo[i].name.c_str(), xmlInfo[i].addr, xmlInfo[i].value);
+                
+                if (xmlInfo[i].delay > 0 || i == regCnt - 1) {
+                    request->length = ntohl(sendNum * (sizeof(unsigned long) + sizeof(int)));
+
+                    std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + sizeof(SaveRequestType_t) + sendNum * (sizeof(unsigned long) + sizeof(int)));
+                    
+                    if (computeSave->cmdSendQueue_->full()) {
+                        std::vector<uint8_t> popData;
+                        computeSave->cmdSendQueue_->push_back(popData);
+                        FWLOG_WARN("Cmd data send queue full, drop packet!");
+                    }
+                    computeSave->cmdSendQueue_->push_back(tmp);
+
+                    // 唤醒 Mongoose 线程处理队列
+                    if (computeSave->device_.wakeupConn_ != nullptr) {
+                        mg_mgr_wakeup(computeSave->device_.wakeupConn_);
+                    }
+
+                    FWLOG_INFO(" (delay=%dms)", xmlInfo[i].delay);
+                    usleep(xmlInfo[i].delay * 1000);
+                    sendNum = 0;
+                }
+            } 
         }
 
 #if 1
@@ -1152,11 +1402,21 @@ void ComputeDeviceSave::SaveRecordStop(UpperDataProtocolType_t &data, void *user
         *(unsigned int *)(msg + sizeof(SaveRequestType_t) + sizeof(int)) = ntohl(0x0);//停止标志
 
         request->length = ntohl(regCnt * (sizeof(unsigned long) + sizeof(int)));     
-        if (!mg_send(computeSave->device_.peerConnect, msg, sizeof(SaveRequestType_t) + htonl(request->length))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
+        
+        std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + sizeof(SaveRequestType_t) + htonl(request->length));
+        
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
         }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
+        }
+
 #endif 
 
     } while (0);
@@ -1232,10 +1492,18 @@ void ComputeDeviceSave::SaveDeleteFile(UpperDataProtocolType_t &data, void *user
         memcpy(msg + pos, payloadDirPath, strlen(payloadDirPath));
         pos += strlen(payloadDirPath);
 
-        if (!mg_send(computeSave->device_.peerConnect, msg, pos)) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
+        std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + pos);
+        
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
+        }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
         }
 #endif 
 
@@ -1282,10 +1550,18 @@ void ComputeDeviceSave::SaveGetFileList(UpperDataProtocolType_t &data, void *use
         /* msg_data fulfill */
         *(unsigned int *)(msg + sizeof(SaveRequestType_t)) = 0xaa5590eb;
 
-        if (!mg_send(computeSave->device_.peerConnect, msg, msgLen)) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
+        std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + msgLen);
+        
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
+        }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
         }
         
     } while (0);
@@ -1350,10 +1626,18 @@ void ComputeDeviceSave::SaveAiRecordCtrl(UpperDataProtocolType_t &data, void *us
             request->index = ntohs(0x602);
         }
 
-        if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            errCode = CMD_RESPONSE_UNKNOW_ERROR;
-            goto RET_FREE;
+        std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + htonl(request->length) + sizeof(SaveRequestType_t));
+        
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
+        }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
         }
     } while (0);
 
@@ -1404,9 +1688,18 @@ void ComputeDeviceSave::SaveGetTelemetry(UpperDataProtocolType_t &data, void *us
         memcpy(telemetryData + pos, &payload, sizeof(uint16_t));
         pos += sizeof(uint16_t);
 
-        if (!mg_send(computeSave->device_.peerConnect, telemetryData, pos)) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            break;
+        std::vector<uint8_t> tmp(telemetryData, telemetryData + pos);
+        
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
+        }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
         }
 
         count++;
@@ -1448,9 +1741,18 @@ void ComputeDeviceSave::SaveSyncSystemTime(UpperDataProtocolType_t &data, void *
 
         FWLOG_INFO("msg_len:%d ori: %ld ", msgLen, payload);
 
-        if (!mg_send(computeSave->device_.peerConnect, msg, htonl(request->length) + sizeof(SaveRequestType_t))) {
-            FWLOG_ERROR("Save device mg_send failed!");
-            goto RET_FREE;
+        std::vector<uint8_t> tmp((uint8_t *)msg, (uint8_t *)msg + htonl(request->length) + sizeof(SaveRequestType_t));
+        
+        if (computeSave->cmdSendQueue_->full()) {
+            std::vector<uint8_t> popData;
+            computeSave->cmdSendQueue_->push_back(popData);
+            FWLOG_WARN("Cmd data send queue full, drop packet!");
+        }
+        computeSave->cmdSendQueue_->push_back(tmp);
+
+        // 唤醒 Mongoose 线程处理队列
+        if (computeSave->device_.wakeupConn_ != nullptr) {
+            mg_mgr_wakeup(computeSave->device_.wakeupConn_);
         }
     } while (0);
 
@@ -1464,10 +1766,10 @@ RET_FREE:
  * @brief 获取XML路径下所有寄存器
  * @note 参考陈佳豪输出存储板代码
  * @param [in] base_path: XML路径字符串
- * @param [out] msg_data: 存储获取到的寄存器信息
+ * @param [out] info: 存储获取到的寄存器信息
  * @return int > 0 成功， < 0 失败
  */
-int ComputeDeviceSave::GetRegistersInPath(const std::string& base_path, char * msg_data)
+int ComputeDeviceSave::GetRegistersInPath(const std::string& base_path, std::vector<SaveXmlRegInfoType_t> &info)
 {
     std::string xmlPath = FIRMEWARE_APP_HOME_PATH + std::string("/") + SAVE_BOARD_XML_PATH; 
     HardwareXml x_hw(xmlPath.c_str());
@@ -1506,17 +1808,19 @@ int ComputeDeviceSave::GetRegistersInPath(const std::string& base_path, char * m
             // log("reg %d not find\r\n", reg_idx);
             continue;
         }
-        *(unsigned long *)(msg_data+(reg_idx-1)*(sizeof(unsigned long)+sizeof(int))) = ntohll(addr);
-        *(unsigned int *)(msg_data+(reg_idx-1)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(val);
- 
-        // 发送寄存器
-        // write_register(addr, val);
+
+        SaveXmlRegInfoType_t tmpInfo;
+        tmpInfo.name = name;
+        tmpInfo.addr = addr;
+        tmpInfo.value = val;
+        tmpInfo.delay = delay;
+        info.push_back(tmpInfo);
         
-        FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
-        if (delay > 0) {
-            FWLOG_INFO(" (delay=%dms)", delay);
+        // FWLOG_INFO("  [%2d] %-25s: 0x%lx = 0x%x", reg_idx, name.c_str(), addr, val);
+        // if (delay > 0) {
+        //     FWLOG_INFO(" (delay=%dms)", delay);
             // usleep(delay * 1000);
-        }
+        // }
         
         sent_count++;
     }
@@ -1542,16 +1846,21 @@ int ComputeDeviceSave::GetRegistersInPath(const std::string& base_path, char * m
                 
                 if (ret == 0) {
                     // write_register(addr, val);
-                    FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
-                    if (delay > 0) {
-                        FWLOG_INFO(" (delay=%dms)", delay);
+                    // FWLOG_INFO("  %-25s: 0x%lx = 0x%x", name.c_str(), addr, val);
+                    // if (delay > 0) {
+                    //     FWLOG_INFO(" (delay=%dms)", delay);
                         // usleep(delay * 1000);
-                    }
+                    // }
                     
                     sent_count++;
                 }
-                *(unsigned long *)(msg_data+(sent_count-1)*(sizeof(unsigned long)+sizeof(int))) = ntohll(addr);
-                *(unsigned int *)(msg_data+(sent_count-1)*(sizeof(unsigned long)+sizeof(int))+sizeof(unsigned long)) = ntohl(val);
+                
+                SaveXmlRegInfoType_t tmpInfo;
+                tmpInfo.name = name;
+                tmpInfo.addr = addr;
+                tmpInfo.value = val;
+                tmpInfo.delay = delay;
+                info.push_back(tmpInfo);
  
             }
         }

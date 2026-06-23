@@ -24,6 +24,7 @@
 #define SAVE_RAW_DATA_BUF_SIZE                     (1024)  /**< 原始数据buf大小 */
 #define SAVE_RAW_DATA_QUEUE_SIZE                   (10)    /**< 原始数据队列深度 */
 #define SAVE_RAW_DATA_PARSE_VECTOR_SIZE            (1024)  /**< 原始数据解析向量深度 */
+#define SAVE_CMD_DATA_QUEUE_SIZE                   (1024)  /**< 命令数据队列大小 */
 
 #define SAVE_PRO_DATA_QUEUE_SIZE                   (10)    /**< 存储板协议数据投递队列深度 */ 
 
@@ -42,6 +43,16 @@
 typedef std::function<void(UpperDataProtocolType_t &, void*)> SaveCallback;  /**< 存储板命令处理回调函数 */
 
 /**
+ * @brief 存储板XML寄存器信息
+ */
+typedef struct SaveXmlRegInfoType_t {
+    std::string name;                       /**< 寄存器名称 */
+    uint64_t addr;                          /**< 寄存器地址 */
+    uint32_t value;                         /**< 寄存器值 */
+    uint32_t delay;                         /**< 配置延时 */
+}SaveXmlRegInfoType_t;
+
+/**
  * @brief 存储板设备结构体
  * @note 存放存储板Net相关参数
  */
@@ -52,6 +63,7 @@ typedef struct SaveDeviceType_t {
     std::string ip;                         /**< 设备IP */
     std::string port;                       /**< 设备Port */
     ConnStateType_e connState;              /**< 连接状态 */
+    struct mg_connection *wakeupConn_;      /**< wakeup管道连接 */
 }SaveDeviceType_t; 
 
 /**
@@ -186,6 +198,16 @@ private:
 
 
     /**
+     * @brief 存储板Mongoose 命令数据wakeup事件处理函数
+     * @param [in] c: 连接对象句柄
+     * @param [in] ev: 事件类型
+     * @param [in] ev_data: 事件相关数据
+     * @param [in] fn_data: 用户指针
+     */
+    static void SaveCmdWakeupHandler(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
+
+
+    /**
      * @brief 存储板数据解析线程
      */
     void SaveDataParseThread(void);
@@ -291,10 +313,10 @@ private:
      * @brief 获取XML路径下所有寄存器
      * @note 参考陈佳豪输出存储板代码
      * @param [in] base_path: XML路径字符串
-     * @param [out] msg_data: 存储获取到的寄存器信息
+     * @param [out] info: 存储获取到的寄存器信息
      * @return int > 0 成功， < 0 失败
      */
-    int GetRegistersInPath(const std::string& base_path, char * msg_data);
+    int GetRegistersInPath(const std::string& base_path, std::vector<SaveXmlRegInfoType_t> &info);
 
 
 private:
@@ -315,6 +337,7 @@ private:
     std::unique_ptr<BlockQueue<SaveDataType_t>>       rawDataQueue_;   /**< 原始数据队列 */
     std::unique_ptr<std::vector<char>>         rawDataParseVector_;    /**< 原始数据解析向量 */
     std::unique_ptr<BlockQueue<UpperDataProtocolType_t>>    dataQueue_;   /**< 协议数据投递队列 */
+    std::unique_ptr<BlockQueue<std::vector<uint8_t>>>  cmdSendQueue_;   /**< 命令数据发送队列 */
 
 
     std::map<SaveCtrlCMDIdType_e, SaveCallback> saveMap_; /**< 存储板回调函数表 */

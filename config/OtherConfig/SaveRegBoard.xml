@@ -58,8 +58,8 @@
                 <reg_13 name="START_CHAR_high"		    delay="10" val="0xEB90146f" addr="0x00820000C8"/>
                 <reg_14 name="END_CHAR_low" 			delay="10" val="0xfdfefdfe" addr="0x00820000CC"/>
                 <reg_15 name="END_CHAR_high" 			delay="10" val="0xfdfefdfe" addr="0x00820000D0"/>				
-                <reg_16 name="col_valid_len_inner" delay="0" val="0x00001540" addr="0x00A2000400"/>
-                <reg_17 name="col_invalid_len_inner" delay="0" val="0x000fffff" addr="0x00A2000404"/>
+                <reg_16 name="col_valid_len_inner" delay="0" val="0x00004204" addr="0x00A2000400"/>
+                <reg_17 name="col_invalid_len_inner" delay="0" val="0x00006306" addr="0x00A2000404"/>
                 <reg_18 name="src_mode_inner" delay="0" val="0x00000005" addr="0x00A2000408"/>
                 <reg_19 name="src_sel" delay="0" val="0x00000000" ui="Channel/ch0/src_sel" addr="0x00A200040C"/>
                 <reg_20 name="rx_en" delay="0" val="0x00000001" ui="Channel/ch0/rx_en" addr="0x00A2000410"/>
@@ -67,8 +67,8 @@
                 <reg_22 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000418"/>
                 <reg_23 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200041C"/>
                 <reg_24 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000420"/>
-                <reg_25 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2000424"/>
-                <reg_26 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2000428"/>
+                <reg_25 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2000424"/>
+                <reg_26 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000428"/>
                 <reg_27 name="pack_length" delay="0" val="0x00000400" addr="0x00A200042C"/>
                 <reg_28 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000430"/>
             </reg_seq_0>
@@ -82,8 +82,8 @@
                 <reg_7 name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000818"/>
                 <reg_8 name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200081C"/>
                 <reg_9 name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000820"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2000824"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2000828"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2000824"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000828"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200082C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000830"/>
             </reg_seq_1>
@@ -97,8 +97,8 @@
                 <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2000c18"/>
                 <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A2000c1C"/>
                 <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2000c20"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2000c24"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2000c28"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2000c24"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2000c28"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A2000c2C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2000c30"/>
             </reg_seq_2>
@@ -112,8 +112,8 @@
                 <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001018"/>
                 <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200101C"/>
                 <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001020"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2001024"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2001028"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2001024"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001028"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200102C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001030"/>
             </reg_seq_3>
@@ -127,8 +127,8 @@
                 <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001418"/>
                 <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200141C"/>
                 <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001420"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2001424"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2001428"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2001424"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001428"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200142C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001430"/>
             </reg_seq_4>
@@ -142,8 +142,8 @@
                 <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001818"/>
                 <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200181C"/>
                 <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001820"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2001824"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2001828"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2001824"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001828"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200182C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001830"/>
             </reg_seq_5>
@@ -157,8 +157,8 @@
                 <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2001c18"/>
                 <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A2001c1C"/>
                 <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2001c20"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2001c24"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2001c28"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2001c24"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2001c28"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A2001c2C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2001c30"/>
             </reg_seq_6>
@@ -172,12 +172,29 @@
                 <reg_7  name="stream_in_find_last" delay="0" val="0x00000000" addr="0x00A2002018"/>
                 <reg_8  name="pack_head_en" delay="0" val="0x00000001" addr="0x00A200201C"/>
                 <reg_9  name="logic_chan_num" delay="0" val="0x00000000" addr="0x00A2002020"/>
-                <reg_10 name="timeout_cnt_low" delay="0" val="0xFFFFFFFF" addr="0x00A2002024"/>
-                <reg_11 name="timeout_cnt_high" delay="0" val="0xFFFFFFFF" addr="0x00A2002028"/>
+                <reg_10 name="timeout_cnt_low" delay="0" val="0xffffffff" addr="0x00A2002024"/>
+                <reg_11 name="timeout_cnt_high" delay="0" val="0x00000000" addr="0x00A2002028"/>
                 <reg_12 name="pack_length" delay="0" val="0x00000400" addr="0x00A200202C"/>
                 <reg_13 name="pack_neg_time" delay="0" val="0x00000005" addr="0x00A2002030"/>
             </reg_seq_7>
         </mod_seq_0>
+
+		<mod_seq_1 name="UICfg" description="cap_cfg">
+            <reg_seq name="cap_reg" description="cap"  num="11">
+				<reg_1 name="head_tail_char_cap_en" 	delay="10" val="0x00000001" addr="0x00820000C0" uiCfg="uiConfig|Timeing|head_tail_char_cap_en"/>
+                <reg_2 name="START_CHAR_low" 			delay="10" val="0x0000FFFF" addr="0x00820000C4" uiCfg="uiConfig|Timeing|START_CHAR_low"/>
+                <reg_3 name="START_CHAR_high"		    delay="10" val="0x00000000" addr="0x00820000C8" uiCfg="uiConfig|Timeing|START_CHAR_high"/>
+                <reg_4 name="END_CHAR_low" 			    delay="10" val="0x0000FFFF" addr="0x00820000CC" uiCfg="uiConfig|Timeing|END_CHAR_low" 	/>
+                <reg_5 name="END_CHAR_high" 			delay="10" val="0x00000000" addr="0x00820000D0" uiCfg="uiConfig|Timeing|END_CHAR_high" 	/>
+                <reg_6 name="IDLE_CHAR_low" 			delay="10" val="0xC5BCC5BC" addr="0x00820000D4" uiCfg="uiConfig|Timeing|IDLE_CHAR_low" 	/>
+                <reg_7 name="IDLE_CHAR_high" 			delay="10" val="0xC5BCC5BC" addr="0x00820000D8" uiCfg="uiConfig|Timeing|IDLE_CHAR_high" 	/>
+                <reg_8 name="IDLE_HEAD" 				delay="10" val="0x00000001" addr="0x00820000DC" uiCfg="uiConfig|Timeing|IDLE_HEAD" 		/>
+                <reg_9 name="START_HEAD" 				delay="10" val="0x00000002" addr="0x00820000E0" uiCfg="uiConfig|Timeing|START_HEAD" 		/>
+                <reg_10 name="END_HEAD" 				    delay="10" val="0x00000002" addr="0x00820000E4" uiCfg="uiConfig|Timeing|END_HEAD" 		/>
+                <reg_11 name="DATA_HEAD" 				delay="10" val="0x00000001" addr="0x00820000E8" uiCfg="uiConfig|Timeing|DATA_HEAD" 		/>
+            </reg_seq>
+        </mod_seq_1>
+
         <mod_seq name="tlkmodule_num_0" description="original">
             <reg_seq name="ch0"/>
             <reg_seq name="ch1"/>
@@ -199,7 +216,7 @@
     </InitConfig>
     <StopSystem name="StopSystem">
         <mod_seq_0 name="stopSystem">
-            <reg_seq_0 num="1">
+            <reg_seq_0 num="22">
                 <reg_1  name="rx0_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2000438"/>
                 <reg_2  name="rx1_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2000838"/>
                 <reg_3  name="rx2_pkg_timeout_en" delay="0" val="0x00000001" addr="0x00A2000c38"/>
