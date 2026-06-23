@@ -38,13 +38,13 @@
 #define SYSTEM_CTRL_BASE_ADDR                                   (0xA0000000)    /**< 系统控制命令基地址 */
 #define SYSTEM_CTRL_BASE_SIZE                                   (0x10000)       /**< 系统控制命令空间大小 */
 
-#define KB_CALIB_1_BASE_ADDR                                    (0x20000000)    /**< 相机1 KB文件 基地址 */
+#define KB_CALIB_1_BASE_ADDR                                    (0x00000000)    /**< 相机1 KB文件 基地址 */
 #define KB_CALIB_1_BASE_SIZE                                    (0x10000000)    /**< 相机1 KB文件 空间大小 256M */
 
-#define KB_CALIB_2_BASE_ADDR                                    (0x30000000)    /**< 相机2 KB文件 基地址 */
+#define KB_CALIB_2_BASE_ADDR                                    (0x10000000)    /**< 相机2 KB文件 基地址 */
 #define KB_CALIB_2_BASE_SIZE                                    (0x10000000)    /**< 相机2 KB文件 空间大小 256M */
 
-#define KB_CALIB_3_BASE_ADDR                                    (0x50000000)    /**< 相机3 KB文件 基地址 */
+#define KB_CALIB_3_BASE_ADDR                                    (0x40000000)    /**< 相机3 KB文件 基地址 */
 #define KB_CALIB_3_BASE_SIZE                                    (0x10000000)    /**< 相机3 KB文件 空间大小 256M */
 
 
