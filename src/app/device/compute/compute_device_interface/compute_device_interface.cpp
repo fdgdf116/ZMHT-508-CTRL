@@ -721,43 +721,6 @@ void ComputeDeviceInterface::InterfaceStartPhoto(UpperDataProtocolType_t &data, 
 
             computeInterface->SetInterfaceFpgaStartReg();
 
-/**
- * @note: 这里暂时不在对相机进行配置,已经全部通过独立命令方式配置
- */
-#if 0
-            computeInterface->InterfaceSelectPhoto(0);
-            computeInterface->InterfaceCmdSend();
-            usleep(20 * 1000);
-
-            computeInterface->InterfaceSelectPhoto(1);
-            computeInterface->InterfaceCmdSend();
-            usleep(20 * 1000);
-
-            computeInterface->InterfaceSelectPhoto(2);
-            computeInterface->InterfaceCmdSend();
-#endif
-
-        for (int i = 0; i < 3; i++) {
-            computeInterface->InterfaceSelectPhoto(i);
-            /**
-             * @note 开始采集之前配置部分相机命令
-             *       srim 0: 配置相机ROI模式 关闭
-             *       gcp: 查看当前相机所有配置，方便调试
-             *       其他命令参考相机手册
-             */
-            const char *sendBuf[] = { "srim 0\r", "gcp\r", "wus\r" };
-            int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-            if (ret != FW_SUCCESS) {
-                FWLOG_WARN("Set interface %d camera srim param failed!", i);
-
-                // 焦面板3的相机3默认不接，不上报焦面板3的相机3异常信息
-                if (!(computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2)) {
-                    WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_COMM_ERROR);
-                }
-                
-            }    
-        }
-
             /**< 开启辅助数据传输 */
             computeInterface->posAssistDataTranEn = true;
 
@@ -809,9 +772,48 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
             value = 0x02;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
 
+            /**
+             * @note 面阵图像关闭ROI模式，全分辨率输出
+             */
+            for (int i = 0; i < 3; i++) {
+                computeInterface->InterfaceSelectPhoto(i);
+
+                const char *sendBuf[] = { "srim 0\r", "wus\r" };
+                int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Set interface %d camera srim param failed!", i);
+
+                    // 焦面板3的相机3默认不接，不上报焦面板3的相机3异常信息
+                    if (!(computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2)) {
+                        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_COMM_ERROR);
+                    }
+                } 
+            }
+
+
         } else if(cmd == 0x00){ // 00:TDI图像
             value = 0x01;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
+
+            for (int i = 0; i < 3; i++) {
+                computeInterface->InterfaceSelectPhoto(i);
+
+                /**
+                 * @note 1. 设置图像模式为正常模式, 相机开启ROI测试图像模式有bug
+                 *       2. 设置ROI模式开启
+                 *       3. 设置ROI模式开窗宽度
+                 */
+                const char *sendBuf[] = { "svm 0\r", "srim 1\r", "sril 1900 1964\r", "wus\r" };
+                int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+                if (ret != FW_SUCCESS) {
+                    FWLOG_WARN("Set interface %d camera srim param failed!", i);
+
+                    // 焦面板3的相机3默认不接，不上报焦面板3的相机3异常信息
+                    if (!(computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2)) {
+                        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_COMM_ERROR);
+                    }
+                }    
+            }
 
         } else {
             FWLOG_ERROR("InterfacePhotoModeSelect unknow cmd value:%02x", cmd);
@@ -1690,6 +1692,16 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
             
         computeInterface->powerUpOrDown = true; 
         computeInterface->kbParamFileTranEn = true;
+
+        /**< 打印看下当前接口板相机配置信息，方便后续调试 */
+        for (int i = 0; i < 3; i++) {
+            computeInterface->InterfaceSelectPhoto(i);
+
+            const char *sendBuf[] = { "gcp\r", "wus\r" };
+            computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+        }
+
+
     } while(0);
 
    
