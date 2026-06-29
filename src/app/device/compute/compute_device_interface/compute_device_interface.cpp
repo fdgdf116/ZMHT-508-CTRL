@@ -803,7 +803,7 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                  *       2. 设置ROI模式开启
                  *       3. 设置ROI模式开窗宽度
                  */
-                const char *sendBuf[] = { "svm 0\r", "srim 1\r", "sril 1900 1964\r", "wus\r" };
+                const char *sendBuf[] = { "svm 0\r", "srim 1\r", "sril 1900 1963\r", "wus\r" };
                 int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
                 if (ret != FW_SUCCESS) {
                     FWLOG_WARN("Set interface %d camera srim param failed!", i);
