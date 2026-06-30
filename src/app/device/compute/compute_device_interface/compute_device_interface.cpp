@@ -122,6 +122,7 @@ int ComputeDeviceInterface::Open()
             { INTERFACE_CMD_START_PHOTO,                &ComputeDeviceInterface::InterfaceStartPhoto },
             { INTERFACE_CMD_PHOTO_MODE_SELECT,          &ComputeDeviceInterface::InterfacePhotoModeSelect },
             { INTERFACE_CMD_PHOTO_CALIBE_ENABLE,        &ComputeDeviceInterface::InterfaceCalibEnable },
+            { INTERFACE_CMD_PHOTO_TDI_DIRECTION,        &ComputeDeviceInterface::InterfaceTdiDirection },
 
             { INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL,       &ComputeDeviceInterface::InterfacePhotoFrameExt },
             { INTERFACE_CMD_PHOTO_FRAME_EXT_AI,         &ComputeDeviceInterface::InterfacePhotoFrameExt },
@@ -768,7 +769,7 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
             break;
         }
 
-        if (cmd == 0x01) {  // 01: 面阵图像
+        if (cmd == 0x00) {  // 00: 面阵图像
             value = 0x02;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
 
@@ -790,10 +791,15 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                 } 
             }
 
+            // 设置图像宽度
+            computeInterface->SetInterfaceFpgaImageWHReg(INTERFACE_IMAGE_MATRIX_MODE);
 
-        } else if(cmd == 0x00){ // 00:TDI图像
+        } else if(cmd == 0x01 || cmd == 0x02){ // 01:TDI-35图像 02: TDI-64图像
             value = 0x01;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
+
+            char CameraRoiCmd[64] = {0};
+            snprintf(CameraRoiCmd, sizeof(CameraRoiCmd), "sril 1900 %d\r", (cmd == 0x01) ? (1900 + 35 - 1) : (1900 + 64 -1));
 
             for (int i = 0; i < 3; i++) {
                 computeInterface->InterfaceSelectPhoto(i);
@@ -803,7 +809,7 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                  *       2. 设置ROI模式开启
                  *       3. 设置ROI模式开窗宽度
                  */
-                const char *sendBuf[] = { "svm 0\r", "srim 1\r", "sril 1900 1963\r", "wus\r" };
+                const char *sendBuf[] = { "svm 0\r", "srim 1\r", CameraRoiCmd, "wus\r" };
                 int ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
                 if (ret != FW_SUCCESS) {
                     FWLOG_WARN("Set interface %d camera srim param failed!", i);
@@ -814,6 +820,8 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                     }
                 }    
             }
+
+            computeInterface->SetInterfaceFpgaImageWHReg((cmd == 0x01) ? INTERFACE_IMAGE_TDI_35_MODE : INTERFACE_IMAGE_TDI_64_MODE);
 
         } else {
             FWLOG_ERROR("InterfacePhotoModeSelect unknow cmd value:%02x", cmd);
@@ -892,6 +900,65 @@ void ComputeDeviceInterface::InterfaceCalibEnable(UpperDataProtocolType_t &data,
     } while (0);
     WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
 }
+
+
+
+/**
+ * @brief TDI推扫方向回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceInterface::InterfaceTdiDirection(UpperDataProtocolType_t &data, void *userData)
+{
+    FWLOG_INFO("The InterfaceTdiDirection callback enter!");
+    
+    ComputeDeviceInterface *computeInterface = (ComputeDeviceInterface *)userData;
+    uint8_t cmd = 0;
+    uint32_t value = 0;
+    CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+
+    int ret = FW_SUCCESS;
+
+    do {    
+
+        try {
+            cmd = data.frame.at(8);
+        } catch(...) {
+            FWLOG_ERROR("The InterfaceCalibEnable cmd parse failed!");
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        if (computeInterface->powerUpOrDown == false) {
+            FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED;
+            break;
+        }
+
+        if (cmd != 0 && cmd != 1) {
+            FWLOG_ERROR("Invalid tdi direction param [%d], 0:Positive TDI, 1:Reverse TDI", cmd);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        if (cmd == 0) { // 正向推扫
+            value = 0;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0xAC, &value, sizeof(uint32_t));
+
+        } else if (cmd == 1) { // 反向推扫
+            value = 1;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0xAC, &value, sizeof(uint32_t));
+        } else { // 无效参数，实际不会进入这里
+            FWLOG_ERROR("Invalid tdi direction param [%d], 0:Positive TDI, 1:Reverse TDI", cmd);
+            errCode = CMD_RESPONSE_INVALID_CMD;
+            break;
+        }
+
+        FWLOG_INFO("Interface %02x set tdi %s direction success!", computeInterface->interfaceId_, (cmd == 0) ? "Positive" : "Reverse");
+
+    } while (0);
+    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+}
+
 
 
 /**
@@ -2109,4 +2176,95 @@ void ComputeDeviceInterface::TryToUpdateCameraConfig(void)
 
     } while (0);
 }   
+
+
+
+/**
+ * @brief 设置接口板FPGA 图像宽度寄存器
+ * @param [in] mode: 图像模式
+ */
+void ComputeDeviceInterface::SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t mode)
+{
+    int value = 0;
+
+    switch (mode) {
+        case INTERFACE_IMAGE_MATRIX_MODE: {
+
+            value = 3000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x8C, &value, sizeof(uint32_t));
+            value = 1250 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0x90, &value, sizeof(uint32_t));
+            value = 24000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x94, &value, sizeof(uint32_t));
+            value = 5000 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0x98, &value, sizeof(uint32_t));
+            value = 3000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x9C, &value, sizeof(uint32_t));
+            value = 1250 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA0, &value, sizeof(uint32_t));
+            value = 24000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA4, &value, sizeof(uint32_t));
+            value = 5000 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA8, &value, sizeof(uint32_t));
+
+            break;
+        }
+
+        case INTERFACE_IMAGE_TDI_35_MODE: {
+
+            value = 12000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x8C, &value, sizeof(uint32_t));
+            value = 35 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0x90, &value, sizeof(uint32_t));
+            value = 24000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x94, &value, sizeof(uint32_t));
+            value = 5000 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0x98, &value, sizeof(uint32_t));
+            value = 12000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x9C, &value, sizeof(uint32_t));
+            value = 35 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA0, &value, sizeof(uint32_t));
+            value = 24000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA4, &value, sizeof(uint32_t));
+            value = 5000 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA8, &value, sizeof(uint32_t));
+
+            value = 35;
+            memcpy((char *)system_ctrl_virtual_addr + 0xB0, &value, sizeof(uint32_t));
+            break;
+        }
+
+        case INTERFACE_IMAGE_TDI_64_MODE: {
+
+            value = 12000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x8C, &value, sizeof(uint32_t));
+            value = 64 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0x90, &value, sizeof(uint32_t));
+            value = 24000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x94, &value, sizeof(uint32_t));
+            value = 5000 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0x98, &value, sizeof(uint32_t));
+            value = 12000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0x9C, &value, sizeof(uint32_t));
+            value = 64 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA0, &value, sizeof(uint32_t));
+            value = 24000 / 8;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA4, &value, sizeof(uint32_t));
+            value = 5000 + 1;
+            memcpy((char *)system_ctrl_virtual_addr + 0xA8, &value, sizeof(uint32_t));
+
+            value = 64;
+            memcpy((char *)system_ctrl_virtual_addr + 0xB0, &value, sizeof(uint32_t));
+            break;
+        }
+
+        default: {
+            break;
+        }
+    }
+}
+
+
+
+
 

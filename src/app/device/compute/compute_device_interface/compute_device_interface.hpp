@@ -54,6 +54,15 @@
 typedef std::function<void(UpperDataProtocolType_t &, void*)> InterfaceCallback;  /**< 接口板命令处理回调函数 */
 
 /**
+ * @brief 接口板图像模式
+ */
+typedef enum InterfaceImageModeType_t {
+    INTERFACE_IMAGE_MATRIX_MODE = 0,            /**< 面阵模式 */
+    INTERFACE_IMAGE_TDI_35_MODE = 1,            /**< TDI-35行模式 */
+    INTERFACE_IMAGE_TDI_64_MODE = 2,            /**< TDI-64行模式 */
+} InterfaceImageModeType_t;
+
+/**
  * @brief 接口板抽帧比例枚举
  */
 typedef enum InterfaceFrameExtType_e {
@@ -209,6 +218,12 @@ private:
      */
     static void InterfaceCalibEnable(UpperDataProtocolType_t &data, void *userData);
 
+    /**
+     * @brief TDI推扫方向回调
+     * @param [in] data: 协议数据
+     */
+    static void InterfaceTdiDirection(UpperDataProtocolType_t &data, void *userData);
+
 
     /**
      * @brief 通过抽帧比获取抽帧比相关参数
@@ -300,6 +315,12 @@ private:
      * @brief 尝试从相机内获取更新配置信息，在相机上电时尝试更新配置信息
      */
     void TryToUpdateCameraConfig(void);
+
+    /**
+     * @brief 设置接口板FPGA 图像宽度寄存器
+     * @param [in] mode: 图像模式
+     */
+    void SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t mode);
 
 private:
     

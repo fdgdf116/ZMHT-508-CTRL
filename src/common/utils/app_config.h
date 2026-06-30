@@ -142,6 +142,7 @@ typedef enum InterfaceCtrlCMDIdType_e {
     INTERFACE_CMD_START_PHOTO                   = 0x0000,       /**< 开始相机采集 */
     INTERFACE_CMD_PHOTO_MODE_SELECT             = 0x0001,       /**< 相机模式选择 */
     INTERFACE_CMD_PHOTO_CALIBE_ENABLE           = 0x0002,       /**< 矫正开关 */
+    INTERFACE_CMD_PHOTO_TDI_DIRECTION           = 0x0003,       /**< TDI图像推扫方向 */
     INTERFACE_CMD_PHOTO_FRAME_EXT_CTRL          = 0x0300,       /**< 主控板图传下传通道图像抽帧比 */
     INTERFACE_CMD_PHOTO_FRAME_EXT_AI            = 0x0301,       /**< AI板图传下传通道图像抽帧比 */
 
