@@ -160,19 +160,14 @@ int ComputeDeviceCtrl::Open()
             
             { CTRL_CMD_COMPRESS_DOWN,       &ComputeDeviceCtrl::MasterCtrlCompressDown },
             
-            { CTRL_CMD_CAMERA_1,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_2,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_3,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_4,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_5,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_6,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_7,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
-            { CTRL_CMD_CAMERA_8,            &ComputeDeviceCtrl::MasterCtrlCameraCtrl },
+            { CTRL_CMD_SET_CAMERA_EXP,        &ComputeDeviceCtrl::MasterCtrlSetCameraExp },
+            { CTRL_CMD_SET_CAMERA_DEBUG_MODE, &ComputeDeviceCtrl::MasterCtrlSetCameraDebugMode },
+            { CTRL_CMD_SET_CAMERA_SEM_MODE,   &ComputeDeviceCtrl::MasterCtrlSetCameraSemMode },
 
             { CTRL_CMD_TELEMETRY,           &ComputeDeviceCtrl::MasterCtrlGetTelemetry },
             { CTRL_CMD_TELEMETRY_CAMERA,    &ComputeDeviceCtrl::MasterCtrlGetTelemetryCamera },
 
-            { CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL, &ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal },
+            { CTRL_CMD_INTERNAL_SAVE_TEMPERATURE_ABNORMAL, &ComputeDeviceCtrl::MasterCtrlSaveTemperatureAbnormal },
 
             { CTRL_CMD_EXT_TRIGGER_CYCLE_SELECT,  &ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSelect },
             { CTRL_CMD_EXT_TRIGGER_SET_PARAM,     &ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSetParam },
@@ -180,7 +175,7 @@ int ComputeDeviceCtrl::Open()
         };
 
         masterCtrlPosMap_ = {
-            { CTRL_CMD_MES_GNSS_FORMAT_SEND,      &ComputeDeviceCtrl::MasterCtrlPosGnssSend }
+            { CTRL_CMD_INTERNAL_MES_GNSS_FORMAT_SEND,      &ComputeDeviceCtrl::MasterCtrlPosGnssSend }
         };
 
 
@@ -1062,11 +1057,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 /* 给接口板发送上下电信号 */
                 if (cmd == 0xFF) {
                     protocolData.devId = DEVICE_ID_IF1_BOARD;
-                    protocolData.cmdId = INTERFACE_CMD_POWER_UP;
+                    protocolData.cmdId = INTERFACE_CMD_INTERNAL_POWER_UP;
                     WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 } else {
                     protocolData.devId = DEVICE_ID_IF1_BOARD;
-                    protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
+                    protocolData.cmdId = INTERFACE_CMD_INTERNAL_POWER_DOWN;
                     WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 }
 
@@ -1087,11 +1082,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 /* 给接口板发送上下电信号 */
                 if (cmd == 0xFF) {
                     protocolData.devId = DEVICE_ID_IF2_BOARD;
-                    protocolData.cmdId = INTERFACE_CMD_POWER_UP;
+                    protocolData.cmdId = INTERFACE_CMD_INTERNAL_POWER_UP;
                     WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 } else {
                     protocolData.devId = DEVICE_ID_IF2_BOARD;
-                    protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
+                    protocolData.cmdId = INTERFACE_CMD_INTERNAL_POWER_DOWN;
                     WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 }
 
@@ -1111,11 +1106,11 @@ void ComputeDeviceCtrl::MasterCtrlPower(UpperDataProtocolType_t &data, void *use
                 /* 给接口板发送上下电信号 */
                 if (cmd == 0xFF) {
                     protocolData.devId = DEVICE_ID_IF3_BOARD;
-                    protocolData.cmdId = INTERFACE_CMD_POWER_UP;
+                    protocolData.cmdId = INTERFACE_CMD_INTERNAL_POWER_UP;
                     WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 } else {
                     protocolData.devId = DEVICE_ID_IF3_BOARD;
-                    protocolData.cmdId = INTERFACE_CMD_POWER_DOWN;
+                    protocolData.cmdId = INTERFACE_CMD_INTERNAL_POWER_DOWN;
                     WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
                 }
 
@@ -1319,13 +1314,132 @@ void ComputeDeviceCtrl::MasterCtrlCompressDown(UpperDataProtocolType_t &data, vo
 
 
 /**
- * @brief 相机控制回调
+ * @brief 设置相机曝光时间回调
  * @param [in] data: 协议数据
  */
-void ComputeDeviceCtrl::MasterCtrlCameraCtrl(UpperDataProtocolType_t &data, void *userData)
+void ComputeDeviceCtrl::MasterCtrlSetCameraExp(UpperDataProtocolType_t &data, void *userData)
 {
-    FWLOG_INFO("The MasterCtrlCameraCtrl callback enter!");
-    WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+
+    UpperDataProtocolType_t protocolData = {0};
+    uint8_t selectCamera = 0;
+
+    protocolData.cmdId = INTERFACE_CMD_INTERNAL_SET_CAMERA_EXP;
+    protocolData.frame = data.frame;
+
+    try {
+        selectCamera = data.frame.at(8);
+    } catch(...) {
+        FWLOG_ERROR("The InterfaceSetCameraExp cmd parse failed!");
+        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+        return ;
+    }
+
+    uint32_t selectCameraBuf[8] = {0};
+    for (size_t i = 0; i < 8; i++) {
+        selectCameraBuf[i] = (selectCamera >> i) & 0x01;
+    }
+
+    // 命令转发
+    if (selectCameraBuf[0] == 1 || selectCameraBuf[1] == 1 || selectCameraBuf[2] == 1) {
+        protocolData.devId = DEVICE_ID_IF1_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+
+    if (selectCameraBuf[3] == 1 || selectCameraBuf[4] == 1 || selectCameraBuf[5] == 1) {
+        protocolData.devId = DEVICE_ID_IF2_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+
+    if (selectCameraBuf[6] == 1 || selectCameraBuf[7] == 1) {
+        protocolData.devId = DEVICE_ID_IF3_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+}
+
+/**
+ * @brief 设置相机测试模式回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlSetCameraDebugMode(UpperDataProtocolType_t &data, void *userData)
+{
+    UpperDataProtocolType_t protocolData = {0};
+    uint8_t selectCamera = 0;
+
+    protocolData.cmdId = INTERFACE_CMD_INTERNAL_CAMERA_DEBUG_MODE;
+    protocolData.frame = data.frame;
+
+
+    try {
+        selectCamera = data.frame.at(8);
+    } catch(...) {
+        FWLOG_ERROR("The InterfaceSetCameraExp cmd parse failed!");
+        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+        return ;
+    }
+
+    uint32_t selectCameraBuf[8] = {0};
+    for (size_t i = 0; i < 8; i++) {
+        selectCameraBuf[i] = (selectCamera >> i) & 0x01;
+    }
+
+    // 命令转发
+    if (selectCameraBuf[0] == 1 || selectCameraBuf[1] == 1 || selectCameraBuf[2] == 1) {
+        protocolData.devId = DEVICE_ID_IF1_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+
+    if (selectCameraBuf[3] == 1 || selectCameraBuf[4] == 1 || selectCameraBuf[5] == 1) {
+        protocolData.devId = DEVICE_ID_IF2_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+
+    if (selectCameraBuf[6] == 1 || selectCameraBuf[7] == 1) {
+        protocolData.devId = DEVICE_ID_IF3_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+}
+
+/**
+ * @brief 设置相机触发模式回调
+ * @param [in] data: 协议数据
+ */
+void ComputeDeviceCtrl::MasterCtrlSetCameraSemMode(UpperDataProtocolType_t &data, void *userData)
+{
+    UpperDataProtocolType_t protocolData = {0};
+    uint8_t selectCamera = 0;
+
+    protocolData.cmdId = INTERFACE_CMD_INTERNAL_CAMERA_SEM_MODE;
+    protocolData.frame = data.frame;
+
+
+    try {
+        selectCamera = data.frame.at(8);
+    } catch(...) {
+        FWLOG_ERROR("The InterfaceSetCameraExp cmd parse failed!");
+        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+        return ;
+    }
+
+    uint32_t selectCameraBuf[8] = {0};
+    for (size_t i = 0; i < 8; i++) {
+        selectCameraBuf[i] = (selectCamera >> i) & 0x01;
+    }
+
+    // 命令转发
+    if (selectCameraBuf[0] == 1 || selectCameraBuf[1] == 1 || selectCameraBuf[2] == 1) {
+        protocolData.devId = DEVICE_ID_IF1_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+
+    if (selectCameraBuf[3] == 1 || selectCameraBuf[4] == 1 || selectCameraBuf[5] == 1) {
+        protocolData.devId = DEVICE_ID_IF2_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
+
+    if (selectCameraBuf[6] == 1 || selectCameraBuf[7] == 1) {
+        protocolData.devId = DEVICE_ID_IF3_BOARD;
+        WorkManager::GetInstance()->SetProtocolData(protocolData, WORK_MANAGER_TYPE_CMD);
+    }
 }
 
 

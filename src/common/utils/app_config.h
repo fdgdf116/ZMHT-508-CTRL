@@ -100,14 +100,9 @@ typedef enum MasterCtrlCMDIdType_e {
 
     CTRL_CMD_COMPRESS_DOWN      = 0x0100,       /**< 压缩下传控制 */
 
-    CTRL_CMD_CAMERA_1           = 0x0200,       /**< 相机1控制 */
-    CTRL_CMD_CAMERA_2           = 0x0201,       /**< 相机2控制 */
-    CTRL_CMD_CAMERA_3           = 0x0202,       /**< 相机3控制 */
-    CTRL_CMD_CAMERA_4           = 0x0203,       /**< 相机4控制 */
-    CTRL_CMD_CAMERA_5           = 0x0204,       /**< 相机5控制 */
-    CTRL_CMD_CAMERA_6           = 0x0205,       /**< 相机6控制 */
-    CTRL_CMD_CAMERA_7           = 0x0206,       /**< 相机7控制 */
-    CTRL_CMD_CAMERA_8           = 0x0207,       /**< 相机8控制 */
+    CTRL_CMD_SET_CAMERA_EXP           = 0x0200, /**< 设置相机曝光 */
+    CTRL_CMD_SET_CAMERA_DEBUG_MODE    = 0x0201, /**< 设置相机测试模式 */
+    CTRL_CMD_SET_CAMERA_SEM_MODE      = 0x0202, /**< 设置相机外触发模式 */  
 
     CTRL_CMD_SAVE_TEMPERATURE_REPORT = 0x0300,  /**< 存储板温度异常上报 */
 
@@ -119,7 +114,7 @@ typedef enum MasterCtrlCMDIdType_e {
     CTRL_CMD_TELEMETRY_CAMERA   = 0x1112,       /**< 获取相机遥测 */
 
     /* 内部命令，用于主控板workmanager内部转发 */
-    CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL = 0xF100,       /**< 存储板温度异常 */
+    CTRL_CMD_INTERNAL_SAVE_TEMPERATURE_ABNORMAL = 0xF100,       /**< 存储板温度异常 */
 
 }MasterCtrlCMDIdType_e; 
 
@@ -130,7 +125,7 @@ typedef enum MasterCtrlCMDIdType_e {
 typedef enum MasterCtrlPosDataIdType_e {
 
     /* 内部命令，用于主控板workmanager内部转发 */
-    CTRL_CMD_MES_GNSS_FORMAT_SEND          = 0x006A,       /**< POS gnss格式数据发送 */
+    CTRL_CMD_INTERNAL_MES_GNSS_FORMAT_SEND          = 0x006A,       /**< POS gnss格式数据发送 */
 }MasterCtrlPosDataIdType_e;
 
 
@@ -148,13 +143,14 @@ typedef enum InterfaceCtrlCMDIdType_e {
 
     INTERFACE_CMD_TELEMETRY                     = 0x0400,       /**< 状态获取 */
 
-    INTERFACE_CMD_SET_CAMERA_EXP                = 0x0600,       /**< 设置相机曝光 */
-    INTERFACE_CMD_SET_CAMERA_DEBUG_MODE         = 0x0601,       /**< 设置相机测试模式 */
-    INTERFACE_CMD_SET_CAMERA_SEM_MODE           = 0x0602,       /**< 设置相机触发模式 */
 
     /* 内部命令，用于主控板workmanager内部转发 */
-    INTERFACE_CMD_POWER_UP                      = 0xF100,       /**< 接口板电源上电 */
-    INTERFACE_CMD_POWER_DOWN                    = 0xF101,       /**< 接口板电源下电 */
+    INTERFACE_CMD_INTERNAL_POWER_UP             = 0xF100,       /**< 接口板电源上电 */
+    INTERFACE_CMD_INTERNAL_POWER_DOWN           = 0xF101,       /**< 接口板电源下电 */
+
+    INTERFACE_CMD_INTERNAL_SET_CAMERA_EXP       = 0xF200,       /**< 接口板设置相机曝光 */
+    INTERFACE_CMD_INTERNAL_CAMERA_DEBUG_MODE    = 0xF210,       /**< 接口板设置相机测试模式 */
+    INTERFACE_CMD_INTERNAL_CAMERA_SEM_MODE      = 0xF220,       /**< 接口板设置相机触发模式 */
 }InterfaceCtrlCMDIdType_e;
 
 /**
@@ -185,6 +181,40 @@ typedef enum SaveCtrlCMDIdType_e {
 
     SAVE_CMD_STATUS_GET     = 0x0700,       /**< 状态获取 */
 }SaveCtrlCMDIdType_e;
+
+
+
+
+/**
+ * @brief 命令回复错误码
+ */
+typedef enum CMDResponseErrCodeType_e {
+    CMD_RESPONSE_SUCCESS = 0,                       /**< 成功 */
+    CMD_RESPONSE_UNKNOW_ERROR,                      /**< 未知错误 */
+    CMD_RESPONSE_INVALID_CMD,                       /**< 无效命令 */
+    CMD_RESPONSE_AI_BOARD_NOT_CONNECTED,            /**< AI板未连接 */
+    CMD_RESPONSE_SAVE_BOARD_NOT_CONNECTED,          /**< 存储板未连接 */
+    CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED,     /**< 接口板未连接 */
+    CMD_RESPONSE_CAMERA_COMM_ERROR,                 /**< 相机通信异常 */
+    CMD_RESPONSE_INTERFACE_BOARD_REPEAT_UP,         /**< 接口板重复上电 */
+    CMD_RESPONSE_INTERFACE_BOARD_RESET_ERROR,       /**< 接口板复位失败 */
+    CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR,     /**< 接口板KB文件传输失败 */
+    CMD_RESPONSE_MASTER_COMPRESS_DOWN_REPEAT_START, /**< 主控板压缩下传重复启动 */
+    CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED,        /**< 相机配置文件访问失败 */
+    CMD_RESPONSE_CAMERA_TRIGGER_DIFFERENT,          /**< 相机触发模式不一致 */
+    CMD_RESPONSE_EXT_TRIGGER_HAS_INTERNAL,          /**< 相机外触发启动失败,相机存在内触发模式 */
+    CMD_RESPONSE_CAMERA_1_COMM_ERROR,               /**< 相机1通信异常 */
+    CMD_RESPONSE_CAMERA_2_COMM_ERROR,               /**< 相机2通信异常 */
+    CMD_RESPONSE_CAMERA_3_COMM_ERROR,               /**< 相机3通信异常 */
+    CMD_RESPONSE_CAMERA_4_COMM_ERROR,               /**< 相机4通信异常 */
+    CMD_RESPONSE_CAMERA_5_COMM_ERROR,               /**< 相机5通信异常 */
+    CMD_RESPONSE_CAMERA_6_COMM_ERROR,               /**< 相机6通信异常 */
+    CMD_RESPONSE_CAMERA_7_COMM_ERROR,               /**< 相机7通信异常 */
+    CMD_RESPONSE_CAMERA_8_COMM_ERROR,               /**< 相机8通信异常 */
+
+
+    /* Max Value 255 */
+} CMDResponseErrCodeType_e;
 
 
 /**

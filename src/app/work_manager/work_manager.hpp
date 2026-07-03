@@ -43,28 +43,6 @@ typedef enum WorkManagerChannelType_e {
     WORK_MANAGER_TYPE_DATA = 1,             /**< 数据通道 */
 }WorkManagerChannelType_e;
 
-/**
- * @brief 命令回复错误码
- */
-typedef enum CMDResponseErrCodeType_e {
-    CMD_RESPONSE_SUCCESS = 0,                       /**< 成功 */
-    CMD_RESPONSE_UNKNOW_ERROR,                      /**< 未知错误 */
-    CMD_RESPONSE_INVALID_CMD,                       /**< 无效命令 */
-    CMD_RESPONSE_AI_BOARD_NOT_CONNECTED,            /**< AI板未连接 */
-    CMD_RESPONSE_SAVE_BOARD_NOT_CONNECTED,          /**< 存储板未连接 */
-    CMD_RESPONSE_INTERFACE_BOARD_NOT_CONNECTED,     /**< 接口板未连接 */
-    CMD_RESPONSE_CAMERA_COMM_ERROR,                 /**< 相机通信异常 */
-    CMD_RESPONSE_INTERFACE_BOARD_REPEAT_UP,         /**< 接口板重复上电 */
-    CMD_RESPONSE_INTERFACE_BOARD_RESET_ERROR,       /**< 接口板复位失败 */
-    CMD_RESPONSE_INTERFACE_BOARD_KB_TRAN_ERROR,     /**< 接口板KB文件传输失败 */
-    CMD_RESPONSE_MASTER_COMPRESS_DOWN_REPEAT_START, /**< 主控板压缩下传重复启动 */
-    CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED,        /**< 相机配置文件访问失败 */
-    CMD_RESPONSE_CAMERA_TRIGGER_DIFFERENT,          /**< 相机触发模式不一致 */
-    CMD_RESPONSE_EXT_TRIGGER_HAS_INTERNAL,          /**< 相机外触发启动失败,相机存在内触发模式 */
-
-
-    /* Max Value 255 */
-} CMDResponseErrCodeType_e;
 
 class WorkManager
 {

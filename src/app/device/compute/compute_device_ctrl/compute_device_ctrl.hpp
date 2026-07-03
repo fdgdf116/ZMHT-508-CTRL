@@ -300,10 +300,22 @@ private:
 
 
     /**
-     * @brief 相机控制回调
+     * @brief 设置相机曝光时间回调
      * @param [in] data: 协议数据
      */
-    static void MasterCtrlCameraCtrl(UpperDataProtocolType_t &data, void *userData);
+    static void MasterCtrlSetCameraExp(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 设置相机测试模式回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlSetCameraDebugMode(UpperDataProtocolType_t &data, void *userData);
+
+    /**
+     * @brief 设置相机触发模式回调
+     * @param [in] data: 协议数据
+     */
+    static void MasterCtrlSetCameraSemMode(UpperDataProtocolType_t &data, void *userData);
 
     /**
      * @brief 获取遥测回调

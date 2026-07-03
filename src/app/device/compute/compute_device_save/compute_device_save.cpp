@@ -911,7 +911,7 @@ int ComputeDeviceSave::MakeSaveTemperatureProtocolData(UpperDataProtocolType_t &
                 FWLOG_WARN("Continuous 3 times over temperature, send alarm!");
                 
                 proData.devId = DEVICE_ID_MASTER_CTRL;
-                proData.cmdId = CTRL_CMD_SAVE_TEMPERATURE_ABNORMAL;
+                proData.cmdId = CTRL_CMD_INTERNAL_SAVE_TEMPERATURE_ABNORMAL;
                 proData.frame.clear();
                 ret = FW_SUCCESS;
                 

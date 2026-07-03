@@ -322,6 +322,13 @@ private:
      */
     void SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t mode);
 
+    /**
+     * @brief 获取命令回复相机错误码
+     * @param [in] boardCamId: 接口板板对应相机ID(1 2 3)
+     * @return CMDResponseErrCodeType_e 命令返回错误码枚举
+     */
+    CMDResponseErrCodeType_e GetCameraResponseErrorCode(int boardCamId);
+
 private:
     
     int index;

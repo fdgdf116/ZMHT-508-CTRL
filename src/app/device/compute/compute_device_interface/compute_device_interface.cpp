@@ -129,12 +129,13 @@ int ComputeDeviceInterface::Open()
 
             { INTERFACE_CMD_TELEMETRY,                  &ComputeDeviceInterface::InterfaceGetTelemetry },
 
-            { INTERFACE_CMD_SET_CAMERA_EXP,             &ComputeDeviceInterface::InterfaceSetCameraExp },
-            { INTERFACE_CMD_SET_CAMERA_DEBUG_MODE,      &ComputeDeviceInterface::InterfaceSetCameraDebugMode },
-            { INTERFACE_CMD_SET_CAMERA_SEM_MODE,        &ComputeDeviceInterface::InterfaceSetCameraSemMode },
+            { INTERFACE_CMD_INTERNAL_POWER_UP,          &ComputeDeviceInterface::InterfacePowerUp },
+            { INTERFACE_CMD_INTERNAL_POWER_DOWN,        &ComputeDeviceInterface::InterfacePowerDown },
 
-            { INTERFACE_CMD_POWER_UP,                   &ComputeDeviceInterface::InterfacePowerUp },
-            { INTERFACE_CMD_POWER_DOWN,                 &ComputeDeviceInterface::InterfacePowerDown },
+            { INTERFACE_CMD_INTERNAL_SET_CAMERA_EXP,    &ComputeDeviceInterface::InterfaceSetCameraExp },
+            { INTERFACE_CMD_INTERNAL_CAMERA_DEBUG_MODE, &ComputeDeviceInterface::InterfaceSetCameraDebugMode },
+            { INTERFACE_CMD_INTERNAL_CAMERA_SEM_MODE,   &ComputeDeviceInterface::InterfaceSetCameraSemMode },
+
         };
 
         interfacePosMap_ = {
@@ -785,9 +786,12 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                     FWLOG_WARN("Set interface %d camera srim param failed!", i);
 
                     // 焦面板3的相机3默认不接，不上报焦面板3的相机3异常信息
-                    if (!(computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2)) {
-                        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_COMM_ERROR);
+                    if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2) {
+                        continue;
                     }
+
+                    CMDResponseErrCodeType_e camError = computeInterface->GetCameraResponseErrorCode(i);
+                    WorkManager::GetInstance()->ProcessCMDResponse(data, camError);
                 } 
             }
 
@@ -815,9 +819,12 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                     FWLOG_WARN("Set interface %d camera srim param failed!", i);
 
                     // 焦面板3的相机3默认不接，不上报焦面板3的相机3异常信息
-                    if (!(computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2)) {
-                        WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_COMM_ERROR);
+                    if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && i == 2) {
+                        continue;
                     }
+                    
+                    CMDResponseErrCodeType_e camError = computeInterface->GetCameraResponseErrorCode(i);
+                    WorkManager::GetInstance()->ProcessCMDResponse(data, camError);
                 }    
             }
 
@@ -1231,6 +1238,9 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
     int ret = 0;
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    std::vector<int> selectCameraVec;
+
+    bool retPrint = true;
 
     do {
 
@@ -1250,71 +1260,121 @@ void ComputeDeviceInterface::InterfaceSetCameraExp(UpperDataProtocolType_t &data
             break;
         }
 
-        if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
-            FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-
-        if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && selectCamera == 3) {
-            FWLOG_WARN("Unsupport interface 3 camera 3!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-
         if (expTimeUs < 42 || expTimeUs > 50000000) {
             FWLOG_ERROR("Invalid exp time param [%d] [42 - 50000000]us", expTimeUs);
             errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
 
-        snprintf(cmdBuf, sizeof(cmdBuf), "set %d\r", expTimeUs);
-
-    #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-        FWLOG_INFO("InterfaceSetCameraExp Combination cmd:%s", cmdBuf);
-    #endif
-
-        computeInterface->InterfaceSelectPhoto(selectCamera - 1);
-
-        const char *sendBuf[] = { cmdBuf, "wus\r" };
-        ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Set interface camera param failed!");
-            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
-            break;
+        // 从selectCamera 8bit中提取哪些相机被选中
+        uint32_t selectCameraBuf[8] = {0};
+        for (size_t i = 0; i < 8; i++) {
+            selectCameraBuf[i] = (selectCamera >> i) & 0x01;
         }
 
-        CameraConfigType_t config;
-        int cameraId = 0;
-        ret = ConfigManager::ReadCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't read camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
-        }
+        selectCameraVec.clear();
 
         switch (computeInterface->interfaceId_) {
-            case DEVICE_ID_IF1_BOARD: { cameraId = 0 + (selectCamera - 1); break; }
-            case DEVICE_ID_IF2_BOARD: { cameraId = 3 + (selectCamera - 1); break; }
-            case DEVICE_ID_IF3_BOARD: { cameraId = 6 + (selectCamera - 1); break; }
+            case DEVICE_ID_IF1_BOARD: {
+                for (int i = 0; i < 3; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1);
+                    }
+                }
+                break;
+            }
+            case DEVICE_ID_IF2_BOARD: {
+                for (int i = 3; i < 6; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1 - 3);
+                    }
+                }
+                break;
+            }
+            case DEVICE_ID_IF3_BOARD: {
+                for (int i = 6; i < 8; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1 - 6);
+                    }
+                }
+                break;
+            }
         }
 
-        // 内触发模式下曝光时间才有效
-        if (config.camera[cameraId].triggerMode != CAMERA_TRIGGER_EXTERNAL) {
-            config.camera[cameraId].expTime = expTimeUs;
+        for (size_t i = 0; i < selectCameraVec.size(); i++) {
+            FWLOG_INFO("Interface %02x set camera EXP select %d camera.", computeInterface->interfaceId_, selectCameraVec[i]);
         }
+        
+        for (size_t i = 0; i < selectCameraVec.size(); i++) {
 
-        ret = ConfigManager::WriteCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't write camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
+            if (selectCameraVec[i] != 1 && selectCameraVec[i] != 2 && selectCameraVec[i] != 3) {
+                FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+                retPrint = false;
+                continue;
+            }
+
+            if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && selectCameraVec[i] == 3) {
+                FWLOG_WARN("Unsupport interface 3 camera 3!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+                retPrint = false;
+                continue;
+            }
+
+            snprintf(cmdBuf, sizeof(cmdBuf), "set %d\r", expTimeUs);
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+            FWLOG_INFO("InterfaceSetCameraExp Combination cmd:%s", cmdBuf);
+#endif
+
+            computeInterface->InterfaceSelectPhoto(selectCameraVec[i] - 1);
+
+            const char *sendBuf[] = { cmdBuf, "wus\r" };
+            ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Set interface camera param failed!");
+                errCode = computeInterface->GetCameraResponseErrorCode(selectCameraVec[i]);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+                retPrint = false;
+                continue;
+            }
+
+            CameraConfigType_t config;
+            int cameraId = 0;
+            ret = ConfigManager::ReadCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't read camera config failed!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+                retPrint = false;
+                continue;
+            }
+
+            switch (computeInterface->interfaceId_) {
+                case DEVICE_ID_IF1_BOARD: { cameraId = 0 + (selectCameraVec[i] - 1); break; }
+                case DEVICE_ID_IF2_BOARD: { cameraId = 3 + (selectCameraVec[i] - 1); break; }
+                case DEVICE_ID_IF3_BOARD: { cameraId = 6 + (selectCameraVec[i] - 1); break; }
+            }
+
+            // 内触发模式下曝光时间才有效
+            if (config.camera[cameraId].triggerMode != CAMERA_TRIGGER_EXTERNAL) {
+                config.camera[cameraId].expTime = expTimeUs;
+            }
+
+            ret = ConfigManager::WriteCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't write camera config failed!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+                retPrint = false;
+                continue;
+            }
+
+            FWLOG_INFO("Set interface (%d) camera (%d) exp(%d) success!", computeInterface->interfaceId_, selectCameraVec[i], expTimeUs);
         }
-
-        FWLOG_INFO("Set interface (%d) camera (%d) exp(%d) success!", computeInterface->interfaceId_, selectCamera, expTimeUs);
     } while (0);
 
-    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+    if (retPrint) {
+        WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+    }
 
 }
 
@@ -1337,6 +1397,9 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
     int ret = 0;
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    std::vector<int> selectCameraVec;
+
+    bool retPrint = true;
 
     do {
 
@@ -1355,69 +1418,118 @@ void ComputeDeviceInterface::InterfaceSetCameraDebugMode(UpperDataProtocolType_t
             break;
         }
 
-        if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
-            FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
-
         if (debugMode < 0 || debugMode > 3) {
             FWLOG_ERROR("Invalid debug mode param [%d], 0:normal image mode, 1-3:debug image mode", debugMode);
             errCode = CMD_RESPONSE_INVALID_CMD;
             break;
         }
 
-
-        if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && selectCamera == 3) {
-            FWLOG_WARN("Unsupport interface 3 camera 3!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
+        // 从selectCamera 8bit中提取哪些相机被选中
+        uint32_t selectCameraBuf[8] = {0};
+        for (size_t i = 0; i < 8; i++) {
+            selectCameraBuf[i] = (selectCamera >> i) & 0x01;
         }
 
-        snprintf(cmdBuf, sizeof(cmdBuf), "svm %d\r", debugMode);
-
-    #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-        FWLOG_INFO("InterfaceSetCameraDebugMode Combination cmd:%s", cmdBuf);
-    #endif
-
-        computeInterface->InterfaceSelectPhoto(selectCamera - 1);
-
-        const char *sendBuf[] = { cmdBuf, "wus\r" };
-        ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Set interface camera param failed!");
-            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
-            break;
-        }
-
-        CameraConfigType_t config;
-        int cameraId = 0;
-        ret = ConfigManager::ReadCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't read camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
-        }
+        selectCameraVec.clear();
 
         switch (computeInterface->interfaceId_) {
-            case DEVICE_ID_IF1_BOARD: { cameraId = 0 + (selectCamera - 1); break; }
-            case DEVICE_ID_IF2_BOARD: { cameraId = 3 + (selectCamera - 1); break; }
-            case DEVICE_ID_IF3_BOARD: { cameraId = 6 + (selectCamera - 1); break; }
+            case DEVICE_ID_IF1_BOARD: {
+                for (int i = 0; i < 3; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1);
+                    }
+                }
+                break;
+            }
+            case DEVICE_ID_IF2_BOARD: {
+                for (int i = 3; i < 6; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1 - 3);
+                    }
+                }
+                break;
+            }
+            case DEVICE_ID_IF3_BOARD: {
+                for (int i = 6; i < 8; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1 - 6);
+                    }
+                }
+                break;
+            }
         }
 
-        config.camera[cameraId].workMode = (CameraPhotoWorkModeType_e )debugMode;
-
-        ret = ConfigManager::WriteCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't write camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
+        for (size_t i = 0; i < selectCameraVec.size(); i++) {
+            FWLOG_INFO("Interface %02x set camera debug mode select %d camera.", computeInterface->interfaceId_, selectCameraVec[i]);
         }
 
-        FWLOG_INFO("Set interface (%d) camera (%d) debug mode(%d) success!", computeInterface->interfaceId_, selectCamera, debugMode);
+        for (size_t i = 0; i < selectCameraVec.size(); i++) {
+            if (selectCameraVec[i] != 1 && selectCameraVec[i] != 2 && selectCameraVec[i] != 3) {
+                FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+                retPrint = false;
+                continue;
+            }
+
+            if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && selectCameraVec[i] == 3) {
+                FWLOG_WARN("Unsupport interface 3 camera 3!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+                retPrint = false;
+                continue;
+            }
+
+            snprintf(cmdBuf, sizeof(cmdBuf), "svm %d\r", debugMode);
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+            FWLOG_INFO("InterfaceSetCameraDebugMode Combination cmd:%s", cmdBuf);
+#endif
+
+            computeInterface->InterfaceSelectPhoto(selectCameraVec[i] - 1);
+
+            const char *sendBuf[] = { cmdBuf, "wus\r" };
+            ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Set interface camera param failed!");
+                errCode = computeInterface->GetCameraResponseErrorCode(selectCameraVec[i]);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+                retPrint = false;
+                continue;
+            }
+
+
+            CameraConfigType_t config;
+            int cameraId = 0;
+            ret = ConfigManager::ReadCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't read camera config failed!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+                retPrint = false;
+                continue;
+            }
+
+            switch (computeInterface->interfaceId_) {
+                case DEVICE_ID_IF1_BOARD: { cameraId = 0 + (selectCameraVec[i] - 1); break; }
+                case DEVICE_ID_IF2_BOARD: { cameraId = 3 + (selectCameraVec[i] - 1); break; }
+                case DEVICE_ID_IF3_BOARD: { cameraId = 6 + (selectCameraVec[i] - 1); break; }
+            }
+
+            config.camera[cameraId].workMode = (CameraPhotoWorkModeType_e )debugMode;
+
+            ret = ConfigManager::WriteCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't write camera config failed!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+                retPrint = false;
+                continue;
+            }
+
+            FWLOG_INFO("Set interface (%d) camera (%d) debug mode(%d) success!", computeInterface->interfaceId_, selectCameraVec[i], debugMode);
+        }
     } while(0);
 
-    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+    if (retPrint) {
+        WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+    }
 }
 
 
@@ -1439,6 +1551,9 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
     int ret = 0;
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
+    std::vector<int> selectCameraVec;
+
+    int retPrint = true;
 
     do {
 
@@ -1457,11 +1572,6 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
             break;
         }
 
-        if (selectCamera != 1 && selectCamera != 2 && selectCamera != 3) {
-            FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
-        }
 
         if (semMode != 0 && semMode != 1) {
             FWLOG_ERROR("Invalid sem mode param [%d], 0:Internal Trigger mode, 1:External Trigger mode", semMode);
@@ -1469,72 +1579,125 @@ void ComputeDeviceInterface::InterfaceSetCameraSemMode(UpperDataProtocolType_t &
             break;
         }
 
-        if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && selectCamera == 3) {
-            FWLOG_WARN("Unsupport interface 3 camera 3!");
-            errCode = CMD_RESPONSE_INVALID_CMD;
-            break;
+        // 从selectCamera 8bit中提取哪些相机被选中
+        uint32_t selectCameraBuf[8] = {0};
+        for (size_t i = 0; i < 8; i++) {
+            selectCameraBuf[i] = (selectCamera >> i) & 0x01;
         }
 
-
-        switch (semMode) {
-            case 0: {
-                snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
-                break;
-            }
-            case 1: {
-                snprintf(cmdBuf, sizeof(cmdBuf), "sem 4\r");
-                break;
-            }
-            default: {
-                // 默认使用内触发, 实际程序不会执行这里
-                snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
-                break;
-            }
-        }
-
-
-    #if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
-        FWLOG_INFO("InterfaceSetCameraSemMode Combination cmd:%s", cmdBuf);
-    #endif
-
-        computeInterface->InterfaceSelectPhoto(selectCamera - 1);
-
-        const char *sendBuf[] = { cmdBuf, "wus\r" };
-        ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Set interface camera param failed!");
-            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
-            break;
-        }
-
-
-        CameraConfigType_t config;
-        int cameraId = 0;
-        ret = ConfigManager::ReadCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't read camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
-        }
+        selectCameraVec.clear();
 
         switch (computeInterface->interfaceId_) {
-            case DEVICE_ID_IF1_BOARD: { cameraId = 0 + (selectCamera - 1); break; }
-            case DEVICE_ID_IF2_BOARD: { cameraId = 3 + (selectCamera - 1); break; }
-            case DEVICE_ID_IF3_BOARD: { cameraId = 6 + (selectCamera - 1); break; }
+            case DEVICE_ID_IF1_BOARD: {
+                for (int i = 0; i < 3; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1);
+                    }
+                }
+                break;
+            }
+            case DEVICE_ID_IF2_BOARD: {
+                for (int i = 3; i < 6; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1 - 3);
+                    }
+                }
+                break;
+            }
+            case DEVICE_ID_IF3_BOARD: {
+                for (int i = 6; i < 8; i++) {
+                    if (selectCameraBuf[i] == 1) {
+                        selectCameraVec.push_back(i + 1 - 6);
+                    }
+                }
+                break;
+            }
         }
 
-        config.camera[cameraId].triggerMode = (semMode == 1) ? CAMERA_TRIGGER_EXTERNAL : CAMERA_TRIGGER_INTERNAL;
-
-        ret = ConfigManager::WriteCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't write camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
+        for (size_t i = 0; i < selectCameraVec.size(); i++) {
+            FWLOG_INFO("Interface %02x set camera sem mode select %d camera.", computeInterface->interfaceId_, selectCameraVec[i]);
         }
 
-        FWLOG_INFO("Set interface (%d) camera (%d) sem mode(%d) success!", computeInterface->interfaceId_, selectCamera, semMode);
+        for (size_t i = 0; i < selectCameraVec.size(); i++) {
+            if (selectCameraVec[i] != 1 && selectCameraVec[i] != 2 && selectCameraVec[i] != 3) {
+                FWLOG_ERROR("Select camera failed, mast select [1 2 3]!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+                retPrint = false;
+                continue;
+            }
+
+            if (computeInterface->interfaceId_ == DEVICE_ID_IF3_BOARD && selectCameraVec[i] == 3) {
+                FWLOG_WARN("Unsupport interface 3 camera 3!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_INVALID_CMD);
+                retPrint = false;
+                continue;
+            }
+
+            switch (semMode) {
+                case 0: {
+                    snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+                    break;
+                }
+                case 1: {
+                    snprintf(cmdBuf, sizeof(cmdBuf), "sem 4\r");
+                    break;
+                }
+                default: {
+                    // 默认使用内触发, 实际程序不会执行这里
+                    snprintf(cmdBuf, sizeof(cmdBuf), "sem 2\r");
+                    break;
+                }
+            }
+
+
+#if COMPUTE_DEVICE_INTERFACE_DEBUG_EN
+            FWLOG_INFO("InterfaceSetCameraSemMode Combination cmd:%s", cmdBuf);
+#endif
+            computeInterface->InterfaceSelectPhoto(selectCameraVec[i] - 1);
+
+            const char *sendBuf[] = { cmdBuf, "wus\r" };
+            ret = computeInterface->InterfaceCmdSend(sendBuf, ARRAY_SIZE(sendBuf));
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Set interface camera param failed!");
+                errCode = computeInterface->GetCameraResponseErrorCode(selectCameraVec[i]);
+                WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+                retPrint = false;
+                continue;
+            }
+
+            CameraConfigType_t config;
+            int cameraId = 0;
+            ret = ConfigManager::ReadCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't read camera config failed!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+                retPrint = false;
+                continue;
+            }
+
+            switch (computeInterface->interfaceId_) {
+                case DEVICE_ID_IF1_BOARD: { cameraId = 0 + (selectCameraVec[i] - 1); break; }
+                case DEVICE_ID_IF2_BOARD: { cameraId = 3 + (selectCameraVec[i] - 1); break; }
+                case DEVICE_ID_IF3_BOARD: { cameraId = 6 + (selectCameraVec[i] - 1); break; }
+            }
+
+            config.camera[cameraId].triggerMode = (semMode == 1) ? CAMERA_TRIGGER_EXTERNAL : CAMERA_TRIGGER_INTERNAL;
+
+            ret = ConfigManager::WriteCameraConfig(config);
+            if (ret != FW_SUCCESS) {
+                FWLOG_ERROR("Can't write camera config failed!");
+                WorkManager::GetInstance()->ProcessCMDResponse(data, CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED);
+                retPrint = false;
+                continue;
+            }
+
+            FWLOG_INFO("Set interface (%d) camera (%d) sem mode(%d) success!", computeInterface->interfaceId_, selectCameraVec[i], semMode);
+
+        }
     } while (0);
-    WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+    if (retPrint) {
+        WorkManager::GetInstance()->ProcessCMDResponse(data, errCode);
+    }
 }
 
 
@@ -1750,7 +1913,7 @@ void ComputeDeviceInterface::InterfacePowerUp(UpperDataProtocolType_t &data, voi
         ret = computeInterface->duartUnique_->Init(COMPUTE_DEV_INTERFACE_BAUD);
         if (ret != 0) {
             FWLOG_ERROR("hardware::Duart Init failed!");
-            errCode = CMD_RESPONSE_CAMERA_COMM_ERROR;
+            errCode = CMD_RESPONSE_INTERFACE_BOARD_RESET_ERROR;
             break;
         }
 
@@ -2263,6 +2426,27 @@ void ComputeDeviceInterface::SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t
         }
     }
 }
+
+
+/**
+ * @brief 获取命令回复相机错误码
+ * @param [in] boardCamId: 板载相机ID(1 2 3)
+ * @return CMDResponseErrCodeType_e 命令返回错误码枚举
+ */
+CMDResponseErrCodeType_e ComputeDeviceInterface::GetCameraResponseErrorCode(int boardCamId)
+{
+    int camError = CMD_RESPONSE_CAMERA_1_COMM_ERROR;
+
+    switch (this->interfaceId_) {
+        case DEVICE_ID_IF1_BOARD: camError += (boardCamId - 1 + 0); break;
+        case DEVICE_ID_IF2_BOARD: camError += (boardCamId - 1 + 3); break;
+        case DEVICE_ID_IF3_BOARD: camError += (boardCamId - 1 + 6); break;
+        default: camError = CMD_RESPONSE_CAMERA_COMM_ERROR;         break;
+    }
+
+    return (CMDResponseErrCodeType_e)camError;
+}
+
 
 
 
