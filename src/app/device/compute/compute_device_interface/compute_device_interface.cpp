@@ -790,7 +790,7 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                         continue;
                     }
 
-                    CMDResponseErrCodeType_e camError = computeInterface->GetCameraResponseErrorCode(i);
+                    CMDResponseErrCodeType_e camError = computeInterface->GetCameraResponseErrorCode(i + 1);
                     WorkManager::GetInstance()->ProcessCMDResponse(data, camError);
                 } 
             }
@@ -823,7 +823,7 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
                         continue;
                     }
                     
-                    CMDResponseErrCodeType_e camError = computeInterface->GetCameraResponseErrorCode(i);
+                    CMDResponseErrCodeType_e camError = computeInterface->GetCameraResponseErrorCode(i + 1);
                     WorkManager::GetInstance()->ProcessCMDResponse(data, camError);
                 }    
             }
