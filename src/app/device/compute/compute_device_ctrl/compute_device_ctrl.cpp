@@ -1455,9 +1455,9 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
 
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长22字节,去除头2个字节,因此len长度应该是20
+     * @note 遥测数据总长38字节,去除头2个字节,因此len长度应该是36
      */
-    const uint8_t cmdLen = 20;
+    const uint8_t cmdLen = 36;
 
     uint8_t crc = 0;
     int crcOffset = 0;
@@ -1467,6 +1467,7 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
     ComputeDeviceCtrl *computeCtrl = (ComputeDeviceCtrl *)userData;
     uint16_t tmp = 0;
     uint32_t tmp_u32 = 0;
+    char tmp_buf_u8[8] = {0};
 
     MasterCtrlPowerBoardType_t powerBoardVoltage = {0};
 
@@ -1488,6 +1489,15 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
             .fan_speed = computeCtrl->telemetryData.fan_speed,
             .power_12v_value = (uint32_t)(powerBoardVoltage.corrective_power_voltage * 100)
         };
+
+        // 获取 fw 版本号
+        memset(telemetry.fw_version, 0x00, sizeof(telemetry.fw_version));
+        strncpy(telemetry.fw_version, ArmSoftwareVersion, sizeof(telemetry.fw_version));
+
+        // 获取 fpga 版本号
+        std::ostringstream oss;
+        oss << std::hex << std::setw(8) << std::setfill('0') << DevmemRead(MASTER_CTRL_FPGA_REG_VERSION);
+        strncpy(telemetry.fpga_version, oss.str().c_str(), sizeof(telemetry.fpga_version));
 
         memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
 
@@ -1533,6 +1543,19 @@ void ComputeDeviceCtrl::MasterCtrlGetTelemetry(UpperDataProtocolType_t &data, vo
         tmp_u32 = ntohl(telemetry.power_12v_value);
         memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
         pos += sizeof(uint32_t);
+
+        // 反转下字节序，上位机不是按照网络字节顺序解析的
+        for (int i = 0; i < sizeof(telemetry.fw_version); i++) {
+            tmp_buf_u8[i] = telemetry.fw_version[8 - i - 1];
+        }
+        memcpy(telemetryBuf + pos, tmp_buf_u8, sizeof(tmp_buf_u8));
+        pos += sizeof(tmp_buf_u8);
+
+        for (int i = 0; i < sizeof(telemetry.fpga_version); i++) {
+            tmp_buf_u8[i] = telemetry.fpga_version[8 - i - 1];
+        }
+        memcpy(telemetryBuf + pos, tmp_buf_u8, sizeof(tmp_buf_u8));
+        pos += sizeof(tmp_buf_u8);
 
         crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
         memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));

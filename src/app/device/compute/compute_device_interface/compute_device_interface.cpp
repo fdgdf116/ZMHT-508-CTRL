@@ -1098,11 +1098,13 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     const uint16_t frameHead = ntohs(UPPER_NET_CMD_HEAD_TEL);
     static uint16_t countNum = 0;
     /**
-     * @note 遥测数据总长95字节, 2+1+1+2+88+1
+     * @note 遥测数据总长103字节, 2+1+1+2+96+1
      */
-    const uint8_t cmdLen = 95;
+    const uint8_t cmdLen = 103;
     uint8_t crc = 0;
     
+    uint32_t version_value = 0;
+
     uint32_t CL0_Traffic = 0;
     uint32_t CL1_Traffic = 0;
     uint32_t CL2_Traffic = 0;
@@ -1115,6 +1117,7 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     uint32_t GT_Traffic[7] = {0};
 
     uint32_t tmp_u32 = 0;
+    char tmp_buf_u8[8] = {0};
 
     if (computeInterface->powerUpOrDown == false) {
         FWLOG_ERROR("The interface %02x is not connect, please check power up!", computeInterface->interfaceId_);
@@ -1124,6 +1127,7 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
 
     /* 从指定地址中获取接口板遥测数据（按字节偏移访问寄存器） */
     char *sysCtrlBaseAddr = (char *)computeInterface->system_ctrl_virtual_addr;
+    memcpy(&version_value, sysCtrlBaseAddr + 0x04, sizeof(uint32_t));
     memcpy(&CL0_Traffic, sysCtrlBaseAddr + 0x140, sizeof(uint32_t));
     memcpy(&CL1_Traffic, sysCtrlBaseAddr + 0x144, sizeof(uint32_t));
     memcpy(&CL2_Traffic, sysCtrlBaseAddr + 0x148, sizeof(uint32_t));
@@ -1139,6 +1143,12 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
     for (size_t i = 0; i < sizeof(GT_Traffic)/sizeof(GT_Traffic[0]); i++) {
         memcpy(&GT_Traffic[i], sysCtrlBaseAddr + ((i + 1) * 0x400) + 0x14, sizeof(uint32_t));
     }
+
+    // 获取 fpga 版本号
+    std::ostringstream oss;
+    char fpga_version[8] = {0};
+    oss << std::hex << std::setw(8) << std::setfill('0') << version_value;
+    strncpy(fpga_version, oss.str().c_str(), sizeof(fpga_version));
 
     /* 组包 */
     memset(telemetryBuf, 0x0, sizeof(telemetryBuf));
@@ -1196,6 +1206,13 @@ void ComputeDeviceInterface::InterfaceGetTelemetry(UpperDataProtocolType_t &data
         memcpy(telemetryBuf + pos, &tmp_u32, sizeof(uint32_t));
         pos += sizeof(uint32_t);
     }
+
+    // 反转下字节序，上位机不是按照网络字节顺序解析的
+    for (int i = 0; i < sizeof(fpga_version); i++) {
+        tmp_buf_u8[i] = fpga_version[8 - i - 1];
+    }
+    memcpy(telemetryBuf + pos, tmp_buf_u8, sizeof(tmp_buf_u8));
+    pos += sizeof(tmp_buf_u8);
 
     crc = sum_crc(telemetryBuf + crcOffset, pos - crcOffset);
     memcpy(telemetryBuf + pos, &crc, sizeof(uint8_t));

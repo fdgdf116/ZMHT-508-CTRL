@@ -46,6 +46,7 @@
 #define MASTER_CTRL_FPGA_REG_PPS_CYC                      (MASTER_CTRL_FPGA_REG_BASE + ((0x62) * 4))    /**< 主控板PPS脉冲周期寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_FLAG                     (MASTER_CTRL_FPGA_REG_BASE + ((0x63) * 4))    /**< 主控板PPS参数设置标志寄存器地址 */
 #define MASTER_CTRL_FPGA_REG_PPS_EN                       (MASTER_CTRL_FPGA_REG_BASE + ((0x64) * 4))    /**< 主控板PPS脉冲使能寄存器地址 */
+#define MASTER_CTRL_FPGA_REG_VERSION                      (MASTER_CTRL_FPGA_REG_BASE + ((0x81) * 4))    /**< 主控板版本号寄存器地址 */
 
 
 #define MASTER_CTRL_FPGA_POWER_REG_BASE                   (0x0500000000)            /**< 主控板FPGA电源寄存器基地址 */
@@ -82,6 +83,8 @@ typedef struct MasterCtrlTelemetryType_t {
     uint8_t save_temperature_status;        /**< 存储板温度状态，0正常，1异常 */
     uint8_t fan_speed;                      /**< 风扇转速 */
     uint32_t power_12v_value;               /**< 电源12V电压值, 单位0.1V */
+    char fw_version[8];                     /**< 固件版本号 */
+    char fpga_version[8];                   /**< FPGA版本号 */
 }MasterCtrlTelemetryType_t;
 
 /**
