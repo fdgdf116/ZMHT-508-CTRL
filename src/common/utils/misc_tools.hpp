@@ -10,7 +10,7 @@
 
 #include "fw_log.hpp"
 
-#define DEVMEM_PRINT_DEBUG              (1) /**< Devmem接口调试打印开关 */
+#define DEVMEM_PRINT_DEBUG              (0) /**< Devmem接口调试打印开关 */
 
 
 #ifndef ARRAY_SIZE
