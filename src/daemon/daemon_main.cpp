@@ -27,7 +27,7 @@ using json = nlohmann::json;
 
 #endif
 
-#define DAEMON_CONFIG_FILE_PATH                 "/run/media/mmcblk1p1/master_ctrl/app/config/DaemonConfig/DaemonConfig.json" /**< 守护进程配置文件路径 */
+#define DAEMON_CONFIG_FILE_PATH                 "/mnt/appfs/part/part_00000/bin/master_ctrl/app/config/DaemonConfig/DaemonConfig.json" /**< 守护进程配置文件路径 */
 
 
 /**

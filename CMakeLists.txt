@@ -126,7 +126,7 @@ target_include_directories(${DAEMON_TARGET} PRIVATE
 
 target_link_libraries(${APP_TARGET}
     pthread
-    # zlog
+    zlog
 )
 
 target_link_libraries(${DAEMON_TARGET}

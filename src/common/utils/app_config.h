@@ -21,7 +21,7 @@
 #define GEOSUN_POS_TYPE_NAME                    "Geosun_Pos"            /**< 际上惯导类型名称 */
 
 
-#define FIRMEWARE_APP_HOME_PATH                 "/run/media/mmcblk1p1/master_ctrl/app"       /**< 固件包根路径 */
+#define FIRMEWARE_APP_HOME_PATH                 "/mnt/appfs/part/part_00000/bin/master_ctrl/app"       /**< 固件包根路径 */
 
 #define SAVE_BOARD_XML_PATH                     "config/OtherConfig/SaveRegBoard.xml"        /**< 存储板XML文件路径 */
 #define MASTER_CTRL_BOARD_XML_PTAH              "config/OtherConfig/MasterCtrlRegBoard.xml"  /**< 主控板XML文件路径 */
@@ -37,7 +37,7 @@
 
 #define FWLOG_ZLOG_CONF_FILE                    "config/OtherConfig/zlog.conf"              /**< zlog配置文件路径 */
 #define FWLOG_FILE_SAVE_NAME                    "fwlog"                                     /**< zlog日志文件名称 */
-#define FWLOG_FILE_SAVE_PATH                    "log"                                     /**< zlog日志文件路径 */
+#define FWLOG_FILE_SAVE_PATH                    "/run/media/mmcblk0p2/fw_log"               /**< zlog日志文件路径 */
 
 
 
