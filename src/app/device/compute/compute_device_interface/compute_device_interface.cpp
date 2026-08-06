@@ -802,6 +802,9 @@ void ComputeDeviceInterface::InterfacePhotoModeSelect(UpperDataProtocolType_t &d
             value = 0x01;
             memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x30, &value, sizeof(uint32_t));
 
+            value = 0x01;
+            memcpy((char *)computeInterface->system_ctrl_virtual_addr + 0x100, &value, sizeof(uint32_t));
+
             char CameraRoiCmd[64] = {0};
             snprintf(CameraRoiCmd, sizeof(CameraRoiCmd), "sril 1900 %d\r", (cmd == 0x01) ? (1900 + 35 - 1) : (1900 + 64 -1));
 
