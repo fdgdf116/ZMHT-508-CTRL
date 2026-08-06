@@ -21,6 +21,15 @@ EvnInit()
 
     # 开启网络本地回环
     ip link set lo up
+
+    MMC_DEV="/dev/mmcblk0p2"
+    MMC_MNT="/run/media/mmcblk0p2"
+    mkdir -p ${MMC_MNT}
+    if awk -v dev="${MMC_DEV}" -v mnt="${MMC_MNT}" '$1 == dev && $2 == mnt { found=1 } END { exit !found }' /proc/mounts; then
+        echo "${MMC_DEV} already mounted on ${MMC_MNT}, skip"
+    else
+        mount ${MMC_DEV} ${MMC_MNT}
+    fi
 }
 
 # 启动固件
