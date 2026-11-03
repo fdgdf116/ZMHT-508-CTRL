@@ -17,8 +17,8 @@ set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O3 -Wall -fpermissive")
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
-set(CMAKE_C_COMPILER /home/ascend310/workspace/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc)
-set(CMAKE_CXX_COMPILER /home/ascend310/workspace/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-g++)
+set(CMAKE_C_COMPILER /home/wang/ZMHT-Tool/aarch64-linux/bin/aarch64-linux-gnu-gcc)
+set(CMAKE_CXX_COMPILER /home/wang/ZMHT-Tool/aarch64-linux/bin/aarch64-linux-gnu-g++)
 
 # 从指定目录递归获取到所有源文件list, 头文件list, 头文件目录list
 function(recursive_collect_sources directory source_list_var header_list_var header_dir_list_var)
