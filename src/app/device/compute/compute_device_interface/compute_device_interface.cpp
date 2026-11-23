@@ -2404,9 +2404,11 @@ void ComputeDeviceInterface::SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t
 
         case INTERFACE_IMAGE_TDI_35_MODE: {
 
-            value = (tdi_select == 1) ? (24000 / 8) : (12000 / 8);
+            //value = (tdi_select == 1) ? (24000 / 8) : (12000 / 8);
+            value=(24000 / 8);
             memcpy((char *)system_ctrl_virtual_addr + 0x8C, &value, sizeof(uint32_t));
-            value = (tdi_select == 1) ? (5000 + 8) : (35 + 1);
+            //value = (tdi_select == 1) ? (5000 + 8) : (35 + 1);
+            value=(5000 + 1);
             memcpy((char *)system_ctrl_virtual_addr + 0x90, &value, sizeof(uint32_t));
             value = 24000 / 8;
             memcpy((char *)system_ctrl_virtual_addr + 0x94, &value, sizeof(uint32_t));
@@ -2414,7 +2416,8 @@ void ComputeDeviceInterface::SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t
             memcpy((char *)system_ctrl_virtual_addr + 0x98, &value, sizeof(uint32_t));
             value = 15000 / 8;
             memcpy((char *)system_ctrl_virtual_addr + 0x9C, &value, sizeof(uint32_t));
-            value = 35 + 1;
+            //value = 35 + 1;
+            value = 5000 + 1;
             memcpy((char *)system_ctrl_virtual_addr + 0xA0, &value, sizeof(uint32_t));
             value = 24000 / 8;
             memcpy((char *)system_ctrl_virtual_addr + 0xA4, &value, sizeof(uint32_t));
@@ -2428,9 +2431,11 @@ void ComputeDeviceInterface::SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t
 
         case INTERFACE_IMAGE_TDI_64_MODE: {
 
-            value = (tdi_select == 1) ? (24000 / 8) : (12000 / 8);
+            //value = (tdi_select == 1) ? (24000 / 8) : (12000 / 8);
+            value=(24000 / 8);
             memcpy((char *)system_ctrl_virtual_addr + 0x8C, &value, sizeof(uint32_t));
-            value = (tdi_select == 1) ? (5000 / 8) : (64 + 1);
+            //value = (tdi_select == 1) ? (5000 / 8) : (64 + 1);
+            value=(5000 + 1);
             memcpy((char *)system_ctrl_virtual_addr + 0x90, &value, sizeof(uint32_t));
             value = 24000 / 8;
             memcpy((char *)system_ctrl_virtual_addr + 0x94, &value, sizeof(uint32_t));
@@ -2438,7 +2443,8 @@ void ComputeDeviceInterface::SetInterfaceFpgaImageWHReg(InterfaceImageModeType_t
             memcpy((char *)system_ctrl_virtual_addr + 0x98, &value, sizeof(uint32_t));
             value = 15000 / 8;
             memcpy((char *)system_ctrl_virtual_addr + 0x9C, &value, sizeof(uint32_t));
-            value = 64 + 1;
+            //value = 64 + 1;
+            value=(5000 + 1);
             memcpy((char *)system_ctrl_virtual_addr + 0xA0, &value, sizeof(uint32_t));
             value = 24000 / 8;
             memcpy((char *)system_ctrl_virtual_addr + 0xA4, &value, sizeof(uint32_t));
