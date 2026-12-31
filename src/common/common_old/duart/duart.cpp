@@ -5,6 +5,7 @@
  *      Author: Administrator
  */
 #include <stdio.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -550,6 +551,38 @@ int Duart::ReadWithBlock(char* output_buf, int length, int time_out)
 	return 0;
 }
 
+
+// 按结束符收帧，保留原有字节间超时，不消耗下一帧的数据。
+int Duart::ReadUntil(char* buffer, int capacity, char delimiter, int idle_timeout_ms)
+{
+    if (!buffer || capacity < 2 || fd_ < 0) {
+        return -1;
+    }
+    buffer[0] = '\0';
+    struct pollfd port = {fd_, POLLIN, 0};
+    int count = 0;
+    while (count < capacity - 1) {
+        int ready = poll(&port, 1, idle_timeout_ms);
+        if (ready < 0 && errno == EINTR) {
+            continue;
+        }
+        if (ready <= 0 || !(port.revents & POLLIN)) {
+            return -1;
+        }
+        int n = read(fd_, buffer + count, 1);
+        if (n < 0 && (errno == EINTR || errno == EAGAIN)) {
+            continue;
+        }
+        if (n != 1) {
+            return -1;
+        }
+        buffer[++count] = '\0';
+        if (buffer[count - 1] == delimiter) {
+            return count;
+        }
+    }
+    return -1;
+}
 
 int Duart::WriteNoBlock(const char* input_buf, int length){
 	int ret;

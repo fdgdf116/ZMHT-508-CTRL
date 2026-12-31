@@ -1777,7 +1777,6 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSelect(UpperDataProtocolType_t 
 
     CMDResponseErrCodeType_e errCode = CMD_RESPONSE_SUCCESS;
 
-    CameraConfigType_t config;
     int ret = FW_SUCCESS;
 
     do {    
@@ -1796,18 +1795,11 @@ void ComputeDeviceCtrl::MasterCtrlExtTriggerCycleSelect(UpperDataProtocolType_t 
             break;
         }
 
-        ret = ConfigManager::ReadCameraConfig(config);
+        ret = ConfigManager::UpdateCameraConfig([cmd](CameraConfigType_t &config) {
+            config.extTriggerSelect = (cmd == 0) ? CAMERA_EXT_TRIGGER_AUTO_CALCULATE : CAMERA_EXT_TRIGGER_FIXED_PARAM;
+        });
         if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't read camera config failed!");
-            errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
-            break;
-        }
-
-        config.extTriggerSelect = (cmd == 0) ? CAMERA_EXT_TRIGGER_AUTO_CALCULATE : CAMERA_EXT_TRIGGER_FIXED_PARAM;
-
-        ret = ConfigManager::WriteCameraConfig(config);
-        if (ret != FW_SUCCESS) {
-            FWLOG_ERROR("Can't read camera config failed!");
+            FWLOG_ERROR("Update camera config failed!");
             errCode = CMD_RESPONSE_CAMERA_CONFIG_VISIT_FAILED;
             break;
         }

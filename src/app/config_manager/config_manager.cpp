@@ -10,6 +10,9 @@
 #include "config_manager.hpp"
 
 #include <fstream>
+#include <mutex>
+
+static std::mutex cameraConfigMutex;
 
 /**
  * @brief 构造函数
@@ -269,6 +272,23 @@ int ConfigManager::WriteKbCalibFileConfig(const KbFileConfigType_t &config)
  */
 int ConfigManager::ReadCameraConfig(CameraConfigType_t &config)
 {
+    std::lock_guard<std::mutex> lock(cameraConfigMutex);
+    return ReadCameraConfigUnlocked(config);
+}
+
+int ConfigManager::UpdateCameraConfig(const std::function<void(CameraConfigType_t &)> &update)
+{
+    std::lock_guard<std::mutex> lock(cameraConfigMutex);
+    CameraConfigType_t config;
+    if (ReadCameraConfigUnlocked(config) != FW_SUCCESS) {
+        return FW_ERROR;
+    }
+    update(config);
+    return WriteCameraConfigUnlocked(config);
+}
+
+int ConfigManager::ReadCameraConfigUnlocked(CameraConfigType_t &config)
+{
     int ret = FW_SUCCESS;
 
     std::string filePath = FIRMEWARE_APP_HOME_PATH + std::string("/") + CAMERA_CONFIG_PATH;
@@ -325,7 +345,7 @@ int ConfigManager::ReadCameraConfig(CameraConfigType_t &config)
  * @param [in] config: 待写入的配置信息
  * @return 参考app_config.h错误码定义
  */
-int ConfigManager::WriteCameraConfig(const CameraConfigType_t &config)
+int ConfigManager::WriteCameraConfigUnlocked(const CameraConfigType_t &config)
 {
     int ret = FW_SUCCESS;
 

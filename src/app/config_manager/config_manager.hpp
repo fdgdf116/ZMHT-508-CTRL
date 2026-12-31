@@ -8,6 +8,7 @@
 #ifndef CONFIG_MANAGER_HPP_
 #define CONFIG_MANAGER_HPP_
 
+#include <functional>
 #include "json.hpp"
 #include "app_config.h"
 #include "misc_tools.hpp"
@@ -179,15 +180,12 @@ public:
      */
     static int ReadCameraConfig(CameraConfigType_t &config);
 
-    /**
-     * @brief 写入相机配置信息
-     * @param [in] config: 待写入的配置信息
-     * @return 参考app_config.h错误码定义
-     */
-    static int WriteCameraConfig(const CameraConfigType_t &config);
+    // 锁内读取最新配置并提交修改，回调只修改数据，不执行串口操作。
+    static int UpdateCameraConfig(const std::function<void(CameraConfigType_t &)> &update);
 
+private:
+    static int ReadCameraConfigUnlocked(CameraConfigType_t &config);
+    static int WriteCameraConfigUnlocked(const CameraConfigType_t &config);
 };
-
-
 
 #endif
